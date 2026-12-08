@@ -20,6 +20,7 @@ keywords = [
 ]
 license = "MIT"
 license-files = ["LICENSE"]
+dependencies = ["docutils>=0.21", "sphinx>=9.1,<11"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Plugins",
@@ -51,7 +52,12 @@ Funding = "https://github.com/sponsors/xames3"
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]
 ruff = ["ruff==0.17.6"]
-typecheck = ["mypy==2.4.1"]
+typecheck = [
+    "mypy==2.4.1",
+    "types-docutils==0.23.0.20261122",
+    "docutils",
+    "sphinx",
+]
 package = [
     "build==1.6.1",
     "check-wheel-contents==0.6.3",

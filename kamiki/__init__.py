@@ -15,6 +15,7 @@ import typing as t
 
 from kamiki.machinery import KamikiError
 from kamiki.machinery import errors
+from kamiki.machinery import events
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -48,8 +49,8 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     :param app: The Sphinx application.
     :return: The version, its `env_version` and the parallel flags.
     """
-    del app
     errors.install_handler()
+    events.connect(app)
     return {
         "version": __version__,
         "env_version": env_version(__version__),

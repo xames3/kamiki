@@ -11,5 +11,6 @@ uses.
 """
 
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.events import on
 
-__all__: list[str] = ["KamikiError"]
+__all__: list[str] = ["KamikiError", "on"]

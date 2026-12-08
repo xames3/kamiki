@@ -145,6 +145,9 @@ mypy-init-return = true
 suppress-dummy-args = true
 suppress-none-returning = true
 
+[tool.ruff.lint.flake8-builtins]
+ignorelist = ["max", "min"]
+
 [tool.ruff.lint.isort]
 case-sensitive = true
 force-single-line = true

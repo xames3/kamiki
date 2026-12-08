@@ -13,6 +13,7 @@ uncaught errors in a private module, so `install_handler` replaces it
 only when this Sphinx has it.
 """
 
+import difflib
 import linecache
 import os.path as p
 import re
@@ -42,6 +43,23 @@ def place(file: str, line: int) -> str:
     :return: The place, for example `File "conf.py", line 12`.
     """
     return f'File "{file}"' + (f", line {line}" if line else "")
+
+
+def one_of(names: t.Iterable[str], got: object) -> str:
+    """Return the message for a name that is not one of some names.
+
+    :param names: The names that are correct.
+    :param got: The name that was given.
+    :return: The message, with the closest name if one is near, for
+        example `expected one of 'a', 'b', got 'c'; did you mean 'b'?`.
+    """
+    names = sorted(names)
+    message = f"expected one of {', '.join(map(repr, names))}, got {got!r}"
+    if isinstance(got, str) and (
+        near := difflib.get_close_matches(got, names, 1)
+    ):
+        message += f"; did you mean {near[0]!r}?"
+    return message
 
 
 class KamikiError(SphinxError):

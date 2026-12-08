@@ -1,0 +1,434 @@
+"""\
+Kamiki Contracts
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 08 December 2026
+Last updated on: 08 December 2026
+
+A contract holds the rules of one value. The contract is also the
+declaration of the value:
+
+    class Age(Directive):
+        years = Number(int, min=0, default=0)
+
+Each contract is a descriptor. It checks its own declaration when it
+is made, so a wrong declaration stops the build at class creation,
+with the file and the line of the declaration. `check` reads a value
+from Python (conf.py). `parse` reads a value from text (an rST option,
+the page metadata or a `-D`). Both give the value in one immutable
+form, or raise `TypeError` or `ValueError` with the reason.
+
+The class that owns the contract keeps each checked value in its
+instance. A contract gives its default only when the instance has no
+value, so a read of a value is a plain attribute lookup.
+"""
+
+import math
+import re
+import sys
+import types
+import typing as t
+
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import one_of
+
+RESERVED: t.Final[frozenset[str]] = frozenset(
+    (
+        "arguments",
+        "config",
+        "content",
+        "directive",
+        "env",
+        "lineno",
+        "name",
+        "options",
+        "rawtext",
+        "role",
+        "state",
+        "text",
+    )
+)
+INTEGER: t.Final[re.Pattern[str]] = re.compile(r"-?(?:0|[1-9][0-9]*)")
+DECIMAL: t.Final[re.Pattern[str]] = re.compile(
+    r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?"
+)
+TEXT_LENGTH: t.Final[int] = 300
+
+
+class Contract:
+    """The rules of one value.
+
+    :param default: The value when nothing sets one. `None` means that
+        there is no value.
+    :param required: Whether a site must set the value.
+    :param config: Whether conf.py can set the value. `None` follows
+        the convention of the class that owns it.
+    :param option: Whether an rST option can set the value. `None`
+        follows the convention of the class that owns it.
+    :param metadata: Whether the page metadata can set the value.
+    :raises KamikiError: For a declaration that is not correct.
+    """
+
+    def __init__(
+        self,
+        *,
+        default: t.Any = None,
+        required: bool = False,
+        config: bool | None = None,
+        option: bool | None = None,
+        metadata: bool = False,
+    ) -> None:
+        """Keep the rules and check the declaration."""
+        frame = sys._getframe()
+        while frame.f_back and frame.f_locals.get("self") is self:
+            frame = frame.f_back
+        self.place = frame.f_code.co_filename, frame.f_lineno
+        self.name = ""
+        self.default = default
+        self.required = required
+        self.config = config
+        self.option = option
+        self.metadata = metadata
+        try:
+            self.verify()
+        except (TypeError, ValueError) as error:
+            raise KamikiError(str(error), *self.place) from None
+
+    def verify(self) -> None:
+        """Check the declaration. A subclass adds its own rules.
+
+        :raises ValueError: For rules that are not correct together.
+        """
+        if self.required and self.default is not None:
+            raise ValueError("expected a default or required=True, got both")
+        if self.config is self.option is self.metadata is False:
+            raise ValueError(
+                "expected config, option or metadata, got none of them"
+            )
+        if self.default is not None:
+            try:
+                self.default = self.check(self.default)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"default: {error}") from None
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        """Keep the name of the value and check it.
+
+        :param owner: The class that owns the value.
+        :param name: The name of the value, for example `scheme`.
+        :raises KamikiError: For a name that Kamiki reserves.
+        """
+        if name in RESERVED:
+            raise KamikiError(
+                f"expected a name that Kamiki does not reserve, got {name!r}",
+                *self.place,
+            )
+        self.name = name
+
+    def __get__(self, instance: object, owner: type | None = None) -> t.Any:
+        """Return the contract on its class, else the default."""
+        return self if instance is None else self.default
+
+    def check(self, value: t.Any) -> t.Any:
+        """Read a value from Python.
+
+        :param value: The value, for example from conf.py.
+        :return: The value in its immutable form.
+        """
+        raise NotImplementedError
+
+
+class Switch(Contract):
+    """True or False.
+
+    In text, a bare value or `true` is True and `false` is False.
+    """
+
+    def check(self, value: t.Any) -> bool:
+        """Read True or False."""
+        if type(value) is not bool:
+            raise TypeError(f"expected True or False, got {value!r}")
+        return value
+
+    def parse(self, text: str | None) -> bool:
+        """Read a bare value, `true` or `false`."""
+        if text in (None, "", "true"):
+            return True
+        if text == "false":
+            return False
+        raise ValueError(f"expected true or false, got {text!r}")
+
+
+class Number(Contract):
+    """A number, from `min` to `max` when they are given.
+
+    :param kind: `float`, or `int` for a whole number.
+    :param min: The smallest value, if there is one.
+    :param max: The largest value, if there is one.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(
+        self,
+        kind: type[float] = float,
+        /,
+        *,
+        min: float | None = None,
+        max: float | None = None,
+        **keywords: t.Any,
+    ) -> None:
+        """Keep the kind and the range of the number."""
+        self.kind = kind
+        self.min = min
+        self.max = max
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check the kind and the range."""
+        if self.kind not in (int, float):
+            raise TypeError(f"expected int or float, got {self.kind!r}")
+        if (
+            self.min is not None
+            and self.max is not None
+            and self.min > self.max
+        ):
+            raise ValueError(
+                f"expected min up to max, got min={self.min} max={self.max}"
+            )
+        super().verify()
+
+    def check(self, value: t.Any) -> float:
+        """Read a number in the range."""
+        if type(value) is not int and (
+            self.kind is int or type(value) is not float
+        ):
+            noun = "a whole number" if self.kind is int else "a number"
+            raise TypeError(f"expected {noun}, got {value!r}")
+        if not math.isfinite(value):
+            raise ValueError(f"expected a finite number, got {value!r}")
+        if (self.min is not None and value < self.min) or (
+            self.max is not None and value > self.max
+        ):
+            if self.max is None:
+                expected = f"at least {self.min}"
+            elif self.min is None:
+                expected = f"at most {self.max}"
+            else:
+                expected = f"{self.min} to {self.max}"
+            raise ValueError(f"expected {expected}, got {value!r}")
+        return self.kind(value)
+
+    def parse(self, text: str | None) -> float:
+        """Read digits, with a point for a float."""
+        value = (text or "").strip()
+        form = INTEGER if self.kind is int else DECIMAL
+        if not form.fullmatch(value):
+            noun = "a whole number" if self.kind is int else "a number"
+            raise ValueError(f"expected {noun}, got {text!r}")
+        return self.check(self.kind(value))
+
+
+class Text(Contract):
+    """Text that is not blank and has no control characters.
+
+    :param max: The largest number of characters.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, *, max: int = TEXT_LENGTH, **keywords: t.Any) -> None:
+        """Keep the length of the text."""
+        self.max = max
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check the length."""
+        if type(self.max) is not int or self.max < 1:
+            raise ValueError(f"expected max of 1 or more, got {self.max!r}")
+        super().verify()
+
+    def check(self, value: t.Any) -> str:
+        """Read the text without the spaces around it."""
+        if not isinstance(value, str):
+            raise TypeError(f"expected text, got {value!r}")
+        text = value.strip()
+        if not text:
+            raise ValueError("expected some text, got none")
+        if len(text) > self.max:
+            raise ValueError(
+                f"expected at most {self.max} characters, got {len(text)}"
+            )
+        if any(
+            char != "\n" and (ord(char) < 32 or 127 <= ord(char) <= 159)
+            for char in text
+        ):
+            raise ValueError(
+                f"expected text without control characters, got {value!r}"
+            )
+        return text
+
+    def parse(self, text: str | None) -> str:
+        """Read the text."""
+        return self.check(text or "")
+
+
+class Choice(Contract):
+    """One word from a fixed list.
+
+    :param choices: The words, as they must be written.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, *choices: str, **keywords: t.Any) -> None:
+        """Keep the words."""
+        self.choices = choices
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check that the words are text and each one is there once."""
+        if not self.choices:
+            raise ValueError("expected one or more choices, got none")
+        for choice in self.choices:
+            if not isinstance(choice, str):
+                raise TypeError(f"expected choices of text, got {choice!r}")
+        if len(set(self.choices)) != len(self.choices):
+            raise ValueError(
+                f"expected each choice once, got {self.choices!r}"
+            )
+        super().verify()
+
+    def check(self, value: t.Any) -> str:
+        """Read one of the words."""
+        if value not in self.choices or not isinstance(value, str):
+            raise ValueError(one_of(self.choices, value))
+        return value
+
+    def parse(self, text: str | None) -> str:
+        """Read one of the words."""
+        return self.check(text)
+
+
+class List(Contract):
+    """A list of values. Each one follows the inner contract.
+
+    :param inner: The contract of each value.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, inner: Contract, /, **keywords: t.Any) -> None:
+        """Keep the inner contract."""
+        self.inner = inner
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check the inner contract."""
+        if not isinstance(self.inner, Contract):
+            raise TypeError(f"expected a contract, got {self.inner!r}")
+        super().verify()
+
+    def check(self, value: t.Any) -> tuple[t.Any, ...]:
+        """Read the list as a tuple, with each value once."""
+        if not isinstance(value, list | tuple):
+            raise TypeError(f"expected a list, got {value!r}")
+        items: list[t.Any] = []
+        for index, each in enumerate(value, 1):
+            try:
+                item = self.inner.check(each)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"item {index}: {error}") from None
+            if item in items:
+                raise ValueError(
+                    f"expected each item once, got {item!r} twice"
+                )
+            items.append(item)
+        return tuple(items)
+
+
+class Mapping(Contract):
+    """A dict, with free names or with fixed fields.
+
+    `Mapping(Text(), Color())` takes names that the site picks. Each
+    name follows the first contract and each value the second.
+    `Mapping(author=Text(), avatar=Url())` takes only the fields that
+    it lists. A field that the site does not set gets its default.
+
+    :param pair: The contracts of the names and of the values.
+    :param keywords: The fields, and the rules of all contracts.
+    """
+
+    def __init__(self, *pair: Contract, **keywords: t.Any) -> None:
+        """Keep the contracts of the names and the values."""
+        self.pair = pair
+        self.fields = {
+            name: value
+            for name, value in keywords.items()
+            if isinstance(value, Contract)
+        }
+        super().__init__(
+            **{
+                name: value
+                for name, value in keywords.items()
+                if name not in self.fields
+            }
+        )
+
+    def verify(self) -> None:
+        """Check that there is one form, and give fields a default."""
+        if self.pair and self.fields:
+            raise ValueError(
+                "expected a name and a value contract, or fields, got both"
+            )
+        if not self.fields and (
+            len(self.pair) != 2
+            or not all(isinstance(each, Contract) for each in self.pair)
+        ):
+            count = len(self.pair)
+            raise TypeError(
+                "expected two contracts (names and values) or fields, got"
+                f" {count} {'contract' if count == 1 else 'contracts'}"
+            )
+        if self.fields and self.default is None and not self.required:
+            self.default = {}
+        super().verify()
+
+    def check(self, value: t.Any) -> types.MappingProxyType[str, t.Any]:
+        """Read the dict as a mapping that cannot change."""
+        if not isinstance(value, dict):
+            raise TypeError(f"expected a dict, got {value!r}")
+        if self.fields:
+            return types.MappingProxyType(self.read_fields(value))
+        names, values = self.pair
+        read: dict[t.Any, t.Any] = {}
+        for name, each in value.items():
+            try:
+                key, item = names.check(name), values.check(each)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"{name!r}: {error}") from None
+            if key in read:
+                raise ValueError(f"expected each name once, got {key!r}")
+            read[key] = item
+        return types.MappingProxyType(read)
+
+    def read_fields(self, value: dict[t.Any, t.Any]) -> dict[str, t.Any]:
+        """Read each field. A field that is not set gets its default.
+
+        :param value: The dict from the site.
+        :return: The value of each field.
+        :raises ValueError: For an unknown field, a value that is not
+            correct, or a required field that is not set.
+        """
+        for name in value:
+            if name not in self.fields:
+                raise ValueError(one_of(self.fields, name))
+        read: dict[str, t.Any] = {}
+        for name, field in self.fields.items():
+            if name not in value:
+                if field.required:
+                    raise ValueError(f"{name!r}: expected a value, got none")
+                read[name] = field.default
+                continue
+            try:
+                read[name] = field.check(value[name])
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"{name!r}: {error}") from None
+        return read

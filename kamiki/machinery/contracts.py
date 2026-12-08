@@ -45,6 +45,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "options",
         "rawtext",
         "role",
+        "spec",
         "state",
         "text",
     )

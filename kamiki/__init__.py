@@ -8,6 +8,10 @@ Last updated on: 08 December 2026
 
 Kamiki is a theme and an extension for Sphinx. It gives a site its
 layout, its styles, its directives and its roles.
+
+conf.py imports Kamiki before Sphinx calls `setup`, so the import
+installs the error handler. An error in conf.py then prints in the
+Kamiki form.
 """
 
 import re
@@ -27,6 +31,8 @@ __version__: t.Final[str] = "0.1.0"
 VERSION: t.Final[re.Pattern[str]] = re.compile(
     r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?"
 )
+
+errors.install_handler()
 
 
 def env_version(version: str) -> int:
@@ -51,7 +57,6 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     :param app: The Sphinx application.
     :return: The version, its `env_version` and the parallel flags.
     """
-    errors.install_handler()
     events.connect(app)
     return {
         "version": __version__,

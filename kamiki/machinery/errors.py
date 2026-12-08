@@ -90,10 +90,16 @@ class KamikiError(SphinxError):
     def found_in(cls, exception: BaseException) -> KamikiError | None:
         """Find the Kamiki error that stopped the build.
 
-        :param exception: What stopped the build. A parallel reader
-            gives only the first line of its error, as text.
+        :param exception: What stopped the build. Sphinx gives an
+            error from conf.py or from the import of an extension as
+            the cause of its own error. A parallel reader gives only
+            the first line of its error, as text.
         :return: The Kamiki error, or `None` for all other errors.
         """
+        while exception.__cause__ and not isinstance(
+            exception, cls | SphinxParallelError
+        ):
+            exception = exception.__cause__
         if isinstance(exception, cls):
             return exception
         if isinstance(exception, SphinxParallelError) and (

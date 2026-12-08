@@ -54,12 +54,22 @@ def one_of(names: t.Iterable[str], got: object) -> str:
         example `expected one of 'a', 'b', got 'c'; did you mean 'b'?`.
     """
     names = sorted(names)
-    message = f"expected one of {', '.join(map(repr, names))}, got {got!r}"
+    listed = ", ".join(map(repr, names))
+    return f"expected one of {listed}, got {got!r}{suggestion(got, names)}"
+
+
+def suggestion(got: object, names: t.Iterable[str]) -> str:
+    """Return the closest name as a question, or nothing.
+
+    :param got: The name that was given.
+    :param names: The names that are correct.
+    :return: For example `; did you mean 'b'?`, or an empty text.
+    """
     if isinstance(got, str) and (
-        near := difflib.get_close_matches(got, names, 1)
+        near := difflib.get_close_matches(got, list(names), 1)
     ):
-        message += f"; did you mean {near[0]!r}?"
-    return message
+        return f"; did you mean {near[0]!r}?"
+    return ""
 
 
 class KamikiError(SphinxError):

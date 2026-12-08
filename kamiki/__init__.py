@@ -17,15 +17,17 @@ Kamiki form.
 import re
 import typing as t
 
+from kamiki.machinery import config
 from kamiki.machinery import errors
 from kamiki.machinery import events
+from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.util.typing import ExtensionMetadata
 
-__all__: list[str] = ["KamikiError", "__version__", "setup"]
+__all__: list[str] = ["KamikiError", "__version__", "conf", "setup"]
 
 __version__: t.Final[str] = "0.1.0"
 VERSION: t.Final[re.Pattern[str]] = re.compile(
@@ -57,6 +59,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     :param app: The Sphinx application.
     :return: The version, its `env_version` and the parallel flags.
     """
+    config.add_config_values(app)
     events.connect(app)
     return {
         "version": __version__,

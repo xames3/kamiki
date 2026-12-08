@@ -23,6 +23,8 @@ of one parent stop the build.
 """
 
 import difflib
+import linecache
+import os.path as p
 import re
 import sys
 import types
@@ -30,9 +32,15 @@ import typing as t
 
 from kamiki.machinery import events
 from kamiki.machinery.contracts import Contract
+from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import suggestion
+
+if t.TYPE_CHECKING:
+    from sphinx.application import Sphinx
+    from sphinx.config import Config as SphinxConfig
 
 SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
@@ -294,3 +302,325 @@ def path(cls: type) -> str:
     if cls.__module__ == "builtins":
         return cls.__qualname__
     return f"{cls.__module__}.{cls.__qualname__}"
+
+
+class Entry(t.NamedTuple):
+    """One value that conf.py set on `kamiki.conf`, with its place."""
+
+    value: t.Any
+    file: str
+    line: int
+
+
+entries: t.Final[dict[tuple[str, str], Entry]] = {}
+flat_names: t.Final[dict[str, tuple[type[Config], str]]] = {}
+page_names: t.Final[dict[str, str]] = {}
+instances: t.Final[dict[str, Config]] = {}
+
+
+class Group:
+    """One group of `kamiki.conf` while conf.py runs.
+
+    It records each value with the file and the line of conf.py. The
+    core checks the values at `config-inited`, when it knows each
+    group.
+
+    :param name: The name of the group, for example `button`.
+    """
+
+    __slots__ = ("_name",)
+
+    def __init__(self, name: str) -> None:
+        """Keep the name of the group."""
+        object.__setattr__(self, "_name", name)
+
+    def __setattr__(self, name: str, value: t.Any) -> None:
+        """Record a value with the place of the assignment."""
+        frame = sys._getframe(1)
+        entries[self._name, name] = Entry(
+            value, frame.f_code.co_filename, frame.f_lineno
+        )
+
+    def __getattr__(self, name: str) -> t.Any:
+        """Return a value that conf.py set above.
+
+        :raises KamikiError: For a value that conf.py did not set.
+        """
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if entry := entries.get((self._name, name)):
+            return entry.value
+        frame = sys._getframe(1)
+        raise KamikiError(
+            f"kamiki.conf.{self._name}.{name}: expected a value that"
+            " conf.py set above, got none",
+            frame.f_code.co_filename,
+            frame.f_lineno,
+        )
+
+
+class Conf:
+    """`kamiki.conf`, where conf.py sets the values of each group."""
+
+    __slots__ = ()
+
+    def __getattr__(self, name: str) -> Group:
+        """Return the group with the name."""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return Group(name)
+
+    def __setattr__(self, name: str, value: t.Any) -> t.NoReturn:
+        """Refuse a value that is not in a group."""
+        frame = sys._getframe(1)
+        raise KamikiError(
+            f"kamiki.conf.{name}: expected a value in a group, for"
+            f" example kamiki.conf.{name}.<name>, got the group",
+            frame.f_code.co_filename,
+            frame.f_lineno,
+        )
+
+
+conf: t.Final[Conf] = Conf()
+
+
+def add_config_values(app: Sphinx) -> None:
+    """Register each config value with Sphinx by its flat name.
+
+    :param app: The Sphinx application. Sphinx then takes a `-D` for
+        the value and reads all pages again when it changes.
+    :raises KamikiError: For two values with one flat name.
+    """
+    flat_names.clear()
+    page_names.clear()
+    for group, cls in groups.items():
+        for name, contract in cls.spec.values.items():
+            flat = f"kamiki_{group}_{name}"
+            if not contract.config:
+                page_names[flat] = f"kamiki.conf.{group}.{name}"
+                continue
+            if other := flat_names.get(flat):
+                raise KamikiError(
+                    f"expected one value for {flat}, got"
+                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}",
+                    *contract.place,
+                )
+            flat_names[flat] = cls, name
+            app.add_config_value(
+                flat, constant(plain(contract.default)), "env", types=t.Any
+            )
+
+
+def constant(value: t.Any) -> t.Callable[[SphinxConfig], t.Any]:
+    """Return a default that Sphinx calls to get the value.
+
+    :param value: The default.
+    :return: A function that gives the default. Sphinx compares
+        `types=Any` incorrectly, so it changes the text of a `-D` by
+        the type of the default. A default that is a function keeps
+        the text, which the contract then reads.
+    """
+    return lambda _: value
+
+
+@events.on("config-inited", priority=100)
+def read_conf(app: Sphinx, config: SphinxConfig) -> None:
+    """Check each value from conf.py and `-D`, and keep it.
+
+    :param app: The Sphinx application.
+    :param config: The Sphinx configuration. Sphinx has no public way
+        to read the names that conf.py set, so the core reads
+        `_raw_config` one time.
+    :raises KamikiError: For the first wrong name or value.
+    """
+    raw: dict[str, t.Any] | None = getattr(config, "_raw_config", None)
+    if raw is None:
+        raise KamikiError(
+            "expected Config._raw_config in this Sphinx, got none; Kamiki"
+            " reads it to check the kamiki_ names in conf.py"
+        )
+    conf_py = p.join(app.confdir, "conf.py")
+    given = dict(entries)
+    entries.clear()
+    refuse_flat_names(raw, config.overrides, conf_py)
+    for (group, name), entry in sorted(
+        given.items(), key=lambda item: item[1].line
+    ):
+        check_name(group, name, entry)
+    instances.clear()
+    for group, cls in groups.items():
+        instance = cls()
+        for name, contract in cls.spec.values.items():
+            if contract.config:
+                flat = f"kamiki_{group}_{name}"
+                value = resolve(
+                    contract,
+                    group,
+                    name,
+                    given.get((group, name)),
+                    raw.get(flat),
+                    config.overrides.get(flat),
+                )
+                setattr(instance, name, value)
+                config[flat] = plain(value)
+        instances[group] = instance
+
+
+def refuse_flat_names(
+    raw: dict[str, t.Any], overrides: dict[str, t.Any], conf_py: str
+) -> None:
+    """Refuse a flat name in conf.py and an unknown flat name.
+
+    :param raw: The names that conf.py set. Sphinx also puts each
+        `-D name.key=value` here, as a dict below the name.
+    :param overrides: The other `-D` values.
+    :param conf_py: The path of conf.py.
+    :raises KamikiError: For a flat name in conf.py, or an unknown
+        Kamiki name in conf.py or in a `-D`.
+    """
+    for name, value in (*raw.items(), *overrides.items()):
+        if not name.startswith("kamiki_"):
+            continue
+        place = (conf_py, line_of(conf_py, name)) if name in raw else ()
+        if name in page_names:
+            raise KamikiError(
+                f"{name}: expected {page_names[name]} in the page metadata,"
+                " got it in conf.py or -D",
+                *place,
+            )
+        if name not in flat_names:
+            raise KamikiError(
+                f"{name}: expected a Kamiki config value, got an unknown"
+                f" name{suggestion(name, flat_names)}",
+                *place,
+            )
+        if name not in raw:
+            continue
+        cls, attribute = flat_names[name]
+        where = f"kamiki.conf.{cls.spec.group}.{attribute}"
+        if not is_dotted(value):
+            raise KamikiError(
+                f"{name}: expected {where}, got a flat name in conf.py",
+                *place,
+            )
+        if not isinstance(cls.spec.values[attribute], Mapping):
+            raise KamikiError(
+                f"-D {name}.{next(iter(value))}: expected -D {name}=value,"
+                f" because {where} is not a Mapping"
+            )
+
+
+def is_dotted(value: t.Any) -> bool:
+    """Return whether a value is what Sphinx makes from `-D name.key`.
+
+    :param value: A value below a flat name in `_raw_config`. Sphinx
+        puts each `-D name.key=value` there as text in a dict.
+    :return: Whether it is a dict of text.
+    """
+    return isinstance(value, dict) and all(
+        isinstance(each, str) for each in value.values()
+    )
+
+
+def check_name(group: str, name: str, entry: Entry) -> None:
+    """Check that a value that conf.py set has a known place.
+
+    :param group: The group, for example `button`.
+    :param name: The name of the value, for example `scheme`.
+    :param entry: The value with its place in conf.py.
+    :raises KamikiError: For an unknown group or name, or a value that
+        only the page metadata can set.
+    """
+    where = f"kamiki.conf.{group}"
+    if group not in groups:
+        raise KamikiError(
+            f"{where}: expected a Kamiki group, got an unknown name"
+            f"{suggestion(group, groups)}",
+            entry.file,
+            entry.line,
+        )
+    values = groups[group].spec.values
+    if name not in values:
+        raise KamikiError(
+            f"{where}: {one_of(values, name)}", entry.file, entry.line
+        )
+    if not values[name].config:
+        raise KamikiError(
+            f"{where}.{name}: expected it in the page metadata, got it in"
+            " conf.py",
+            entry.file,
+            entry.line,
+        )
+
+
+def resolve(
+    contract: Contract,
+    group: str,
+    name: str,
+    entry: Entry | None,
+    dotted: t.Any,
+    override: t.Any,
+) -> t.Any:
+    """Return one checked value: -D, else conf.py, else the default.
+
+    :param contract: The contract of the value.
+    :param group: The group, for example `button`.
+    :param name: The name of the value, for example `scheme`.
+    :param entry: The value from conf.py, with its place, if set.
+    :param dotted: The keys of each `-D flat.key=value`, if any.
+    :param override: The value of a `-D flat=value`, if any.
+    :return: The value in its immutable form.
+    :raises KamikiError: For a value that its contract refuses, or a
+        required value that is not set.
+    """
+    flat = f"kamiki_{group}_{name}"
+    where = f"kamiki.conf.{group}.{name}"
+    place = (entry.file, entry.line) if entry else ()
+    if override is not None:
+        try:
+            return read(contract, override)
+        except (TypeError, ValueError) as error:
+            raise KamikiError(f"-D {flat}={override}: {error}") from None
+    value = entry.value if entry else contract.default
+    if isinstance(contract, Mapping) and isinstance(dotted, dict):
+        value = dict(value or {})
+        for key, text in dotted.items():
+            try:
+                value[key] = read(contract.item(key), text)
+            except (TypeError, ValueError) as error:
+                raise KamikiError(f"-D {flat}.{key}={text}: {error}") from None
+    elif not entry:
+        if contract.required:
+            raise KamikiError(
+                f"{where}: expected a value in conf.py, got none"
+            )
+        return contract.default
+    try:
+        return contract.check(value)
+    except (TypeError, ValueError) as error:
+        raise KamikiError(f"{where}: {error}", *place) from None
+
+
+def read(contract: Contract, value: t.Any) -> t.Any:
+    """Read a `-D` value: text from the command line, else Python."""
+    if isinstance(value, str):
+        return contract.override(value)
+    return contract.check(value)
+
+
+def line_of(file: str, name: str) -> int:
+    """Return the line where a file sets a name, or 0."""
+    pattern = re.compile(rf"\s*{re.escape(name)}\s*[:=]")
+    for number, text in enumerate(linecache.getlines(file), 1):
+        if pattern.match(text):
+            return number
+    return 0
+
+
+def plain(value: t.Any) -> t.Any:
+    """Return a value that Sphinx can keep in its pickled cache."""
+    if isinstance(value, types.MappingProxyType):
+        return {key: plain(each) for key, each in value.items()}
+    if isinstance(value, tuple):
+        return tuple(plain(each) for each in value)
+    return value

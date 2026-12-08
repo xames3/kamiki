@@ -139,6 +139,23 @@ class Contract:
         """
         raise NotImplementedError
 
+    def parse(self, text: str | None) -> t.Any:
+        """Read a value from text.
+
+        :param text: The text, for example from an rST option.
+        :return: The value in its immutable form.
+        :raises ValueError: For a contract that has no text form.
+        """
+        raise ValueError(f"expected a value from conf.py, got {text!r}")
+
+    def override(self, text: str) -> t.Any:
+        """Read a value from a `-D` on the command line.
+
+        :param text: The text after `=`.
+        :return: The value in its immutable form.
+        """
+        return self.parse(text)
+
 
 class Switch(Contract):
     """True or False.
@@ -159,6 +176,12 @@ class Switch(Contract):
         if text == "false":
             return False
         raise ValueError(f"expected true or false, got {text!r}")
+
+    def override(self, text: str) -> bool:
+        """Read `0` or `1`, as Sphinx reads a switch from a `-D`."""
+        if text not in ("0", "1"):
+            raise ValueError(f"expected 0 or 1, got {text!r}")
+        return text == "1"
 
 
 class Number(Contract):
@@ -344,6 +367,16 @@ class List(Contract):
             items.append(item)
         return tuple(items)
 
+    def override(self, text: str) -> tuple[t.Any, ...]:
+        """Read the values between commas, as Sphinx reads a list."""
+        items: list[t.Any] = []
+        for index, each in enumerate(text.split(","), 1):
+            try:
+                items.append(self.inner.override(each))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"item {index}: {error}") from None
+        return self.check(items)
+
 
 class Mapping(Contract):
     """A dict, with free names or with fixed fields.
@@ -394,7 +427,7 @@ class Mapping(Contract):
 
     def check(self, value: t.Any) -> types.MappingProxyType[str, t.Any]:
         """Read the dict as a mapping that cannot change."""
-        if not isinstance(value, dict):
+        if not isinstance(value, dict | types.MappingProxyType):
             raise TypeError(f"expected a dict, got {value!r}")
         if self.fields:
             return types.MappingProxyType(self.read_fields(value))
@@ -410,7 +443,24 @@ class Mapping(Contract):
             read[key] = item
         return types.MappingProxyType(read)
 
-    def read_fields(self, value: dict[t.Any, t.Any]) -> dict[str, t.Any]:
+    def override(self, text: str) -> t.Any:
+        """Refuse a `-D` for the whole dict."""
+        raise ValueError(f"expected name.key=value for each key, got {text!r}")
+
+    def item(self, key: str) -> Contract:
+        """Return the contract of the value of one key.
+
+        :param key: The key, for example from `-D name.key=value`.
+        :return: The contract of its field, or of each value.
+        :raises ValueError: For a key that is not a field.
+        """
+        if not self.fields:
+            return self.pair[1]
+        if key not in self.fields:
+            raise ValueError(one_of(self.fields, key))
+        return self.fields[key]
+
+    def read_fields(self, value: t.Mapping[t.Any, t.Any]) -> dict[str, t.Any]:
         """Read each field. A field that is not set gets its default.
 
         :param value: The dict from the site.

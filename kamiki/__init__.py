@@ -13,13 +13,15 @@ layout, its styles, its directives and its roles.
 import re
 import typing as t
 
-from kamiki.machinery import KamikiError
 from kamiki.machinery import errors
 from kamiki.machinery import events
+from kamiki.machinery.errors import KamikiError
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.util.typing import ExtensionMetadata
+
+__all__: list[str] = ["KamikiError", "__version__", "setup"]
 
 __version__: t.Final[str] = "0.1.0"
 VERSION: t.Final[re.Pattern[str]] = re.compile(

@@ -70,7 +70,7 @@ class KamikiError(SphinxError):
     :param line: The line of the wrong value in `file`, if known.
     """
 
-    __module__ = "kamiki.machinery"
+    __module__ = "kamiki"
     category = "KamikiError"
 
     def __init__(self, message: str, file: str = "", line: int = 0) -> None:

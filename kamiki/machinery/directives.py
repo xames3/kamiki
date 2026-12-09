@@ -90,7 +90,7 @@ LISTED: t.Final[re.Pattern[str]] = re.compile(
     r"^\s*- `([\w-]+)`:", re.MULTILINE
 )
 COMMON: t.Final[dict[str, Callable[[str], t.Any]]] = {
-    "class": directives.class_option,
+    "class": templates.classes,
     "name": directives.unchanged,
 }
 

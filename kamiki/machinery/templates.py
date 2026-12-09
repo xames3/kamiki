@@ -30,12 +30,25 @@ class is a value too::
 The template of a directive also reads `kamiki.directive.<name>`. The
 object cannot change, and an unknown name stops the build with the
 closest name.
+
+docutils changes each class name in rST into the form of an id, so
+`km-byline__title` becomes `km-byline-title`. The machinery keeps each
+Kamiki BEM name as it is written, in each `:class:` option, in
+`.. class::` and in `.. role::`::
+
+    .. container:: km-text--lead
+
+All other names keep the form of docutils.
 """
 
+import re
 import types
 import typing as t
 
 import jinja2
+from docutils.parsers.rst import Directive as DocutilsDirective
+from docutils.parsers.rst import directives
+from docutils.parsers.rst import roles
 from sphinx.jinja2glue import BuiltinTemplateLoader
 
 from kamiki.machinery import events
@@ -51,9 +64,59 @@ if t.TYPE_CHECKING:
     from docutils import nodes
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
+    from sphinx.config import Config as SphinxConfig
 
 SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
+WORDS: t.Final[str] = r"[a-z0-9]+(?:-[a-z0-9]+)*"
+BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
+    rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
+)
+DOCUTILS_CLASSES: t.Final = directives.class_option
+
+
+def classes(argument: str) -> list[str]:
+    """Read the class names of rST, and keep each Kamiki BEM name.
+
+    :param argument: The names, between spaces.
+    :return: Each Kamiki BEM name as it is written, and each other
+        name in the form of docutils.
+    :raises ValueError: For no names, as in docutils.
+    """
+    made = DOCUTILS_CLASSES(argument)
+    return [
+        given if BEM_NAME.fullmatch(given) else each
+        for given, each in zip(argument.split(), made, strict=True)
+    ]
+
+
+@events.on("config-inited", priority=150)
+def keep_bem(_app: Sphinx, _config: SphinxConfig) -> None:
+    """Give each rST class option the function `classes`.
+
+    The machinery changes the function of docutils, which the
+    directives of later imports and `.. class::` read, and the function
+    in the options of each directive and role that is loaded.
+
+    :param _app: The Sphinx application.
+    :param _config: The Sphinx configuration.
+    """
+    directives.class_option = classes
+    found: list[type] = [DocutilsDirective]
+    while found:
+        cls = found.pop()
+        found += cls.__subclasses__()
+        replace(vars(cls).get("option_spec"))
+    for role in vars(roles).values():
+        replace(getattr(role, "options", None))
+
+
+def replace(options: object) -> None:
+    """Replace the docutils class function in a dict of options."""
+    if isinstance(options, dict):
+        for name, value in options.items():
+            if value is DOCUTILS_CLASSES:
+                options[name] = classes
 
 
 class BEM:

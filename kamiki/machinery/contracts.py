@@ -36,18 +36,27 @@ from kamiki.machinery.errors import one_of
 RESERVED: t.Final[frozenset[str]] = frozenset(
     (
         "arguments",
+        "bem",
+        "block_text",
+        "classes",
         "config",
         "content",
+        "content_offset",
         "directive",
+        "doctree",
         "env",
+        "ids",
         "lineno",
         "name",
         "options",
         "page",
+        "pagename",
         "rawtext",
+        "reporter",
         "role",
         "spec",
         "state",
+        "state_machine",
         "text",
     )
 )
@@ -59,7 +68,7 @@ TEXT_LENGTH: t.Final[int] = 300
 
 
 class Contract:
-    """The rules of one value.
+    r"""The rules of one value.
 
     :param default: The value when nothing sets one. `None` means that
         there is no value.
@@ -69,6 +78,10 @@ class Contract:
     :param option: Whether an rST option can set the value. `None`
         follows the convention of the class that owns it.
     :param metadata: Whether the page metadata can set the value.
+    :param inline: Whether the value of a role is the text between `<`
+        and `>`, as in `:underline:\`text <red>\``.
+    :param query: Whether the value of a role can come after `?`, as
+        in `:underline:\`text <red?width=3>\``.
     :raises KamikiError: For a declaration that is not correct.
     """
 
@@ -80,6 +93,8 @@ class Contract:
         config: bool | None = None,
         option: bool | None = None,
         metadata: bool = False,
+        inline: bool = False,
+        query: bool = False,
     ) -> None:
         """Keep the rules and check the declaration."""
         frame = sys._getframe()
@@ -92,6 +107,8 @@ class Contract:
         self.config = config
         self.option = option
         self.metadata = metadata
+        self.inline = inline
+        self.query = query
         try:
             self.verify()
         except (TypeError, ValueError) as error:
@@ -104,6 +121,8 @@ class Contract:
         """
         if self.required and self.default is not None:
             raise ValueError("expected a default or required=True, got both")
+        if self.inline and self.query:
+            raise ValueError("expected inline or query, got both")
         if self.config is self.option is self.metadata is False:
             raise ValueError(
                 "expected config, option or metadata, got none of them"

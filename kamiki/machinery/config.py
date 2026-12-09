@@ -37,6 +37,7 @@ import types
 import typing as t
 
 from kamiki.machinery import events
+from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Switch
@@ -45,6 +46,7 @@ from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
+    from docutils import nodes
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
@@ -67,11 +69,18 @@ class Attribute:
     `load = False`. The machinery checks it at class creation.
 
     :param contract: The contract of the value.
+    :param own_group: Whether a class that sets the attribute in its
+        body gets its own group. Then its parent stays.
     """
 
-    def __init__(self, contract: Contract) -> None:
+    def __init__(self, contract: Contract, *, own_group: bool = False) -> None:
         """Keep the contract of the attribute."""
         self.contract = contract
+        self.own_group = own_group
+
+    def __set_name__(self, owner: type, name: str) -> None:
+        """Record the base that declares the attribute."""
+        owners[name] = owner
 
     def __get__(self, instance: object, owner: type | None = None) -> t.Any:
         """Return the default, when the class does not set a value."""
@@ -83,14 +92,15 @@ class Spec(types.SimpleNamespace):
 
     It has the group, the values (the contracts by name), the fields
     of the page (by the name of their value), the handlers (by the
-    name of their method), the place of the class statement and each
-    class attribute.
+    name of their method), the public properties, the place of the
+    class statement and each class attribute.
     """
 
     group: str
     values: types.MappingProxyType[str, Contract]
     fields: types.MappingProxyType[str, str]
     handlers: types.MappingProxyType[str, events.Handler]
+    properties: tuple[str, ...]
     place: tuple[str, int]
     load: bool
     parallel_safe: bool
@@ -100,6 +110,7 @@ class Spec(types.SimpleNamespace):
         raise AttributeError(f"the spec of {self.group!r} cannot change")
 
 
+owners: t.Final[dict[str, type]] = {}
 classes: t.Final[dict[str, type[Config]]] = {}
 groups: t.Final[dict[str, type[Config]]] = {}
 
@@ -116,18 +127,33 @@ class Config:
     load = Attribute(Switch(default=True))
     parallel_safe = Attribute(Switch(default=True))
     spec: t.ClassVar[Spec]
+    _conventions: t.ClassVar[dict[str, bool]] = {
+        "config": True,
+        "option": False,
+    }
+    _inline: t.ClassVar[bool] = False
 
-    def __init_subclass__(cls, **keywords: t.Any) -> None:
+    def __init_subclass__(
+        cls, *, abstract: bool = False, **keywords: t.Any
+    ) -> None:
         """Make the spec of the class and register it in its group.
 
+        :param abstract: Whether the class is only a base of other
+            classes. It gets no spec and no group. Its subclasses get
+            its values and its handlers.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a declaration that is not correct, or
             `load = False` on a class of the machinery.
         """
         super().__init_subclass__(**keywords)
+        if abstract:
+            return
         place = origin()
         parent = parent_of(cls)
-        group = parent.spec.group if parent else group_of(cls)
+        if parent is None or forks(cls):
+            group = group_of(cls)
+        else:
+            group = parent.spec.group
         values = values_of(cls, parent)
         try:
             cls.spec = Spec(
@@ -141,6 +167,7 @@ class Config:
                     }
                 ),
                 handlers=handlers_of(cls, parent),
+                properties=properties_of(cls, place),
                 place=place,
                 **attributes_of(cls),
             )
@@ -206,10 +233,90 @@ def group_of(cls: type) -> str:
     return SNAKE.sub("_", cls.__name__).lower()
 
 
+def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
+    """Return the public properties of a class and of its parents.
+
+    :param cls: The class.
+    :param place: The file and the line of the class statement.
+    :return: The names, which are values of the templates. The bases
+        of the machinery give none.
+    :raises KamikiError: For a property with a name that Kamiki
+        reserves.
+    """
+    names = dict.fromkeys(
+        name
+        for base in reversed(cls.__mro__)
+        if issubclass(base, Config)
+        and (
+            base is cls
+            or "spec" in vars(base)
+            or not base.__module__.startswith(events.MACHINERY)
+        )
+        for name, value in vars(base).items()
+        if isinstance(value, property) and not name.startswith("_")
+    )
+    for name in names:
+        if name in RESERVED:
+            raise KamikiError(
+                f"{cls.__name__}: expected a property name that Kamiki does"
+                f" not reserve, got {name!r}",
+                *place,
+            )
+    return tuple(names)
+
+
+def page_of[C: Config](
+    cls: type[C], pagename: str, doctree: nodes.document | None
+) -> C:
+    """Return an instance of a class for one page.
+
+    :param cls: The class of an active group.
+    :param pagename: The page, for example `guide/intro`.
+    :param doctree: The page, or `None` for a page without a doctree,
+        for example the search page.
+    :return: The instance, with the values of `page` and with
+        `pagename` and `doctree`, which the properties read.
+    """
+    site = instances[cls.spec.group]
+    found = cls.__new__(cls)
+    vars(found).update(
+        vars(site.page(pagename)),
+        _app=site._app,
+        pagename=pagename,
+        doctree=doctree,
+    )
+    return found
+
+
+def forks(cls: type) -> bool:
+    """Return whether a class sets an attribute that gives a group."""
+    return any(
+        attribute.own_group and name in vars(cls)
+        for name, attribute in declared(cls).items()
+    )
+
+
+def bodies(cls: type, parent: type[Config] | None) -> list[type]:
+    """Return the classes whose bodies add to the spec of a class.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :return: The abstract classes between the parent and the class,
+        then the class.
+    """
+    mro = cls.__mro__
+    stop = mro.index(parent) if parent else len(mro)
+    return [base for base in reversed(mro[:stop]) if issubclass(base, Config)]
+
+
 def values_of(
-    cls: type, parent: type[Config] | None
+    cls: type[Config], parent: type[Config] | None
 ) -> types.MappingProxyType[str, Contract]:
     """Return the contracts of the parent and of the class.
+
+    A contract that does not say where the site gives the value
+    follows the conventions of the base. A Config value comes from
+    conf.py. A Directive value comes from an rST option.
 
     :param cls: The class.
     :param parent: The class that it extends, if there is one.
@@ -219,39 +326,53 @@ def values_of(
         that conf.py cannot set.
     """
     values = dict(parent.spec.values) if parent else {}
-    for name, value in vars(cls).items():
-        if not isinstance(value, Contract):
-            continue
-        if value.option:
-            raise KamikiError(
-                f"{name}: expected no rST option on a Config, got option=True",
-                *value.place,
-            )
-        if name in declared(cls):
-            raise KamikiError(
-                f"expected a name that is not a class attribute, got {name!r}",
-                *value.place,
-            )
-        value.option = False
-        if value.config is None:
-            value.config = True
-        if not (value.config or value.metadata):
-            raise KamikiError(
-                f"{name}: expected config or metadata, got neither",
-                *value.place,
-            )
-        if value.required and not value.config:
-            raise KamikiError(
-                f"{name}: expected config=True with required=True, got"
-                " config=False",
-                *value.place,
-            )
-        values[name] = value
+    conventions = cls._conventions
+    for body in bodies(cls, parent):
+        for name, value in vars(body).items():
+            if not isinstance(value, Contract):
+                continue
+            if any(
+                name in vars(base)
+                and not isinstance(vars(base)[name], Contract)
+                for base in cls.__mro__
+            ):
+                raise KamikiError(
+                    "expected a name that is not a class attribute, got"
+                    f" {name!r}",
+                    *value.place,
+                )
+            if (value.inline or value.query) and not cls._inline:
+                raise KamikiError(
+                    f"{name}: expected inline and query only on a Role, got"
+                    " them on another class",
+                    *value.place,
+                )
+            if value.option and not conventions["option"]:
+                raise KamikiError(
+                    f"{name}: expected no rST option on a Config, got"
+                    " option=True",
+                    *value.place,
+                )
+            for key, default in conventions.items():
+                if getattr(value, key) is None:
+                    setattr(value, key, default)
+            if not (value.config or value.option or value.metadata):
+                raise KamikiError(
+                    f"{name}: expected config, option or metadata, got none",
+                    *value.place,
+                )
+            if value.required and not value.config:
+                raise KamikiError(
+                    f"{name}: expected config=True with required=True, got"
+                    " config=False",
+                    *value.place,
+                )
+            values[name] = value
     return types.MappingProxyType(values)
 
 
 def handlers_of(
-    cls: type, parent: type[Config] | None
+    cls: type[Config], parent: type[Config] | None
 ) -> types.MappingProxyType[str, events.Handler]:
     """Return the event handlers of the parent and of the class.
 
@@ -262,11 +383,12 @@ def handlers_of(
     :return: The handlers by the name of their method.
     """
     handlers = dict(parent.spec.handlers) if parent else {}
-    for name, value in vars(cls).items():
-        if isinstance(value, types.FunctionType) and (
-            handler := events.handlers.get(value)
-        ):
-            handlers[name] = handler
+    for body in bodies(cls, parent):
+        for name, value in vars(body).items():
+            if isinstance(value, types.FunctionType) and (
+                handler := events.handlers.get(value)
+            ):
+                handlers[name] = handler
     return types.MappingProxyType(handlers)
 
 
@@ -289,8 +411,9 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
 
     :param cls: The class.
     :return: The value of each class attribute that the bases declare.
-    :raises ValueError: For a value that is not correct, or a name that
-        is close to the name of a class attribute.
+    :raises ValueError: For a value that is not correct, a class
+        attribute of another base, or a name that is close to the name
+        of a class attribute.
     """
     names = declared(cls)
     found: dict[str, t.Any] = {}
@@ -309,6 +432,10 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
             or isinstance(value, (Contract, *METHODS))
         ):
             continue
+        if owner := owners.get(name):
+            raise ValueError(
+                f"{name}: expected it only on a subclass of {owner.__name__}"
+            )
         if difflib.get_close_matches(name, names, 1, NEAR):
             raise ValueError(one_of(names, name))
     return found
@@ -477,7 +604,8 @@ def add_config_values(app: Sphinx) -> None:
         for name, contract in cls.spec.values.items():
             flat = f"kamiki_{group}_{name}"
             if not contract.config:
-                page_names[flat] = f"kamiki.conf.{group}.{name}"
+                if contract.metadata:
+                    page_names[flat] = f"kamiki.conf.{group}.{name}"
                 continue
             if other := flat_names.get(flat):
                 raise KamikiError(
@@ -668,10 +796,18 @@ def check_name(group: str, name: str, entry: Entry) -> None:
         raise KamikiError(
             f"{where}: {one_of(values, name)}", entry.file, entry.line
         )
-    if not values[name].config:
+    if not (value := values[name]).config:
+        found = [
+            place
+            for place, given in (
+                ("an rST option", value.option),
+                ("the page metadata", value.metadata),
+            )
+            if given
+        ]
         raise KamikiError(
-            f"{where}.{name}: expected it in the page metadata, got it in"
-            " conf.py",
+            f"{where}.{name}: expected it in {' or '.join(found)}, got it"
+            " in conf.py",
             entry.file,
             entry.line,
         )

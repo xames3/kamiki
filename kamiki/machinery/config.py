@@ -37,6 +37,7 @@ import types
 import typing as t
 
 from kamiki.machinery import events
+from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Switch
@@ -45,6 +46,7 @@ from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
+    from docutils import nodes
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
@@ -90,14 +92,15 @@ class Spec(types.SimpleNamespace):
 
     It has the group, the values (the contracts by name), the fields
     of the page (by the name of their value), the handlers (by the
-    name of their method), the place of the class statement and each
-    class attribute.
+    name of their method), the public properties, the place of the
+    class statement and each class attribute.
     """
 
     group: str
     values: types.MappingProxyType[str, Contract]
     fields: types.MappingProxyType[str, str]
     handlers: types.MappingProxyType[str, events.Handler]
+    properties: tuple[str, ...]
     place: tuple[str, int]
     load: bool
     parallel_safe: bool
@@ -163,6 +166,7 @@ class Config:
                     }
                 ),
                 handlers=handlers_of(cls, parent),
+                properties=properties_of(cls, place),
                 place=place,
                 **attributes_of(cls),
             )
@@ -226,6 +230,61 @@ def group_of(cls: type) -> str:
     :return: The group, for example `code_explain`.
     """
     return SNAKE.sub("_", cls.__name__).lower()
+
+
+def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
+    """Return the public properties of a class and of its parents.
+
+    :param cls: The class.
+    :param place: The file and the line of the class statement.
+    :return: The names, which are values of the templates. The bases
+        of the machinery give none.
+    :raises KamikiError: For a property with a name that Kamiki
+        reserves.
+    """
+    names = dict.fromkeys(
+        name
+        for base in reversed(cls.__mro__)
+        if issubclass(base, Config)
+        and (
+            base is cls
+            or "spec" in vars(base)
+            or not base.__module__.startswith(events.MACHINERY)
+        )
+        for name, value in vars(base).items()
+        if isinstance(value, property) and not name.startswith("_")
+    )
+    for name in names:
+        if name in RESERVED:
+            raise KamikiError(
+                f"{cls.__name__}: expected a property name that Kamiki does"
+                f" not reserve, got {name!r}",
+                *place,
+            )
+    return tuple(names)
+
+
+def page_of[C: Config](
+    cls: type[C], pagename: str, doctree: nodes.document | None
+) -> C:
+    """Return an instance of a class for one page.
+
+    :param cls: The class of an active group.
+    :param pagename: The page, for example `guide/intro`.
+    :param doctree: The page, or `None` for a page without a doctree,
+        for example the search page.
+    :return: The instance, with the values of `page` and with
+        `pagename` and `doctree`, which the properties read.
+    """
+    site = instances[cls.spec.group]
+    found = cls.__new__(cls)
+    vars(found).update(
+        vars(site.page(pagename)),
+        _app=site._app,
+        pagename=pagename,
+        doctree=doctree,
+    )
+    return found
 
 
 def forks(cls: type) -> bool:

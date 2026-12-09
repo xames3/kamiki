@@ -68,8 +68,8 @@ from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
+from kamiki.machinery.config import page_of
 from kamiki.machinery.config import path
-from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
@@ -177,7 +177,6 @@ class Directive(Config, SphinxDirective, abstract=True):
                 **vars(spec),
                 "directive": name,
                 "options": types.MappingProxyType(options),
-                "properties": properties_of(cls),
             }
         )
         cls.option_spec = Options(
@@ -256,31 +255,6 @@ class Directive(Config, SphinxDirective, abstract=True):
         if self.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
         return [node]
-
-
-def properties_of(cls: type[Directive]) -> tuple[str, ...]:
-    """Return the public properties of a directive and its parents.
-
-    :param cls: The directive.
-    :return: The names, which are values of the template.
-    :raises KamikiError: For a property with a name that Kamiki
-        reserves.
-    """
-    names = dict.fromkeys(
-        name
-        for base in reversed(cls.__mro__)
-        if issubclass(base, Directive) and base is not Directive
-        for name, value in vars(base).items()
-        if isinstance(value, property) and not name.startswith("_")
-    )
-    for name in names:
-        if name in RESERVED:
-            raise KamikiError(
-                f"{cls.__name__}: expected a property name that Kamiki does"
-                f" not reserve, got {name!r}",
-                *cls.spec.place,
-            )
-    return tuple(names)
 
 
 def documented(cls: type[Directive]) -> None:
@@ -369,10 +343,9 @@ def visit(translator: HTML5Translator, node: km_directive) -> None:
     :raises nodes.SkipNode: Always. The template renders the content.
     """
     cls, template = registered[node["directive"]]
-    site = instances[cls.spec.group]
     builder = translator.builder
-    use = cls.__new__(cls)
-    vars(use).update(vars(site.page(builder.current_docname)), _app=site._app)
+    pagename, doctree = builder.current_docname, translator.document
+    use = page_of(cls, pagename, doctree)
     vars(use).update(node["values"], name=node["directive"])
     use.arguments = list(node["arguments"])
     values = {name: getattr(use, name) for name in cls.spec.values}
@@ -380,9 +353,10 @@ def visit(translator: HTML5Translator, node: km_directive) -> None:
     values |= {"classes": node["classes"], "ids": node["ids"]}
     if cls.has_content:
         values["content"] = content(translator, node)
-    translator.body.append(
-        templates.render(builder, template, {"kamiki": {"directive": values}})
+    found = templates.Namespace(
+        pagename, doctree, templates.Values("kamiki.directive", values)
     )
+    translator.body.append(templates.render(builder, template, found))
     raise nodes.SkipNode
 
 

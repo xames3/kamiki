@@ -46,25 +46,36 @@ import types
 import typing as t
 
 import jinja2
+from docutils import nodes
 from docutils.parsers.rst import Directive as DocutilsDirective
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import roles
+from markupsafe import Markup
 from sphinx.jinja2glue import BuiltinTemplateLoader
 
 from kamiki.machinery import events
 from kamiki.machinery import plugins
+from kamiki.machinery.config import Attribute
+from kamiki.machinery.config import Config
+from kamiki.machinery.config import Spec
 from kamiki.machinery.config import disabled_note
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import off_groups
 from kamiki.machinery.config import page_of
+from kamiki.machinery.config import parent_of
+from kamiki.machinery.config import path
+from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
-    from docutils import nodes
+    from collections.abc import Callable
+
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
     from sphinx.config import Config as SphinxConfig
+    from sphinx.environment import BuildEnvironment
+    from sphinx.writers.html5 import HTML5Translator
 
 SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
@@ -73,6 +84,10 @@ BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
     rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
 )
 DOCUTILS_CLASSES: t.Final = directives.class_option
+NAMES: t.Final[re.Pattern[str]] = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+LISTED: t.Final[re.Pattern[str]] = re.compile(
+    r"^\s*- `([\w-]+)`:", re.MULTILINE
+)
 
 
 def classes(argument: str) -> list[str]:
@@ -226,23 +241,18 @@ class Namespace:
 
     :param pagename: The page, for example `guide/intro`.
     :param doctree: The page, or `None` for a page without a doctree.
-    :param directive: The values of one use of a directive, for its
-        template.
+    :param uses: The values of one use of a directive or a role, as
+        `directive` or `role`, for its template.
     """
 
     _pagename: str
     _doctree: nodes.document | None
 
     def __init__(
-        self,
-        pagename: str,
-        doctree: nodes.document | None,
-        directive: Values | None = None,
+        self, pagename: str, doctree: nodes.document | None, **uses: Values
     ) -> None:
-        """Keep the page, and the values of a directive if given."""
-        vars(self).update(_pagename=pagename, _doctree=doctree)
-        if directive is not None:
-            vars(self)["directive"] = directive
+        """Keep the page, and the values of a use if given."""
+        vars(self).update(uses, _pagename=pagename, _doctree=doctree)
 
     def __getattr__(self, name: str) -> Values:
         """Return the values of an active group for the page.
@@ -363,3 +373,278 @@ def render(builder: Builder, name: str, namespace: Namespace) -> str:
     :return: The HTML.
     """
     return bridged(builder).render(name, {NAME: namespace})
+
+
+class Options(dict[str, "Callable[[str], t.Any]"]):
+    """The options of a directive or a role, for docutils.
+
+    It takes each name, so that the directive or the role itself can
+    stop at an unknown name with the closest name.
+    """
+
+    def __missing__(self, name: str) -> Callable[[str], t.Any]:
+        """Take an unknown option as text."""
+        return directives.unchanged
+
+
+class km_directive(nodes.Element):
+    """The node of one use of a Kamiki directive."""
+
+    kind: t.ClassVar[str] = "directive"
+
+
+class km_role(nodes.inline):
+    """The node of one use of a Kamiki role."""
+
+    kind: t.ClassVar[str] = "role"
+
+
+class Construct(Config, abstract=True):
+    """The base of each Kamiki directive and role.
+
+    It gives a directive or a role its name, its options, its BEM block
+    and its template, and it checks its docstring. The node of each use
+    keeps the name, the given values and the parts of the use, so
+    Sphinx can keep a construct of conf.py in its cache. When Sphinx
+    writes the page, the template renders the node.
+
+    :cvar template: The template, when it is not the template of the
+        parent or of the convention.
+    """
+
+    template = Attribute(Text())
+    _kind: t.ClassVar[str]
+    _common: t.ClassVar[tuple[str, ...]]
+    _conventions: t.ClassVar[dict[str, bool]] = {
+        "config": False,
+        "option": True,
+    }
+
+    if t.TYPE_CHECKING:
+        name: str
+
+        def get_source_info(
+            self, lineno: int | None = None
+        ) -> tuple[t.Any, int | None]:
+            """Return the file and the line of the use."""
+
+    def __init_subclass__(cls, **keywords: t.Any) -> None:
+        """Add the name, the options and the BEM block to the spec.
+
+        :param keywords: What the parent class takes.
+        :raises KamikiError: For a name that rST cannot use, or a
+            docstring that does not list each option.
+        """
+        super().__init_subclass__(**keywords)
+        if "spec" not in vars(cls):
+            return
+        spec = cls.spec
+        kind = cls._kind
+        name = getattr(spec, kind) or spec.group.replace("_", "-")
+        if not NAMES.fullmatch(name):
+            raise KamikiError(
+                f"{cls.__name__}: expected a {kind} name in lowercase words"
+                f" between hyphens, got {name!r}",
+                *spec.place,
+            )
+        parent = parent_of(cls)
+        cls.spec = Spec(
+            **{
+                **vars(spec),
+                "name": name,
+                "options": types.MappingProxyType(
+                    {
+                        value.replace("_", "-"): value
+                        for value, contract in spec.values.items()
+                        if contract.option
+                    }
+                ),
+                "bem": parent.spec.bem if parent else BEM(name),
+            }
+        )
+        documented(cls)
+
+    @property
+    def bem(self) -> BEM:
+        """Return the BEM block, for example `km-byline`."""
+        return t.cast("BEM", self.spec.bem)
+
+    @property
+    def env(self) -> BuildEnvironment:
+        """Return the build environment, also when Sphinx writes."""
+        return self._app.env
+
+    @property
+    def config(self) -> SphinxConfig:
+        """Return the Sphinx configuration, also when Sphinx writes."""
+        return self._app.config
+
+    def fail(self, message: str) -> t.NoReturn:
+        """Stop the build at the line of the use.
+
+        A directive stops the build for an input that it refuses::
+
+            if self.scheme == "chevron" and self.fa_icon:
+                self.fail(":fa-icon: expected no icon with chevron")
+
+        :param message: The message, without the name of the use.
+        :raises KamikiError: Always.
+        """
+        source, line = self.get_source_info()
+        raise KamikiError(f"{self.name}: {message}", source or "", line or 0)
+
+    def read(self, option: str, text: str | None) -> t.Any:
+        """Read the text of an option with the contract of its value.
+
+        :param option: The name of the option, for example `max-tries`.
+        :param text: The text of the option.
+        :return: The checked value.
+        :raises KamikiError: For an unknown option, or a value that its
+            contract refuses.
+        """
+        known = self.spec.options
+        if option not in known:
+            self.fail(
+                f":{option}: expected an option of the {self._kind}, got an"
+                f" unknown name{suggestion(option, [*self._common, *known])}"
+            )
+        try:
+            return self.spec.values[known[option]].parse(text)
+        except (TypeError, ValueError) as error:
+            self.fail(f":{option}: {error}")
+
+
+def documented(cls: type[Construct]) -> None:
+    """Check that the docstring of a construct lists each option.
+
+    :param cls: The class. A class without a docstring uses the
+        docstring of its parent.
+    :raises KamikiError: When the first `Options::` list of the
+        docstring does not list each option, and only them.
+    """
+    text = next((base.__doc__ for base in cls.__mro__ if base.__doc__), "")
+    block = text.partition("Options::")[2].split("::\n", 1)[0]
+    listed = set(LISTED.findall(block))
+    if listed != set(expected := [*cls._common, *cls.spec.options]):
+        raise KamikiError(
+            f"{cls.__name__}: expected the docstring to list"
+            f" {sorted(expected)}, got {sorted(listed)}",
+            *cls.spec.place,
+        )
+
+
+class Registered(t.NamedTuple):
+    """One active directive or role, with its template."""
+
+    cls: type[Construct]
+    template: str
+    renders: bool
+
+
+registered: t.Final[dict[str, dict[str, Registered]]] = {
+    "directive": {},
+    "role": {},
+}
+
+
+def described(found: object, kind: str) -> str:
+    """Return what already has a name, for an error.
+
+    :param found: The directive or the role that has the name.
+    :param kind: `directive` or `role`.
+    :return: For example `a built-in role` or `a role of my_theme`.
+    """
+    module = getattr(found, "__module__", None) or ""
+    if module.startswith(("docutils.", "sphinx.")) and not module.startswith(
+        "sphinx.ext."
+    ):
+        return f"a built-in {kind}"
+    return f"a {kind} of {module}"
+
+
+def register(cls: type[Construct], owner: str, *, renders: bool) -> None:
+    """Register an active directive or role, with its template.
+
+    :param cls: The class.
+    :param owner: What already has the name, or nothing.
+    :param renders: Whether its template renders it, which is true for
+        the `run` of the base.
+    :raises KamikiError: For a name that is taken.
+    """
+    name, kind = cls.spec.name, cls._kind
+    if other := registered[kind].get(name):
+        owner = f"a {kind} of {path(other.cls)}"
+    if owner:
+        raise KamikiError(
+            f"{cls.__name__}: {name!r} is already {owner} and can't be"
+            f' used; give the class another name or set {kind} = "..."',
+            *cls.spec.place,
+        )
+    root = plugins.chain(cls)[0].spec.name
+    folder = plugins.plugin_names.get(cls.spec.group, root)
+    template = cls.spec.template or f"{folder}/{root}.html.jinja"
+    registered[kind][name] = Registered(cls, template, renders)
+
+
+@events.on("builder-inited", priority=600, html=True)
+def check_templates(app: Sphinx) -> None:
+    """Check that each active directive and role has its template.
+
+    :param app: The Sphinx application.
+    :raises KamikiError: For a class that renders with the base `run`
+        and has no template.
+    """
+    for each in registered.values():
+        for cls, template, renders in each.values():
+            if renders and not has(app.builder, template):
+                raise KamikiError(
+                    f"{cls.__name__}: expected the template {template!r},"
+                    " got none",
+                    *cls.spec.place,
+                )
+
+
+def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
+    """Render one use of a directive or a role with its template.
+
+    :param translator: The translator of the page.
+    :param node: The node of the use.
+    :raises nodes.SkipNode: Always. The template renders the content.
+    """
+    kind = node.kind
+    cls, template, _ = registered[kind][node["km_name"]]
+    builder = translator.builder
+    pagename, doctree = builder.current_docname, translator.document
+    use = page_of(cls, pagename, doctree)
+    vars(use).update(
+        node["km_values"], **node["km_parts"], name=node["km_name"]
+    )
+    values = {name: getattr(use, name) for name in cls.spec.values}
+    values |= {name: getattr(use, name) for name in cls.spec.properties}
+    values |= node["km_parts"]
+    values |= {
+        "bem": cls.spec.bem,
+        "classes": node["classes"],
+        "ids": node["ids"],
+    }
+    if kind == "directive" and node.children:
+        values["content"] = content(translator, node)
+    found = Namespace(
+        pagename, doctree, **{kind: Values(f"{NAME}.{kind}", values)}
+    )
+    translator.body.append(render(builder, template, found))
+    raise nodes.SkipNode
+
+
+def content(translator: HTML5Translator, node: nodes.Element) -> Markup:
+    """Return the HTML of the parsed content of a use.
+
+    :param translator: The translator of the page. It writes the
+        content, as it writes the rest of the page.
+    :param node: The node of the use.
+    """
+    body, translator.body = translator.body, []
+    for child in node.children:
+        child.walkabout(translator)
+    html, translator.body = "".join(translator.body), body
+    return Markup(html)  # noqa: S704

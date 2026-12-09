@@ -131,6 +131,7 @@ class Config:
         "config": True,
         "option": False,
     }
+    _inline: t.ClassVar[bool] = False
 
     def __init_subclass__(
         cls, *, abstract: bool = False, **keywords: t.Any
@@ -338,6 +339,12 @@ def values_of(
                 raise KamikiError(
                     "expected a name that is not a class attribute, got"
                     f" {name!r}",
+                    *value.place,
+                )
+            if (value.inline or value.query) and not cls._inline:
+                raise KamikiError(
+                    f"{name}: expected inline and query only on a Role, got"
+                    " them on another class",
                     *value.place,
                 )
             if value.option and not conventions["option"]:

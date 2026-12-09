@@ -36,8 +36,10 @@ from kamiki.machinery.errors import one_of
 RESERVED: t.Final[frozenset[str]] = frozenset(
     (
         "arguments",
+        "block_text",
         "config",
         "content",
+        "content_offset",
         "directive",
         "env",
         "lineno",
@@ -45,9 +47,11 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "options",
         "page",
         "rawtext",
+        "reporter",
         "role",
         "spec",
         "state",
+        "state_machine",
         "text",
     )
 )

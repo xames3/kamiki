@@ -335,10 +335,13 @@ def start(app: Sphinx, classes: list[type[Config]]) -> None:
 
     :param app: The Sphinx application.
     :param classes: The classes that load. `read_conf` gives each
-        instance its values later, at `config-inited`.
+        instance its values later, at `config-inited`. The instance of
+        a directive is the instance of the site, so it is made without
+        the parts of a use.
     """
     for cls in classes:
-        instance = config.instances[cls.spec.group] = cls(app)
+        instance = config.instances[cls.spec.group] = cls.__new__(cls)
+        Config.__init__(instance, app)
         for name, handler in cls.spec.handlers.items():
             handler.connect(app, getattr(instance, name))
 

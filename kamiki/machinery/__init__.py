@@ -11,6 +11,7 @@ plugin uses.
 """
 
 from kamiki.machinery.config import Config
+from kamiki.machinery.directives import Directive
 from kamiki.machinery.events import on
 
-__all__: list[str] = ["Config", "on"]
+__all__: list[str] = ["Config", "Directive", "on"]

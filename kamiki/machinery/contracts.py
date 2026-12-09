@@ -37,11 +37,13 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
     (
         "arguments",
         "block_text",
+        "classes",
         "config",
         "content",
         "content_offset",
         "directive",
         "env",
+        "ids",
         "lineno",
         "name",
         "options",

@@ -100,6 +100,10 @@ def env_version(version: str) -> int:
     return major * 1_000_000 + minor * 1_000 + patch
 
 
+plugin_names: t.Final[dict[str, str]] = {}
+folders: t.Final[dict[str, str]] = {}
+
+
 def load(app: Sphinx) -> bool:
     """Load the active plugins and start the classes of the site.
 
@@ -140,9 +144,13 @@ def load(app: Sphinx) -> bool:
     config.off_groups.clear()
     config.instances.clear()
     config.disabled[:] = disabled.names
+    plugin_names.clear()
+    folders.clear()
     for group, plugin in owners.items():
         if plugin is None or plugin in active:
             config.groups[group] = config.classes[group]
+            if plugin:
+                plugin_names[group] = plugin
         else:
             refuse_subclass(config.classes[group], plugin, installed)
             config.off_groups[group] = plugin
@@ -150,6 +158,8 @@ def load(app: Sphinx) -> bool:
     start(app, site)
     for name, module in imported:
         if name in active:
+            if paths := getattr(module, "__path__", None):
+                folders[name] = paths[0]
             classes = [
                 cls
                 for group, cls in config.groups.items()

@@ -72,7 +72,7 @@ if t.TYPE_CHECKING:
     from sphinx.config import Config as SphinxConfig
 
 
-class Directive(templates.Construct, SphinxDirective, abstract=True):
+class Directive(templates.Markup, SphinxDirective, abstract=True):
     """The base of each Kamiki directive.
 
     :cvar directive: The name in rST, when it is not the name of the

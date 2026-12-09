@@ -76,7 +76,7 @@ VALUE: t.Final[re.Pattern[str]] = re.compile(
 QUERY: t.Final[re.Pattern[str]] = re.compile(r"(?<!\x00)\?")
 
 
-class Role(templates.Construct, SphinxRole, abstract=True):
+class Role(templates.Markup, SphinxRole, abstract=True):
     """The base of each Kamiki role.
 
     :cvar role: The name in rST, when it is not the name of the class.

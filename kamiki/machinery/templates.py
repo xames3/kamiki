@@ -46,11 +46,11 @@ import types
 import typing as t
 
 import jinja2
+import markupsafe
 from docutils import nodes
 from docutils.parsers.rst import Directive as DocutilsDirective
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import roles
-from markupsafe import Markup
 from sphinx.jinja2glue import BuiltinTemplateLoader
 
 from kamiki.machinery import events
@@ -399,13 +399,13 @@ class km_role(nodes.inline):
     kind: t.ClassVar[str] = "role"
 
 
-class Construct(Config, abstract=True):
+class Markup(Config, abstract=True):
     """The base of each Kamiki directive and role.
 
     It gives a directive or a role its name, its options, its BEM block
     and its template, and it checks its docstring. The node of each use
     keeps the name, the given values and the parts of the use, so
-    Sphinx can keep a construct of conf.py in its cache. When Sphinx
+    Sphinx can keep a class of conf.py in its cache. When Sphinx
     writes the page, the template renders the node.
 
     :cvar template: The template, when it is not the template of the
@@ -514,8 +514,8 @@ class Construct(Config, abstract=True):
             self.fail(f":{option}: {error}")
 
 
-def documented(cls: type[Construct]) -> None:
-    """Check that the docstring of a construct lists each option.
+def documented(cls: type[Markup]) -> None:
+    """Check that the docstring of a class lists each option.
 
     :param cls: The class. A class without a docstring uses the
         docstring of its parent.
@@ -536,7 +536,7 @@ def documented(cls: type[Construct]) -> None:
 class Registered(t.NamedTuple):
     """One active directive or role, with its template."""
 
-    cls: type[Construct]
+    cls: type[Markup]
     template: str
     renders: bool
 
@@ -562,7 +562,7 @@ def described(found: object, kind: str) -> str:
     return f"a {kind} of {module}"
 
 
-def register(cls: type[Construct], owner: str, *, renders: bool) -> None:
+def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
     """Register an active directive or role, with its template.
 
     :param cls: The class.
@@ -636,7 +636,9 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     raise nodes.SkipNode
 
 
-def content(translator: HTML5Translator, node: nodes.Element) -> Markup:
+def content(
+    translator: HTML5Translator, node: nodes.Element
+) -> markupsafe.Markup:
     """Return the HTML of the parsed content of a use.
 
     :param translator: The translator of the page. It writes the
@@ -647,4 +649,4 @@ def content(translator: HTML5Translator, node: nodes.Element) -> Markup:
     for child in node.children:
         child.walkabout(translator)
     html, translator.body = "".join(translator.body), body
-    return Markup(html)  # noqa: S704
+    return markupsafe.Markup(html)  # noqa: S704

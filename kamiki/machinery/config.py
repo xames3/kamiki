@@ -449,6 +449,9 @@ def constant(value: t.Any) -> t.Callable[[SphinxConfig], t.Any]:
 def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     """Check each value from conf.py and `-D`, and keep it.
 
+    Kamiki has no page for the general index, so `html_use_index` goes
+    off here, before the builder reads it.
+
     :param app: The Sphinx application.
     :param config: The Sphinx configuration. Sphinx has no public way
         to read the names that conf.py set, so the machinery reads
@@ -465,6 +468,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     given = dict(entries)
     entries.clear()
     refuse_flat_names(raw, config.overrides, conf_py)
+    refuse_index(config, raw, conf_py)
     for (group, name), entry in sorted(
         given.items(), key=lambda item: item[1].line
     ):
@@ -535,6 +539,33 @@ def refuse_flat_names(
                 f"-D {name}.{next(iter(value))}: expected -D {name}=value,"
                 f" because {where} is not a Mapping"
             )
+
+
+def refuse_index(
+    config: SphinxConfig, raw: dict[str, t.Any], conf_py: str
+) -> None:
+    """Turn `html_use_index` off.
+
+    :param config: The Sphinx configuration.
+    :param raw: The names that conf.py set.
+    :param conf_py: The path of conf.py.
+    :raises KamikiError: For `html_use_index` that conf.py or a `-D`
+        sets to true.
+    """
+    name = "html_use_index"
+    if config[name] and name in config.overrides:
+        raise KamikiError(
+            f"-D {name}: expected 0 or nothing, got 1; Kamiki has no page"
+            " for the general index"
+        )
+    if config[name] and name in raw:
+        raise KamikiError(
+            f"{name}: expected False or nothing, got True; Kamiki has no"
+            " page for the general index",
+            conf_py,
+            line_of(conf_py, name),
+        )
+    config[name] = False
 
 
 def is_dotted(value: t.Any) -> bool:

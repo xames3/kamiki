@@ -69,6 +69,7 @@ from kamiki.machinery.config import Spec
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import page_of
+from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
@@ -177,6 +178,9 @@ class Directive(Config, SphinxDirective, abstract=True):
                 **vars(spec),
                 "directive": name,
                 "options": types.MappingProxyType(options),
+                "bem": parent.spec.bem
+                if (parent := parent_of(cls))
+                else templates.BEM(name),
             }
         )
         cls.option_spec = Options(
@@ -208,6 +212,11 @@ class Directive(Config, SphinxDirective, abstract=True):
             except (TypeError, ValueError) as error:
                 self.fail(f":{option}: {error}")
             setattr(self, name, value)
+
+    @property
+    def bem(self) -> templates.BEM:
+        """Return the BEM block, for example `km-byline`."""
+        return t.cast("templates.BEM", self.spec.bem)
 
     def fail(self, message: str) -> t.NoReturn:
         """Stop the build at the line of the directive.
@@ -350,7 +359,11 @@ def visit(translator: HTML5Translator, node: km_directive) -> None:
     use.arguments = list(node["arguments"])
     values = {name: getattr(use, name) for name in cls.spec.values}
     values |= {name: getattr(use, name) for name in cls.spec.properties}
-    values |= {"classes": node["classes"], "ids": node["ids"]}
+    values |= {
+        "bem": cls.spec.bem,
+        "classes": node["classes"],
+        "ids": node["ids"],
+    }
     if cls.has_content:
         values["content"] = content(translator, node)
     found = templates.Namespace(

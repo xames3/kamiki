@@ -56,6 +56,72 @@ SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
 
 
+class BEM:
+    """A class name of Kamiki in the BEM form.
+
+    The machinery gives each directive its block, so a directive does
+    not write its own name::
+
+        class Byline(Directive):
+            @property
+            def look(self):
+                return self.bem(self.align)
+
+    `self.bem` is `km-byline`, `self.bem("center")` is `km-byline
+    km-byline--center` and `self.bem.reading_time` is
+    `km-byline__reading-time`. A template reads the same names from
+    `kamiki.directive.bem`.
+
+    Jinja reads `unsafe_callable`, `alters_data` and `jinja_pass_arg`
+    on each object that a template calls, so these names are class
+    attributes with the values of a plain callable, not elements.
+
+    :param block: The block without `km-`, for example `byline`.
+    :param element: The element, if this is an element of the block.
+    """
+
+    __slots__ = ("_elements", "block", "element")
+    unsafe_callable: t.Final[bool] = False
+    alters_data: t.Final[bool] = False
+    jinja_pass_arg: t.Final[None] = None
+
+    def __init__(self, block: str, element: str = "") -> None:
+        """Keep the block and the element."""
+        self.block = block
+        self.element = element
+        self._elements: dict[str, BEM] = {}
+
+    def __getattr__(self, name: str) -> BEM:
+        """Return an element of the block, for example `bem.title`.
+
+        :raises KamikiError: For an element of an element, which BEM
+            does not permit.
+        """
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if self.element:
+            raise KamikiError(
+                f"{self}.{name}: expected an element of a block, got an"
+                " element of an element"
+            )
+        if (found := self._elements.get(name)) is None:
+            found = self._elements[name] = BEM(
+                self.block, name.replace("_", "-")
+            )
+        return found
+
+    def __call__(self, *modifiers: str) -> str:
+        """Return the name and the name with each modifier."""
+        return " ".join(
+            (str(self), *(f"{self}--{each}" for each in modifiers))
+        )
+
+    def __str__(self) -> str:
+        """Return the name, for example `km-byline__title`."""
+        element = f"__{self.element}" if self.element else ""
+        return f"km-{self.block}{element}"
+
+
 class Values(types.SimpleNamespace):
     """The values of one group of `kamiki`. They cannot change.
 

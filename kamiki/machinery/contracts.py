@@ -36,6 +36,7 @@ from kamiki.machinery.errors import one_of
 RESERVED: t.Final[frozenset[str]] = frozenset(
     (
         "arguments",
+        "bem",
         "block_text",
         "classes",
         "config",

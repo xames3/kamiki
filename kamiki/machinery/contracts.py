@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 08 December 2026
+Last updated on: 09 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value:
@@ -43,6 +43,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "lineno",
         "name",
         "options",
+        "page",
         "rawtext",
         "role",
         "spec",
@@ -106,6 +107,11 @@ class Contract:
         if self.config is self.option is self.metadata is False:
             raise ValueError(
                 "expected config, option or metadata, got none of them"
+            )
+        if self.metadata and type(self).parse is Contract.parse:
+            raise TypeError(
+                "expected a contract with a text form for metadata=True,"
+                f" got {type(self).__name__}"
             )
         if self.default is not None:
             try:

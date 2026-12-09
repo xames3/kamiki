@@ -329,7 +329,7 @@ def start(app: Sphinx, classes: list[type[Config]]) -> None:
         instance its values later, at `config-inited`.
     """
     for cls in classes:
-        instance = config.instances[cls.spec.group] = cls()
+        instance = config.instances[cls.spec.group] = cls(app)
         for name, handler in cls.spec.handlers.items():
             handler.connect(app, getattr(instance, name))
 

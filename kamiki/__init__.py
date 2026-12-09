@@ -19,6 +19,7 @@ import typing as t
 from kamiki.machinery import config
 from kamiki.machinery import errors
 from kamiki.machinery import events
+from kamiki.machinery import metadata
 from kamiki.machinery import plugins
 from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
@@ -44,6 +45,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     """
     safe = plugins.load(app)
     config.add_config_values(app)
+    metadata.add_fields()
     events.connect(app)
     return {
         "version": __version__,

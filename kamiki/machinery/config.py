@@ -22,6 +22,10 @@ subclass replaces its parent and keeps the group of the parent. Two
 subclasses of one parent stop the build. `classes` has the last class
 of each group. At setup, the loader puts the classes that load in
 `groups`, which all other code reads.
+
+A value with `metadata=True` is also a field of each page, so `url`
+above gives `:km-feedback-url:`. `self.url` is the value of the site
+and `self.page(pagename).url` is the value of one page.
 """
 
 import difflib
@@ -77,13 +81,15 @@ class Attribute:
 class Spec(types.SimpleNamespace):
     """The options object of a class. It cannot change.
 
-    It has the group, the values (the contracts by name), the handlers
-    (by the name of their method), the place of the class statement
-    and each class attribute.
+    It has the group, the values (the contracts by name), the fields
+    of the page (by the name of their value), the handlers (by the
+    name of their method), the place of the class statement and each
+    class attribute.
     """
 
     group: str
     values: types.MappingProxyType[str, Contract]
+    fields: types.MappingProxyType[str, str]
     handlers: types.MappingProxyType[str, events.Handler]
     place: tuple[str, int]
     load: bool
@@ -121,10 +127,19 @@ class Config:
         super().__init_subclass__(**keywords)
         place = origin()
         parent = parent_of(cls)
+        group = parent.spec.group if parent else group_of(cls)
+        values = values_of(cls, parent)
         try:
             cls.spec = Spec(
-                group=parent.spec.group if parent else group_of(cls),
-                values=values_of(cls, parent),
+                group=group,
+                values=values,
+                fields=types.MappingProxyType(
+                    {
+                        name: f"km-{group}-{name}".replace("_", "-")
+                        for name, value in values.items()
+                        if value.metadata
+                    }
+                ),
                 handlers=handlers_of(cls, parent),
                 place=place,
                 **attributes_of(cls),
@@ -138,6 +153,24 @@ class Config:
                 *place,
             )
         register(cls, parent, place)
+
+    def __init__(self, app: Sphinx) -> None:
+        """Keep the Sphinx application, which has the pages."""
+        self._app = app
+
+    def page(self, pagename: str) -> types.SimpleNamespace:
+        """Return the values of the group for one page.
+
+        :param pagename: The page, for example `guide/intro`.
+        :return: Each value: the field of the page, else the value of
+            the site, else the default.
+        """
+        found = self._app.env.metadata.get(pagename, {})
+        values = {name: getattr(self, name) for name in self.spec.values}
+        for name, field in self.spec.fields.items():
+            if field in found:
+                values[name] = found[field]
+        return types.SimpleNamespace(**values)
 
 
 def origin() -> tuple[str, int]:
@@ -174,7 +207,8 @@ def values_of(
     :param parent: The class that it extends, if there is one.
     :return: The contracts by name, in the sequence of declaration.
     :raises KamikiError: For a value that has no place, an rST option
-        on a Config, or a name of a class attribute.
+        on a Config, a name of a class attribute, or a required value
+        that conf.py cannot set.
     """
     values = dict(parent.spec.values) if parent else {}
     for name, value in vars(cls).items():
@@ -196,6 +230,12 @@ def values_of(
         if not (value.config or value.metadata):
             raise KamikiError(
                 f"{name}: expected config or metadata, got neither",
+                *value.place,
+            )
+        if value.required and not value.config:
+            raise KamikiError(
+                f"{name}: expected config=True with required=True, got"
+                " config=False",
                 *value.place,
             )
         values[name] = value
@@ -599,11 +639,9 @@ def check_name(group: str, name: str, entry: Entry) -> None:
             entry.line,
         )
     if group not in groups:
-        off = ", ".join(map(repr, disabled))
-        note = f"; kamiki.conf.plugins.disabled turns off {off}" if off else ""
         raise KamikiError(
             f"{where}: expected a Kamiki group, got an unknown name"
-            f"{suggestion(group, groups)}{note}",
+            f"{suggestion(group, groups)}{disabled_note()}",
             entry.file,
             entry.line,
         )
@@ -619,6 +657,16 @@ def check_name(group: str, name: str, entry: Entry) -> None:
             entry.file,
             entry.line,
         )
+
+
+def disabled_note() -> str:
+    """Return the plugins in `plugins.disabled` as a note, or nothing.
+
+    Their classes do not import, so their names are not known. An error
+    for an unknown name adds the note.
+    """
+    off = ", ".join(map(repr, disabled))
+    return f"; kamiki.conf.plugins.disabled turns off {off}" if off else ""
 
 
 def resolve(

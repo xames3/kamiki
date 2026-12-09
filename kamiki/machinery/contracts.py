@@ -7,10 +7,10 @@ Created on: 08 December 2026
 Last updated on: 09 December 2026
 
 A contract holds the rules of one value. The contract is also the
-declaration of the value:
+declaration of the value::
 
-    class Age(Directive):
-        years = Number(int, min=0, default=0)
+    class ReadingTime(Config):
+        wpm = Number(int, min=100, max=350, default=238)
 
 Each contract is a descriptor. It checks its own declaration when it
 is made, so a wrong declaration stops the build at class creation,
@@ -166,7 +166,14 @@ class Contract:
 class Switch(Contract):
     """True or False.
 
-    In text, a bare value or `true` is True and `false` is False.
+    In text, a bare value or `true` is True and `false` is False. In a
+    `-D`, 1 is True and 0 is False::
+
+        class CodeExplain(Config):
+            run = Switch(default=False)
+
+        kamiki.conf.code_explain.run = True      # conf.py
+        -D kamiki_code_explain_run=0             # command line
     """
 
     def check(self, value: t.Any) -> bool:
@@ -192,6 +199,20 @@ class Switch(Contract):
 
 class Number(Contract):
     """A number, from `min` to `max` when they are given.
+
+    `Number(int)` takes a whole number. `Number()` also takes a number
+    with a point::
+
+        class Related(Config):
+            count = Number(int, min=1, max=7, default=5)
+
+
+        class Motion(Config):
+            speed = Number(min=0.25, max=4, default=1.0)
+
+
+        kamiki.conf.related.count = 3
+        kamiki.conf.motion.speed = 1.5
 
     :param kind: `float`, or `int` for a whole number.
     :param min: The smallest value, if there is one.
@@ -262,6 +283,18 @@ class Number(Contract):
 class Text(Contract):
     """Text that is not blank and has no control characters.
 
+    The spaces around the text go. `max` gives the largest length::
+
+        class Feedback(Config):
+            button = Text(metadata=True)
+
+        class Page(Config):
+            title = Text(max=120, config=False, metadata=True)
+
+        kamiki.conf.feedback.button = "Share feedback"   # conf.py
+        :km-feedback-button: Tell me                     # one page
+        :km-page-title: The byline directive             # one page
+
     :param max: The largest number of characters.
     :param keywords: The rules of all contracts.
     """
@@ -305,6 +338,15 @@ class Text(Contract):
 class Choice(Contract):
     """One word from a fixed list.
 
+    A word that is not in the list stops the build with the closest
+    word::
+
+        class Button(Config):
+            icon_position = Choice("before", "after", default="before")
+
+
+        kamiki.conf.button.icon_position = "after"
+
     :param choices: The words, as they must be written.
     :param keywords: The rules of all contracts.
     """
@@ -340,6 +382,15 @@ class Choice(Contract):
 
 class List(Contract):
     """A list of values. Each one follows the inner contract.
+
+    Each value can be in the list one time only. A `-D` gives the
+    values between commas::
+
+        class Plugins(Config):
+            disabled = List(Text(), default=())
+
+        kamiki.conf.plugins.disabled = ["feedback", "sitemap"]
+        -D kamiki_plugins_disabled=feedback,sitemap
 
     :param inner: The contract of each value.
     :param keywords: The rules of all contracts.
@@ -387,10 +438,23 @@ class List(Contract):
 class Mapping(Contract):
     """A dict, with free names or with fixed fields.
 
-    `Mapping(Text(), Color())` takes names that the site picks. Each
-    name follows the first contract and each value the second.
-    `Mapping(author=Text(), avatar=Url())` takes only the fields that
-    it lists. A field that the site does not set gets its default.
+    With two contracts, the site picks the names. Each name follows
+    the first contract and each value the second. With fields, the
+    site sets only the fields that the author lists. A field that the
+    site does not set gets its default::
+
+        class Button(Config):
+            colors = Mapping(Text(), Text())
+
+        class Site(Config):
+            license = Mapping(name=Text(), url=Text())
+
+        kamiki.conf.button.colors = {"sponsor": "#db61a2"}
+        kamiki.conf.site.license = {
+            "name": "CC BY 4.0",
+            "url": "https://creativecommons.org/licenses/by/4.0/",
+        }
+        -D "kamiki_site_license.name=CC BY 4.0"
 
     :param pair: The contracts of the names and of the values.
     :param keywords: The fields, and the rules of all contracts.

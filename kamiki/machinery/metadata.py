@@ -8,7 +8,7 @@ Last updated on: 09 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
-name of the field:
+name of the field::
 
     class Feedback(Config):
         url = Text(metadata=True)
@@ -62,6 +62,15 @@ def add_fields() -> None:
 @events.on("doctree-read", priority=300)
 def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     """Check each `km-` field of a page and keep its value.
+
+    A page gives its fields above its title::
+
+        :km-page-title: SlowTorch utilities
+        :km-feedback-title: Is a utility missing?
+        :km-feedback-button: Tell me
+
+        Utilities
+        =========
 
     This runs before Sphinx reads the fields at priority 500. It takes
     each `km-` field out of the page and puts its checked value in

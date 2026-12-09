@@ -7,13 +7,13 @@ Created on: 08 December 2026
 Last updated on: 09 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
-values as contracts and its event handlers as methods:
+values as contracts and its event handlers as methods::
 
     class Feedback(Config):
         url = Text(metadata=True)
 
-        @on("build-finished", html=True)
-        def write(self, app, exc): ...
+        @on("html-page-context", html=True)
+        def add(self, app, pagename, template, context, doctree): ...
 
 At class creation the machinery reads the class one time and makes
 its `spec`, the options object that all other code reads. The class
@@ -160,6 +160,14 @@ class Config:
 
     def page(self, pagename: str) -> types.SimpleNamespace:
         """Return the values of the group for one page.
+
+        A handler reads the values of the page that Sphinx writes::
+
+            @on("html-page-context", html=True)
+            def add(self, app, pagename, template, context, doctree):
+                page = self.page(pagename)
+                if page.show:
+                    context["feedback_url"] = page.url
 
         :param pagename: The page, for example `guide/intro`.
         :return: Each value: the field of the page, else the value of
@@ -418,7 +426,17 @@ class Group:
 
 
 class Conf:
-    """`kamiki.conf`, where conf.py sets the values of each group."""
+    """`kamiki.conf`, where conf.py sets the values of each group.
+
+    A site sets each value through its group::
+
+        import kamiki
+
+        kamiki.conf.plugins.enabled = ["page_transitions"]
+        kamiki.conf.byline.icon_style = "duotone"
+        kamiki.conf.release.version_fmt = "v%Y.%m.%d"
+        kamiki.conf.code_explain.run = True
+    """
 
     __slots__ = ()
 
@@ -678,6 +696,13 @@ def resolve(
     override: t.Any,
 ) -> t.Any:
     """Return one checked value: -D, else conf.py, else the default.
+
+    A `-D` uses the flat name. A switch takes 0 or 1, a list takes
+    values between commas and a Mapping takes one key at a time::
+
+        -D kamiki_code_explain_run=0
+        -D kamiki_plugins_disabled=feedback,sitemap
+        -D "kamiki_site_license.name=CC BY 4.0"
 
     :param contract: The contract of the value.
     :param group: The group, for example `button`.

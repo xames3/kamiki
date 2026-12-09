@@ -7,7 +7,7 @@ Created on: 09 December 2026
 Last updated on: 09 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
-`kamiki.plugins` entry point group:
+`kamiki.plugins` entry point group::
 
     [project.entry-points."kamiki.plugins"]
     quiz = "kamiki_quiz"
@@ -57,6 +57,11 @@ VERSION: t.Final[re.Pattern[str]] = re.compile(
 class Plugins(Config):
     """The plugins that the site turns on or off.
 
+    A site names each plugin by its entry point name in conf.py::
+
+        kamiki.conf.plugins.enabled = ["page_transitions", "scrolltop"]
+        kamiki.conf.plugins.disabled = ["feedback", "sitemap"]
+
     :cvar enabled: The plugins that start off and that the site turns
         on.
     :cvar disabled: The plugins that the site turns off. They do not
@@ -78,8 +83,12 @@ class Listed(t.NamedTuple):
 def env_version(version: str) -> int:
     """Change a version into the number of the Sphinx cache.
 
-    :param version: The version, for example `1.2.3`. A pre-release
-        gives the number of its release.
+    A pre-release gives the number of its release::
+
+        env_version("1.2.3")  # gives 1_002_003
+        env_version("2.0.0rc1")  # gives 2_000_000
+
+    :param version: The version, for example `1.2.3`.
     :return: The number `major * 1_000_000 + minor * 1_000 + patch`.
         It changes with each release, so Sphinx reads each page again.
     :raises KamikiError: For a version that does not start with a

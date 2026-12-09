@@ -82,6 +82,12 @@ def on[F: Callable[..., t.Any]](
 ) -> Callable[[F], F]:
     """Declare the function below as a handler of a Sphinx event.
 
+    A plugin declares each handler as a method of its class::
+
+        class Sitemap(Config):
+            @on("build-finished", html=True)
+            def write(self, app, exc): ...
+
     :param event: The Sphinx event, for example `doctree-read`.
     :param priority: The priority. A lower number runs first.
     :param html: Whether it runs for the html and dirhtml builders

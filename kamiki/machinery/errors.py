@@ -1,0 +1,188 @@
+"""\
+Kamiki Errors
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 08 December 2026
+Last updated on: 08 December 2026
+
+A wrong value from a site stops the build with one `KamikiError`. The
+error prints as Python prints a `SyntaxError`: the file, the line, the
+text of that line and the message. Sphinx keeps its handler of
+uncaught errors in a private module, so `install_handler` replaces it
+only when this Sphinx has it.
+"""
+
+import difflib
+import linecache
+import os.path as p
+import re
+import sys
+import traceback
+import typing as t
+
+from sphinx.errors import SphinxError
+from sphinx.errors import SphinxParallelError
+from sphinx.util import logging
+
+if t.TYPE_CHECKING:
+    from sphinx._cli.util.errors import SupportsWrite
+
+logger = logging.getLogger(__name__)
+PARALLEL: t.Final[re.Pattern[str]] = re.compile(
+    r'KamikiError: (?:File "(?P<file>.+?)"(?:, line (?P<line>[0-9]+))?: )?'
+    r"(?P<message>.*)"
+)
+
+
+def place(file: str, line: int) -> str:
+    """Return the place of a value as a Python traceback shows it.
+
+    :param file: The file that has the value.
+    :param line: The line of the value, or 0 if it is not known.
+    :return: The place, for example `File "conf.py", line 12`.
+    """
+    return f'File "{file}"' + (f", line {line}" if line else "")
+
+
+def one_of(names: t.Iterable[str], got: object) -> str:
+    """Return the message for a name that is not one of some names.
+
+    :param names: The names that are correct.
+    :param got: The name that was given.
+    :return: The message, with the closest name if one is near, for
+        example `expected one of 'a', 'b', got 'c'; did you mean 'b'?`.
+    """
+    names = sorted(names)
+    listed = ", ".join(map(repr, names))
+    return f"expected one of {listed}, got {got!r}{suggestion(got, names)}"
+
+
+def suggestion(got: object, names: t.Iterable[str]) -> str:
+    """Return the closest name as a question, or nothing.
+
+    :param got: The name that was given.
+    :param names: The names that are correct.
+    :return: For example `; did you mean 'b'?`, or an empty text.
+    """
+    if isinstance(got, str) and (
+        near := difflib.get_close_matches(got, list(names), 1)
+    ):
+        return f"; did you mean {near[0]!r}?"
+    return ""
+
+
+class KamikiError(SphinxError):
+    """A value from a site is wrong, so the build stops.
+
+    :param message: What is wrong and what is correct.
+    :param file: The file that has the wrong value, if known.
+    :param line: The line of the wrong value in `file`, if known.
+    """
+
+    __module__ = "kamiki"
+    category = "KamikiError"
+
+    def __init__(self, message: str, file: str = "", line: int = 0) -> None:
+        """Initialise the error with its message and its place."""
+        super().__init__(message, file, line)
+        self.message = message
+        self.file = file
+        self.line = line
+
+    def __str__(self) -> str:
+        """Return the message on one line, with its place first."""
+        if not self.file:
+            return self.message
+        return f"{place(self.file, self.line)}: {self.message}"
+
+    @classmethod
+    def found_in(cls, exception: BaseException) -> KamikiError | None:
+        """Find the Kamiki error that stopped the build.
+
+        :param exception: What stopped the build. Sphinx gives an
+            error from conf.py or from the import of an extension as
+            the cause of its own error. A parallel reader gives only
+            the first line of its error, as text.
+        :return: The Kamiki error, or `None` for all other errors.
+        """
+        while exception.__cause__ and not isinstance(
+            exception, cls | SphinxParallelError
+        ):
+            exception = exception.__cause__
+        if isinstance(exception, cls):
+            return exception
+        if isinstance(exception, SphinxParallelError) and (
+            found := PARALLEL.search(exception.message)
+        ):
+            return cls(
+                found["message"], found["file"] or "", int(found["line"] or 0)
+            )
+        return None
+
+    @property
+    def report(self) -> str:
+        """Return the error in the form of a Python `SyntaxError`."""
+        lines: list[str] = []
+        if self.file:
+            try:
+                file = p.relpath(self.file)
+            except ValueError:
+                file = self.file
+            lines.append(f"  {place(file, self.line)}")
+            if text := linecache.getline(self.file, self.line).strip():
+                lines += (f"    {text}", f"    {'^' * len(text)}")
+        name = f"{type(self).__module__}.{type(self).__qualname__}"
+        lines.append(f"{name}: {self.message}")
+        return "\n".join(lines)
+
+
+def install_handler() -> None:
+    """Replace the Sphinx handler of uncaught errors.
+
+    The new handler prints a `KamikiError` alone, in the form of a
+    `SyntaxError`, without the Sphinx request to report a bug. It gives
+    all other errors to the handler of Sphinx. If this Sphinx does not
+    have the handler, a warning tells the user, and the errors print in
+    the Sphinx form.
+    """
+    try:
+        from sphinx._cli.util import errors
+
+        sphinx_handler = errors.handle_exception
+    except ImportError, AttributeError:
+        logger.warning(
+            "this Sphinx has no sphinx._cli.util.errors.handle_exception,"
+            " so Kamiki errors print in the Sphinx form",
+            type="kamiki",
+            subtype="errors",
+        )
+        return
+    if sphinx_handler.__module__ == __name__:
+        return
+
+    def handle_exception(
+        exception: BaseException,
+        /,
+        *,
+        stderr: SupportsWrite = sys.stderr,
+        print_traceback: bool = False,
+        **options: t.Any,
+    ) -> None:
+        """Print a Kamiki error, or give the error to Sphinx."""
+        if (error := KamikiError.found_in(exception)) is None:
+            sphinx_handler(
+                exception,
+                stderr=stderr,
+                print_traceback=print_traceback,
+                **options,
+            )
+            return
+        stderr.write(f"{error.report}\n")
+        if print_traceback:
+            if isinstance(exception, SphinxParallelError):
+                stderr.write(f"{exception.traceback}\n")
+            else:
+                traceback.print_exception(exception, file=stderr)
+
+    errors.handle_exception = handle_exception

@@ -1,0 +1,116 @@
+"""\
+Kamiki Metadata
+===============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 09 December 2026
+Last updated on: 09 December 2026
+
+The metadata of a page is the list of fields above its title. A value
+with `metadata=True` is also a field. Its group and its name give the
+name of the field::
+
+    class Feedback(Config):
+        url = Text(metadata=True)
+
+gives `:km-feedback-url:`. When Sphinx reads a page, the machinery
+checks each `km-` field with the contract of its value and keeps the
+checked value in `env.metadata`, where `Config.page` reads it.
+"""
+
+import typing as t
+
+from docutils import nodes
+
+from kamiki.machinery import config
+from kamiki.machinery import events
+from kamiki.machinery.config import path
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import suggestion
+
+if t.TYPE_CHECKING:
+    from sphinx.application import Sphinx
+
+PREFIX: t.Final[str] = "km-"
+
+fields: t.Final[dict[str, tuple[type[config.Config], str]]] = {}
+off_fields: t.Final[dict[str, str]] = {}
+
+
+def add_fields() -> None:
+    """Register the field of each value of the active groups.
+
+    :raises KamikiError: For two values with one field, for example
+        `code_explain.x` and `code.explain_x`.
+    """
+    fields.clear()
+    off_fields.clear()
+    for group, plugin in config.off_groups.items():
+        for field in config.classes[group].spec.fields.values():
+            off_fields[field] = plugin
+    for cls in config.groups.values():
+        for name, field in cls.spec.fields.items():
+            if other := fields.get(field):
+                raise KamikiError(
+                    f"expected one value for :{field}:, got"
+                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}",
+                    *cls.spec.values[name].place,
+                )
+            fields[field] = cls, name
+
+
+@events.on("doctree-read", priority=300)
+def read_fields(app: Sphinx, doctree: nodes.document) -> None:
+    """Check each `km-` field of a page and keep its value.
+
+    A page gives its fields above its title::
+
+        :km-page-title: SlowTorch utilities
+        :km-feedback-title: Is a utility missing?
+        :km-feedback-button: Tell me
+
+        Utilities
+        =========
+
+    This runs before Sphinx reads the fields at priority 500. It takes
+    each `km-` field out of the page and puts its checked value in
+    `env.metadata`. Sphinx then reads the other fields.
+
+    :param app: The Sphinx application.
+    :param doctree: The page, just read.
+    :raises KamikiError: For a field below the title, a field given
+        two times, an unknown field, a field of a plugin that is off,
+        or a value that its contract refuses.
+    """
+    found = app.env.metadata[app.env.docname]
+    for field in tuple(doctree.findall(nodes.field)):
+        name = field[0].astext()
+        if not name.startswith(PREFIX):
+            continue
+        place = field.source or doctree["source"], field.line or 0
+        if not isinstance(field.parent, nodes.docinfo):
+            raise KamikiError(
+                f":{name}: expected it above the title, got it below", *place
+            )
+        if name in found:
+            raise KamikiError(
+                f":{name}: expected it once, got it two times", *place
+            )
+        if name in off_fields:
+            raise KamikiError(
+                f":{name}: expected a field of an active plugin, got one for"
+                f" plugin {off_fields[name]!r}, which is off",
+                *place,
+            )
+        if name not in fields:
+            raise KamikiError(
+                f":{name}: expected a Kamiki field, got an unknown name"
+                f"{suggestion(name, fields)}{config.disabled_note()}",
+                *place,
+            )
+        cls, value = fields[name]
+        try:
+            found[name] = cls.spec.values[value].parse(field[1].astext())
+        except (TypeError, ValueError) as error:
+            raise KamikiError(f":{name}: {error}", *place) from None
+        field.parent.remove(field)

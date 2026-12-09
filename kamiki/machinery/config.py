@@ -1,0 +1,767 @@
+"""\
+Kamiki Config
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 08 December 2026
+Last updated on: 09 December 2026
+
+`Config` is the base of each Kamiki feature. A feature declares its
+values as contracts and its event handlers as methods::
+
+    class Feedback(Config):
+        url = Text(metadata=True)
+
+        @on("html-page-context", html=True)
+        def add(self, app, pagename, template, context, doctree): ...
+
+At class creation the machinery reads the class one time and makes
+its `spec`, the options object that all other code reads. The class
+name gives the group, so `Feedback` gives `kamiki.conf.feedback`. A
+subclass replaces its parent and keeps the group of the parent. Two
+subclasses of one parent stop the build. `classes` has the last class
+of each group. At setup, the loader puts the classes that load in
+`groups`, which all other code reads.
+
+A value with `metadata=True` is also a field of each page, so `url`
+above gives `:km-feedback-url:`. `self.url` is the value of the site
+and `self.page(pagename).url` is the value of one page.
+"""
+
+import difflib
+import linecache
+import os.path as p
+import re
+import sys
+import types
+import typing as t
+
+from kamiki.machinery import events
+from kamiki.machinery.contracts import Contract
+from kamiki.machinery.contracts import Mapping
+from kamiki.machinery.contracts import Switch
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import suggestion
+
+if t.TYPE_CHECKING:
+    from sphinx.application import Sphinx
+    from sphinx.config import Config as SphinxConfig
+
+SNAKE: t.Final[re.Pattern[str]] = re.compile(
+    r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
+)
+NEAR: t.Final[float] = 0.8
+METHODS: t.Final[tuple[type, ...]] = (
+    types.FunctionType,
+    property,
+    classmethod,
+    staticmethod,
+)
+
+
+class Attribute:
+    """A class attribute of a base, with its contract.
+
+    The author writes a plain value in the class body, for example
+    `load = False`. The machinery checks it at class creation.
+
+    :param contract: The contract of the value.
+    """
+
+    def __init__(self, contract: Contract) -> None:
+        """Keep the contract of the attribute."""
+        self.contract = contract
+
+    def __get__(self, instance: object, owner: type | None = None) -> t.Any:
+        """Return the default, when the class does not set a value."""
+        return self.contract.default
+
+
+class Spec(types.SimpleNamespace):
+    """The options object of a class. It cannot change.
+
+    It has the group, the values (the contracts by name), the fields
+    of the page (by the name of their value), the handlers (by the
+    name of their method), the place of the class statement and each
+    class attribute.
+    """
+
+    group: str
+    values: types.MappingProxyType[str, Contract]
+    fields: types.MappingProxyType[str, str]
+    handlers: types.MappingProxyType[str, events.Handler]
+    place: tuple[str, int]
+    load: bool
+    parallel_safe: bool
+
+    def __setattr__(self, name: str, value: object) -> t.NoReturn:
+        """Refuse each change."""
+        raise AttributeError(f"the spec of {self.group!r} cannot change")
+
+
+classes: t.Final[dict[str, type[Config]]] = {}
+groups: t.Final[dict[str, type[Config]]] = {}
+
+
+class Config:
+    """The base of each Kamiki feature.
+
+    :cvar load: Whether the feature loads when a site does not turn
+        it on or off.
+    :cvar parallel_safe: Whether Sphinx can read and write the pages in
+        parallel with the feature.
+    """
+
+    load = Attribute(Switch(default=True))
+    parallel_safe = Attribute(Switch(default=True))
+    spec: t.ClassVar[Spec]
+
+    def __init_subclass__(cls, **keywords: t.Any) -> None:
+        """Make the spec of the class and register it in its group.
+
+        :param keywords: What the parent class takes.
+        :raises KamikiError: For a declaration that is not correct, or
+            `load = False` on a class of the machinery.
+        """
+        super().__init_subclass__(**keywords)
+        place = origin()
+        parent = parent_of(cls)
+        group = parent.spec.group if parent else group_of(cls)
+        values = values_of(cls, parent)
+        try:
+            cls.spec = Spec(
+                group=group,
+                values=values,
+                fields=types.MappingProxyType(
+                    {
+                        name: f"km-{group}-{name}".replace("_", "-")
+                        for name, value in values.items()
+                        if value.metadata
+                    }
+                ),
+                handlers=handlers_of(cls, parent),
+                place=place,
+                **attributes_of(cls),
+            )
+        except ValueError as error:
+            raise KamikiError(f"{cls.__name__}: {error}", *place) from None
+        if not cls.spec.load and cls.__module__.startswith(events.MACHINERY):
+            raise KamikiError(
+                f"{cls.__name__}: expected load = True on a class of the"
+                " machinery, got load = False",
+                *place,
+            )
+        register(cls, parent, place)
+
+    def __init__(self, app: Sphinx) -> None:
+        """Keep the Sphinx application, which has the pages."""
+        self._app = app
+
+    def page(self, pagename: str) -> types.SimpleNamespace:
+        """Return the values of the group for one page.
+
+        A handler reads the values of the page that Sphinx writes::
+
+            @on("html-page-context", html=True)
+            def add(self, app, pagename, template, context, doctree):
+                page = self.page(pagename)
+                if page.show:
+                    context["feedback_url"] = page.url
+
+        :param pagename: The page, for example `guide/intro`.
+        :return: Each value: the field of the page, else the value of
+            the site, else the default.
+        """
+        found = self._app.env.metadata.get(pagename, {})
+        values = {name: getattr(self, name) for name in self.spec.values}
+        for name, field in self.spec.fields.items():
+            if field in found:
+                values[name] = found[field]
+        return types.SimpleNamespace(**values)
+
+
+def origin() -> tuple[str, int]:
+    """Return the file and the line of the class statement."""
+    frame = sys._getframe(1)
+    while frame.f_back and frame.f_code.co_name == "__init_subclass__":
+        frame = frame.f_back
+    return frame.f_code.co_filename, frame.f_lineno
+
+
+def parent_of(cls: type) -> type[Config] | None:
+    """Return the nearest parent that has a spec, if there is one."""
+    for base in cls.__mro__[1:]:
+        if issubclass(base, Config) and "spec" in vars(base):
+            return base
+    return None
+
+
+def group_of(cls: type) -> str:
+    """Return the group of a class, from its name in snake case.
+
+    :param cls: The class, for example `CodeExplain`.
+    :return: The group, for example `code_explain`.
+    """
+    return SNAKE.sub("_", cls.__name__).lower()
+
+
+def values_of(
+    cls: type, parent: type[Config] | None
+) -> types.MappingProxyType[str, Contract]:
+    """Return the contracts of the parent and of the class.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :return: The contracts by name, in the sequence of declaration.
+    :raises KamikiError: For a value that has no place, an rST option
+        on a Config, a name of a class attribute, or a required value
+        that conf.py cannot set.
+    """
+    values = dict(parent.spec.values) if parent else {}
+    for name, value in vars(cls).items():
+        if not isinstance(value, Contract):
+            continue
+        if value.option:
+            raise KamikiError(
+                f"{name}: expected no rST option on a Config, got option=True",
+                *value.place,
+            )
+        if name in declared(cls):
+            raise KamikiError(
+                f"expected a name that is not a class attribute, got {name!r}",
+                *value.place,
+            )
+        value.option = False
+        if value.config is None:
+            value.config = True
+        if not (value.config or value.metadata):
+            raise KamikiError(
+                f"{name}: expected config or metadata, got neither",
+                *value.place,
+            )
+        if value.required and not value.config:
+            raise KamikiError(
+                f"{name}: expected config=True with required=True, got"
+                " config=False",
+                *value.place,
+            )
+        values[name] = value
+    return types.MappingProxyType(values)
+
+
+def handlers_of(
+    cls: type, parent: type[Config] | None
+) -> types.MappingProxyType[str, events.Handler]:
+    """Return the event handlers of the parent and of the class.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one. A method
+        with the name of a handler of the parent replaces it, also
+        without `@on`.
+    :return: The handlers by the name of their method.
+    """
+    handlers = dict(parent.spec.handlers) if parent else {}
+    for name, value in vars(cls).items():
+        if isinstance(value, types.FunctionType) and (
+            handler := events.handlers.get(value)
+        ):
+            handlers[name] = handler
+    return types.MappingProxyType(handlers)
+
+
+def declared(cls: type) -> dict[str, Attribute]:
+    """Return the class attributes that the bases of a class declare.
+
+    :param cls: The class.
+    :return: Each `Attribute` by its name.
+    """
+    return {
+        name: value
+        for base in reversed(cls.__mro__)
+        for name, value in vars(base).items()
+        if isinstance(value, Attribute)
+    }
+
+
+def attributes_of(cls: type) -> dict[str, t.Any]:
+    """Return the class attributes, each one checked by its contract.
+
+    :param cls: The class.
+    :return: The value of each class attribute that the bases declare.
+    :raises ValueError: For a value that is not correct, or a name that
+        is close to the name of a class attribute.
+    """
+    names = declared(cls)
+    found: dict[str, t.Any] = {}
+    for name, attribute in names.items():
+        value = getattr(cls, name)
+        if name in vars(cls):
+            try:
+                value = attribute.contract.check(value)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"{name}: {error}") from None
+        found[name] = value
+    for name, value in vars(cls).items():
+        if (
+            name.startswith("_")
+            or name in names
+            or isinstance(value, (Contract, *METHODS))
+        ):
+            continue
+        if difflib.get_close_matches(name, names, 1, NEAR):
+            raise ValueError(one_of(names, name))
+    return found
+
+
+def register(
+    cls: type[Config], parent: type[Config] | None, place: tuple[str, int]
+) -> None:
+    """Make the class the one class of its group.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :param place: The file and the line of the class statement.
+    :raises KamikiError: For a second subclass of one parent, or for a
+        second class with the same group.
+    """
+    group = cls.spec.group
+    current = classes.get(group)
+    if current is None or current in cls.__mro__ or newer(cls, current):
+        classes[group] = cls
+        return
+    names = f"{path(current)} and {path(cls)}"
+    if parent:
+        message = f"expected one subclass of {parent.__name__}, got {names}"
+    else:
+        message = f"expected one class for kamiki.conf.{group}, got {names}"
+    raise KamikiError(message, *place)
+
+
+def newer(cls: type, current: type) -> bool:
+    """Return whether a class is a new run of the same declaration.
+
+    :param cls: The new class.
+    :param current: The class in the group. When Sphinx runs conf.py
+        again in the same process, it makes each class again. A class
+        with the module and the name of `current` or of one of its
+        parents replaces it.
+    :return: Whether `cls` replaces `current`.
+    """
+    return any(
+        (base.__module__, base.__qualname__)
+        == (cls.__module__, cls.__qualname__)
+        for base in current.__mro__
+    )
+
+
+def path(cls: type) -> str:
+    """Return the module and the name of a class.
+
+    :param cls: The class. Sphinx runs conf.py without a module name,
+        so a class from conf.py has only its name.
+    :return: The path, for example `kamiki_quiz.Quiz`.
+    """
+    if cls.__module__ == "builtins":
+        return cls.__qualname__
+    return f"{cls.__module__}.{cls.__qualname__}"
+
+
+class Entry(t.NamedTuple):
+    """One value that conf.py set on `kamiki.conf`, with its place."""
+
+    value: t.Any
+    file: str
+    line: int
+
+
+entries: t.Final[dict[tuple[str, str], Entry]] = {}
+flat_names: t.Final[dict[str, tuple[type[Config], str]]] = {}
+page_names: t.Final[dict[str, str]] = {}
+instances: t.Final[dict[str, Config]] = {}
+off_groups: t.Final[dict[str, str]] = {}
+off_names: t.Final[dict[str, str]] = {}
+disabled: t.Final[list[str]] = []
+
+
+class Group:
+    """One group of `kamiki.conf` while conf.py runs.
+
+    It records each value with the file and the line of conf.py. The
+    machinery checks the values at `config-inited`, when it knows each
+    group.
+
+    :param name: The name of the group, for example `button`.
+    """
+
+    __slots__ = ("_name",)
+
+    def __init__(self, name: str) -> None:
+        """Keep the name of the group."""
+        object.__setattr__(self, "_name", name)
+
+    def __setattr__(self, name: str, value: t.Any) -> None:
+        """Record a value with the place of the assignment."""
+        frame = sys._getframe(1)
+        entries[self._name, name] = Entry(
+            value, frame.f_code.co_filename, frame.f_lineno
+        )
+
+    def __getattr__(self, name: str) -> t.Any:
+        """Return a value that conf.py set above.
+
+        :raises KamikiError: For a value that conf.py did not set.
+        """
+        if name.startswith("_"):
+            raise AttributeError(name)
+        if entry := entries.get((self._name, name)):
+            return entry.value
+        frame = sys._getframe(1)
+        raise KamikiError(
+            f"kamiki.conf.{self._name}.{name}: expected a value that"
+            " conf.py set above, got none",
+            frame.f_code.co_filename,
+            frame.f_lineno,
+        )
+
+
+class Conf:
+    """`kamiki.conf`, where conf.py sets the values of each group.
+
+    A site sets each value through its group::
+
+        import kamiki
+
+        kamiki.conf.plugins.enabled = ["page_transitions"]
+        kamiki.conf.byline.icon_style = "duotone"
+        kamiki.conf.release.version_fmt = "v%Y.%m.%d"
+        kamiki.conf.code_explain.run = True
+    """
+
+    __slots__ = ()
+
+    def __getattr__(self, name: str) -> Group:
+        """Return the group with the name."""
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return Group(name)
+
+    def __setattr__(self, name: str, value: t.Any) -> t.NoReturn:
+        """Refuse a value that is not in a group."""
+        frame = sys._getframe(1)
+        raise KamikiError(
+            f"kamiki.conf.{name}: expected a value in a group, for"
+            f" example kamiki.conf.{name}.<name>, got the group",
+            frame.f_code.co_filename,
+            frame.f_lineno,
+        )
+
+
+conf: t.Final[Conf] = Conf()
+
+
+def add_config_values(app: Sphinx) -> None:
+    """Register each config value with Sphinx by its flat name.
+
+    :param app: The Sphinx application. Sphinx then takes a `-D` for
+        the value and reads all pages again when it changes.
+    :raises KamikiError: For two values with one flat name.
+    """
+    flat_names.clear()
+    page_names.clear()
+    off_names.clear()
+    for group, plugin in off_groups.items():
+        for name in classes[group].spec.values:
+            off_names[f"kamiki_{group}_{name}"] = plugin
+    for group, cls in groups.items():
+        for name, contract in cls.spec.values.items():
+            flat = f"kamiki_{group}_{name}"
+            if not contract.config:
+                page_names[flat] = f"kamiki.conf.{group}.{name}"
+                continue
+            if other := flat_names.get(flat):
+                raise KamikiError(
+                    f"expected one value for {flat}, got"
+                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}",
+                    *contract.place,
+                )
+            flat_names[flat] = cls, name
+            app.add_config_value(
+                flat, constant(plain(contract.default)), "env", types=t.Any
+            )
+
+
+def constant(value: t.Any) -> t.Callable[[SphinxConfig], t.Any]:
+    """Return a default that Sphinx calls to get the value.
+
+    :param value: The default.
+    :return: A function that gives the default. Sphinx compares
+        `types=Any` incorrectly, so it changes the text of a `-D` by
+        the type of the default. A default that is a function keeps
+        the text, which the contract then reads.
+    """
+    return lambda _: value
+
+
+@events.on("config-inited", priority=100)
+def read_conf(app: Sphinx, config: SphinxConfig) -> None:
+    """Check each value from conf.py and `-D`, and keep it.
+
+    Kamiki has no page for the general index, so `html_use_index` goes
+    off here, before the builder reads it.
+
+    :param app: The Sphinx application.
+    :param config: The Sphinx configuration. Sphinx has no public way
+        to read the names that conf.py set, so the machinery reads
+        `_raw_config` one time.
+    :raises KamikiError: For the first wrong name or value.
+    """
+    raw: dict[str, t.Any] | None = getattr(config, "_raw_config", None)
+    if raw is None:
+        raise KamikiError(
+            "expected Config._raw_config in this Sphinx, got none; Kamiki"
+            " reads it to check the kamiki_ names in conf.py"
+        )
+    conf_py = p.join(app.confdir, "conf.py")
+    given = dict(entries)
+    entries.clear()
+    refuse_flat_names(raw, config.overrides, conf_py)
+    refuse_index(config, raw, conf_py)
+    for (group, name), entry in sorted(
+        given.items(), key=lambda item: item[1].line
+    ):
+        check_name(group, name, entry)
+    for group, cls in groups.items():
+        instance = instances[group]
+        for name, contract in cls.spec.values.items():
+            if contract.config:
+                flat = f"kamiki_{group}_{name}"
+                value = resolve(
+                    contract,
+                    group,
+                    name,
+                    given.get((group, name)),
+                    raw.get(flat),
+                    config.overrides.get(flat),
+                )
+                setattr(instance, name, value)
+                config[flat] = plain(value)
+
+
+def refuse_flat_names(
+    raw: dict[str, t.Any], overrides: dict[str, t.Any], conf_py: str
+) -> None:
+    """Refuse a flat name in conf.py and an unknown flat name.
+
+    :param raw: The names that conf.py set. Sphinx also puts each
+        `-D name.key=value` here, as a dict below the name.
+    :param overrides: The other `-D` values.
+    :param conf_py: The path of conf.py.
+    :raises KamikiError: For a flat name in conf.py, a value of a
+        plugin that is off, or an unknown Kamiki name in conf.py or in
+        a `-D`.
+    """
+    for name, value in (*raw.items(), *overrides.items()):
+        if not name.startswith("kamiki_"):
+            continue
+        place = (conf_py, line_of(conf_py, name)) if name in raw else ()
+        if name in page_names:
+            raise KamikiError(
+                f"{name}: expected {page_names[name]} in the page metadata,"
+                " got it in conf.py or -D",
+                *place,
+            )
+        if name in off_names:
+            raise KamikiError(
+                f"{name}: expected a value of an active plugin, got one for"
+                f" plugin {off_names[name]!r}, which is off",
+                *place,
+            )
+        if name not in flat_names:
+            raise KamikiError(
+                f"{name}: expected a Kamiki config value, got an unknown"
+                f" name{suggestion(name, flat_names)}",
+                *place,
+            )
+        if name not in raw:
+            continue
+        cls, attribute = flat_names[name]
+        where = f"kamiki.conf.{cls.spec.group}.{attribute}"
+        if not is_dotted(value):
+            raise KamikiError(
+                f"{name}: expected {where}, got a flat name in conf.py",
+                *place,
+            )
+        if not isinstance(cls.spec.values[attribute], Mapping):
+            raise KamikiError(
+                f"-D {name}.{next(iter(value))}: expected -D {name}=value,"
+                f" because {where} is not a Mapping"
+            )
+
+
+def refuse_index(
+    config: SphinxConfig, raw: dict[str, t.Any], conf_py: str
+) -> None:
+    """Turn `html_use_index` off.
+
+    :param config: The Sphinx configuration.
+    :param raw: The names that conf.py set.
+    :param conf_py: The path of conf.py.
+    :raises KamikiError: For `html_use_index` that conf.py or a `-D`
+        sets to true.
+    """
+    name = "html_use_index"
+    if config[name] and name in config.overrides:
+        raise KamikiError(
+            f"-D {name}: expected 0 or nothing, got 1; Kamiki has no page"
+            " for the general index"
+        )
+    if config[name] and name in raw:
+        raise KamikiError(
+            f"{name}: expected False or nothing, got True; Kamiki has no"
+            " page for the general index",
+            conf_py,
+            line_of(conf_py, name),
+        )
+    config[name] = False
+
+
+def is_dotted(value: t.Any) -> bool:
+    """Return whether a value is what Sphinx makes from `-D name.key`.
+
+    :param value: A value below a flat name in `_raw_config`. Sphinx
+        puts each `-D name.key=value` there as text in a dict.
+    :return: Whether it is a dict of text.
+    """
+    return isinstance(value, dict) and all(
+        isinstance(each, str) for each in value.values()
+    )
+
+
+def check_name(group: str, name: str, entry: Entry) -> None:
+    """Check that a value that conf.py set has a known place.
+
+    :param group: The group, for example `button`.
+    :param name: The name of the value, for example `scheme`.
+    :param entry: The value with its place in conf.py.
+    :raises KamikiError: For an unknown group or name, a value of a
+        plugin that is off, or a value that only the page metadata can
+        set.
+    """
+    where = f"kamiki.conf.{group}"
+    if plugin := off_groups.get(group):
+        raise KamikiError(
+            f"{where}.{name}: expected a value of an active plugin, got one"
+            f" for plugin {plugin!r}, which is off",
+            entry.file,
+            entry.line,
+        )
+    if group not in groups:
+        raise KamikiError(
+            f"{where}: expected a Kamiki group, got an unknown name"
+            f"{suggestion(group, groups)}{disabled_note()}",
+            entry.file,
+            entry.line,
+        )
+    values = groups[group].spec.values
+    if name not in values:
+        raise KamikiError(
+            f"{where}: {one_of(values, name)}", entry.file, entry.line
+        )
+    if not values[name].config:
+        raise KamikiError(
+            f"{where}.{name}: expected it in the page metadata, got it in"
+            " conf.py",
+            entry.file,
+            entry.line,
+        )
+
+
+def disabled_note() -> str:
+    """Return the plugins in `plugins.disabled` as a note, or nothing.
+
+    Their classes do not import, so their names are not known. An error
+    for an unknown name adds the note.
+    """
+    off = ", ".join(map(repr, disabled))
+    return f"; kamiki.conf.plugins.disabled turns off {off}" if off else ""
+
+
+def resolve(
+    contract: Contract,
+    group: str,
+    name: str,
+    entry: Entry | None,
+    dotted: t.Any,
+    override: t.Any,
+) -> t.Any:
+    """Return one checked value: -D, else conf.py, else the default.
+
+    A `-D` uses the flat name. A switch takes 0 or 1, a list takes
+    values between commas and a Mapping takes one key at a time::
+
+        -D kamiki_code_explain_run=0
+        -D kamiki_plugins_disabled=feedback,sitemap
+        -D "kamiki_site_license.name=CC BY 4.0"
+
+    :param contract: The contract of the value.
+    :param group: The group, for example `button`.
+    :param name: The name of the value, for example `scheme`.
+    :param entry: The value from conf.py, with its place, if set.
+    :param dotted: The keys of each `-D flat.key=value`, if any.
+    :param override: The value of a `-D flat=value`, if any.
+    :return: The value in its immutable form.
+    :raises KamikiError: For a value that its contract refuses, or a
+        required value that is not set.
+    """
+    flat = f"kamiki_{group}_{name}"
+    where = f"kamiki.conf.{group}.{name}"
+    place = (entry.file, entry.line) if entry else ()
+    if override is not None:
+        try:
+            return read(contract, override)
+        except (TypeError, ValueError) as error:
+            raise KamikiError(f"-D {flat}={override}: {error}") from None
+    value = entry.value if entry else contract.default
+    if isinstance(contract, Mapping) and isinstance(dotted, dict):
+        value = dict(value or {})
+        for key, text in dotted.items():
+            try:
+                value[key] = read(contract.item(key), text)
+            except (TypeError, ValueError) as error:
+                raise KamikiError(f"-D {flat}.{key}={text}: {error}") from None
+    elif not entry:
+        if contract.required:
+            raise KamikiError(
+                f"{where}: expected a value in conf.py, got none"
+            )
+        return contract.default
+    try:
+        return contract.check(value)
+    except (TypeError, ValueError) as error:
+        raise KamikiError(f"{where}: {error}", *place) from None
+
+
+def read(contract: Contract, value: t.Any) -> t.Any:
+    """Read a `-D` value: text from the command line, else Python."""
+    if isinstance(value, str):
+        return contract.override(value)
+    return contract.check(value)
+
+
+def line_of(file: str, name: str) -> int:
+    """Return the line where a file sets a name, or 0."""
+    pattern = re.compile(rf"\s*{re.escape(name)}\s*[:=]")
+    for number, text in enumerate(linecache.getlines(file), 1):
+        if pattern.match(text):
+            return number
+    return 0
+
+
+def plain(value: t.Any) -> t.Any:
+    """Return a value that Sphinx can keep in its pickled cache."""
+    if isinstance(value, types.MappingProxyType):
+        return {key: plain(each) for key, each in value.items()}
+    if isinstance(value, tuple):
+        return tuple(plain(each) for each in value)
+    return value

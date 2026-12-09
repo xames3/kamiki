@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 08 December 2026
+Last updated on: 09 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts and its event handlers as methods:
@@ -15,11 +15,11 @@ values as contracts and its event handlers as methods:
         @on("build-finished", html=True)
         def write(self, app, exc): ...
 
-At class creation the core reads the class one time and makes its
-`spec`, the options object that all other code reads. The class name
-gives the group, so `Feedback` gives `kamiki.conf.feedback`. A subclass
-replaces its parent and keeps the group of the parent. Two subclasses
-of one parent stop the build.
+At class creation the machinery reads the class one time and makes
+its `spec`, the options object that all other code reads. The class
+name gives the group, so `Feedback` gives `kamiki.conf.feedback`. A
+subclass replaces its parent and keeps the group of the parent. Two
+subclasses of one parent stop the build.
 """
 
 import difflib
@@ -58,7 +58,7 @@ class Attribute:
     """A class attribute of a base, with its contract.
 
     The author writes a plain value in the class body, for example
-    `enabled = False`. The core checks it at class creation.
+    `load = False`. The machinery checks it at class creation.
 
     :param contract: The contract of the value.
     """
@@ -94,13 +94,13 @@ groups: t.Final[dict[str, type[Config]]] = {}
 class Config:
     """The base of each Kamiki feature.
 
-    :cvar enabled: Whether the feature is on when a site does not turn
+    :cvar load: Whether the feature loads when a site does not turn
         it on or off.
     :cvar parallel_safe: Whether Sphinx can read and write the pages in
         parallel with the feature.
     """
 
-    enabled = Attribute(Switch(default=True))
+    load = Attribute(Switch(default=True))
     parallel_safe = Attribute(Switch(default=True))
     spec: t.ClassVar[Spec]
 
@@ -322,7 +322,7 @@ class Group:
     """One group of `kamiki.conf` while conf.py runs.
 
     It records each value with the file and the line of conf.py. The
-    core checks the values at `config-inited`, when it knows each
+    machinery checks the values at `config-inited`, when it knows each
     group.
 
     :param name: The name of the group, for example `button`.
@@ -429,7 +429,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
 
     :param app: The Sphinx application.
     :param config: The Sphinx configuration. Sphinx has no public way
-        to read the names that conf.py set, so the core reads
+        to read the names that conf.py set, so the machinery reads
         `_raw_config` one time.
     :raises KamikiError: For the first wrong name or value.
     """

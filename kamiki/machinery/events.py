@@ -4,11 +4,11 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 08 December 2026
+Last updated on: 09 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
-declares its handlers as methods of its class. The core declares its
-own handlers as functions in `kamiki.machinery`. A handler with
+declares its handlers as methods of its class. The machinery declares
+its own handlers as functions in `kamiki.machinery`. A handler with
 `html=True` runs only for the builders that write web pages. Kamiki
 writes web pages only, so a builder that is not in `BUILDERS` stops
 the build.
@@ -26,7 +26,7 @@ if t.TYPE_CHECKING:
 
 PAGES: t.Final[tuple[str, ...]] = ("html", "dirhtml")
 BUILDERS: t.Final[tuple[str, ...]] = (*PAGES, "linkcheck")
-CORE: t.Final[str] = "kamiki.machinery"
+MACHINERY: t.Final[str] = "kamiki.machinery"
 
 
 class Handler(t.NamedTuple):
@@ -99,7 +99,7 @@ def on[F: Callable[..., t.Any]](
                 " builder does not exist yet",
                 *handler.place,
             )
-        if not handler.method and not function.__module__.startswith(CORE):
+        if not (handler.method or function.__module__.startswith(MACHINERY)):
             raise KamikiError(
                 "expected @on on a method of a plugin class, got the"
                 f" function {function.__name__!r}",
@@ -128,7 +128,7 @@ def gate(callback: Callable[..., t.Any]) -> Callable[..., t.Any]:
 
 
 def connect(app: Sphinx) -> None:
-    """Connect the handlers of the core to their events.
+    """Connect the handlers of the machinery to their events.
 
     :param app: The Sphinx application.
     """

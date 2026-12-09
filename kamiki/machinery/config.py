@@ -19,7 +19,9 @@ At class creation the machinery reads the class one time and makes
 its `spec`, the options object that all other code reads. The class
 name gives the group, so `Feedback` gives `kamiki.conf.feedback`. A
 subclass replaces its parent and keeps the group of the parent. Two
-subclasses of one parent stop the build.
+subclasses of one parent stop the build. `classes` has the last class
+of each group. At setup, the loader puts the classes that load in
+`groups`, which all other code reads.
 """
 
 import difflib
@@ -76,18 +78,23 @@ class Spec(types.SimpleNamespace):
     """The options object of a class. It cannot change.
 
     It has the group, the values (the contracts by name), the handlers
-    (by the name of their method) and each class attribute.
+    (by the name of their method), the place of the class statement
+    and each class attribute.
     """
 
     group: str
     values: types.MappingProxyType[str, Contract]
     handlers: types.MappingProxyType[str, events.Handler]
+    place: tuple[str, int]
+    load: bool
+    parallel_safe: bool
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
         raise AttributeError(f"the spec of {self.group!r} cannot change")
 
 
+classes: t.Final[dict[str, type[Config]]] = {}
 groups: t.Final[dict[str, type[Config]]] = {}
 
 
@@ -108,7 +115,8 @@ class Config:
         """Make the spec of the class and register it in its group.
 
         :param keywords: What the parent class takes.
-        :raises KamikiError: For a declaration that is not correct.
+        :raises KamikiError: For a declaration that is not correct, or
+            `load = False` on a class of the machinery.
         """
         super().__init_subclass__(**keywords)
         place = origin()
@@ -118,10 +126,17 @@ class Config:
                 group=parent.spec.group if parent else group_of(cls),
                 values=values_of(cls, parent),
                 handlers=handlers_of(cls, parent),
+                place=place,
                 **attributes_of(cls),
             )
         except ValueError as error:
             raise KamikiError(f"{cls.__name__}: {error}", *place) from None
+        if not cls.spec.load and cls.__module__.startswith(events.MACHINERY):
+            raise KamikiError(
+                f"{cls.__name__}: expected load = True on a class of the"
+                " machinery, got load = False",
+                *place,
+            )
         register(cls, parent, place)
 
 
@@ -263,9 +278,9 @@ def register(
         second class with the same group.
     """
     group = cls.spec.group
-    current = groups.get(group)
+    current = classes.get(group)
     if current is None or current in cls.__mro__ or newer(cls, current):
-        groups[group] = cls
+        classes[group] = cls
         return
     names = f"{path(current)} and {path(cls)}"
     if parent:
@@ -316,6 +331,9 @@ entries: t.Final[dict[tuple[str, str], Entry]] = {}
 flat_names: t.Final[dict[str, tuple[type[Config], str]]] = {}
 page_names: t.Final[dict[str, str]] = {}
 instances: t.Final[dict[str, Config]] = {}
+off_groups: t.Final[dict[str, str]] = {}
+off_names: t.Final[dict[str, str]] = {}
+disabled: t.Final[list[str]] = []
 
 
 class Group:
@@ -393,6 +411,10 @@ def add_config_values(app: Sphinx) -> None:
     """
     flat_names.clear()
     page_names.clear()
+    off_names.clear()
+    for group, plugin in off_groups.items():
+        for name in classes[group].spec.values:
+            off_names[f"kamiki_{group}_{name}"] = plugin
     for group, cls in groups.items():
         for name, contract in cls.spec.values.items():
             flat = f"kamiki_{group}_{name}"
@@ -447,9 +469,8 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         given.items(), key=lambda item: item[1].line
     ):
         check_name(group, name, entry)
-    instances.clear()
     for group, cls in groups.items():
-        instance = cls()
+        instance = instances[group]
         for name, contract in cls.spec.values.items():
             if contract.config:
                 flat = f"kamiki_{group}_{name}"
@@ -463,7 +484,6 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                 )
                 setattr(instance, name, value)
                 config[flat] = plain(value)
-        instances[group] = instance
 
 
 def refuse_flat_names(
@@ -475,8 +495,9 @@ def refuse_flat_names(
         `-D name.key=value` here, as a dict below the name.
     :param overrides: The other `-D` values.
     :param conf_py: The path of conf.py.
-    :raises KamikiError: For a flat name in conf.py, or an unknown
-        Kamiki name in conf.py or in a `-D`.
+    :raises KamikiError: For a flat name in conf.py, a value of a
+        plugin that is off, or an unknown Kamiki name in conf.py or in
+        a `-D`.
     """
     for name, value in (*raw.items(), *overrides.items()):
         if not name.startswith("kamiki_"):
@@ -486,6 +507,12 @@ def refuse_flat_names(
             raise KamikiError(
                 f"{name}: expected {page_names[name]} in the page metadata,"
                 " got it in conf.py or -D",
+                *place,
+            )
+        if name in off_names:
+            raise KamikiError(
+                f"{name}: expected a value of an active plugin, got one for"
+                f" plugin {off_names[name]!r}, which is off",
                 *place,
             )
         if name not in flat_names:
@@ -528,14 +555,24 @@ def check_name(group: str, name: str, entry: Entry) -> None:
     :param group: The group, for example `button`.
     :param name: The name of the value, for example `scheme`.
     :param entry: The value with its place in conf.py.
-    :raises KamikiError: For an unknown group or name, or a value that
-        only the page metadata can set.
+    :raises KamikiError: For an unknown group or name, a value of a
+        plugin that is off, or a value that only the page metadata can
+        set.
     """
     where = f"kamiki.conf.{group}"
+    if plugin := off_groups.get(group):
+        raise KamikiError(
+            f"{where}.{name}: expected a value of an active plugin, got one"
+            f" for plugin {plugin!r}, which is off",
+            entry.file,
+            entry.line,
+        )
     if group not in groups:
+        off = ", ".join(map(repr, disabled))
+        note = f"; kamiki.conf.plugins.disabled turns off {off}" if off else ""
         raise KamikiError(
             f"{where}: expected a Kamiki group, got an unknown name"
-            f"{suggestion(group, groups)}",
+            f"{suggestion(group, groups)}{note}",
             entry.file,
             entry.line,
         )

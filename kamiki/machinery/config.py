@@ -48,9 +48,10 @@ from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.contracts import located
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.errors import one_of
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import listed
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
@@ -154,7 +155,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
             @rule("style", "kit")
             def light_needs_kit(self):
                 if self.style == "light" and not self.kit:
-                    return "expected a kit for 'light', got none"
+                    return "expected a kit, got none instead"
 
     The error points to the line of the first named value that the
     site set. A rule about one key of a dict raises
@@ -171,13 +172,13 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
         if not names:
             raise KamikiError(
                 "expected @rule with the names of the values that the rule"
-                " reads, got none",
+                " reads, got none instead",
                 *events.place_of(function),
             )
         if not events.is_method(function):
             raise KamikiError(
                 "expected @rule on a method of a Config class, got the"
-                f" function {function.__name__!r}",
+                f" function {function.__name__} instead",
                 *events.place_of(function),
             )
         rules[function] = Rule(function, names)
@@ -245,8 +246,8 @@ class Config:
             group = parent.spec.group
         if group in MEMBERS:
             raise KamikiError(
-                f"{cls.__name__}: expected another class name, got the group"
-                f" {group!r}; kamiki.{group} is a member of the namespace",
+                f"{cls.__name__}: expected a group other than"
+                f" {listed(MEMBERS, str)}, got {group} instead",
                 *place,
             )
         values = values_of(cls, parent)
@@ -273,7 +274,7 @@ class Config:
         if not cls.spec.load and cls.__module__.startswith(events.MACHINERY):
             raise KamikiError(
                 f"{cls.__name__}: expected load = True on a class of the"
-                " machinery, got load = False",
+                " machinery, got load = False instead",
                 *place,
             )
         register(cls, parent, place)
@@ -356,7 +357,7 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
         if name in RESERVED:
             raise KamikiError(
                 f"{cls.__name__}: expected a property name that Kamiki does"
-                f" not reserve, got {name!r}",
+                f" not reserve, got {name} instead",
                 *place,
             )
     return tuple(names)
@@ -434,19 +435,19 @@ def values_of(
             ):
                 raise KamikiError(
                     "expected a name that is not a class attribute, got"
-                    f" {name!r}",
+                    f" {name} instead",
                     *value.place,
                 )
             if (value.inline or value.query) and not cls._inline:
                 raise KamikiError(
                     f"{name}: expected inline and query only on a Role, got"
-                    " them on another class",
+                    " them on another class instead",
                     *value.place,
                 )
             if value.option and not conventions["option"]:
                 raise KamikiError(
                     f"{name}: expected no rST option on a Config, got"
-                    " option=True",
+                    " option=True instead",
                     *value.place,
                 )
             for key, default in conventions.items():
@@ -454,14 +455,15 @@ def values_of(
                     setattr(value, key, default)
             if not (value.config or value.option or value.metadata):
                 raise KamikiError(
-                    f"{name}: expected config, option or metadata, got none",
+                    f"{name}: expected config, option or metadata, got none"
+                    " instead",
                     *value.place,
                 )
             for keyword in ("required", "environ"):
                 if getattr(value, keyword) and not value.config:
                     raise KamikiError(
                         f"{name}: expected config=True with {keyword}=True,"
-                        " got config=False",
+                        " got config=False instead",
                         *value.place,
                     )
             values[name] = value
@@ -510,20 +512,20 @@ def rules_of(
     for each in found.values():
         if not cls._rules:
             raise KamikiError(
-                f"{cls.__name__}: expected @rule only on a Config, got it on"
-                " a Directive or a Role",
+                f"{cls.__name__}: expected @rule only on a Config, got"
+                " @rule on a Directive or a Role instead",
                 *events.place_of(each.function),
             )
         for name in each.names:
             if name not in values:
                 raise KamikiError(
-                    f"@rule: {one_of(sorted(values), name)}",
+                    f"@rule: {unknown('a value of the class', name, values)}",
                     *events.place_of(each.function),
                 )
             if not values[name].config:
                 raise KamikiError(
                     f"@rule: expected a value that conf.py sets, got"
-                    f" {name!r}, which only the page can set",
+                    f" {name!r} instead, which only the page can set",
                     *events.place_of(each.function),
                 )
     return found
@@ -571,10 +573,13 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
             continue
         if owner := owners.get(name):
             raise ValueError(
-                f"{name}: expected it only on a subclass of {owner.__name__}"
+                f"{name}: expected only on a subclass of {owner.__name__},"
+                " got it on another class instead"
             )
         if difflib.get_close_matches(name, names, 1, NEAR):
-            raise ValueError(one_of(sorted(names), name))
+            raise ValueError(
+                unknown("a class attribute it takes", name, names, str)
+            )
     return found
 
 
@@ -588,11 +593,13 @@ def check_parts(spec: Spec) -> None:
     for key in spec.icons:
         if not (key.isidentifier() and key.islower()):
             raise ValueError(
-                f"icons: expected a key in snake case, got {key!r}"
+                f"icons: expected a key in snake case, got {key!r} instead"
             )
     for key in spec.blank:
         if key not in spec.icons:
-            raise ValueError(f"blank: {one_of(sorted(spec.icons), key)}")
+            raise ValueError(
+                f"blank: {unknown('a key of icons', key, spec.icons)}"
+            )
 
 
 def register(
@@ -613,9 +620,13 @@ def register(
         return
     names = f"{path(current)} and {path(cls)}"
     if parent:
-        message = f"expected one subclass of {parent.__name__}, got {names}"
+        message = (
+            f"expected one subclass of {parent.__name__}, got {names} instead"
+        )
     else:
-        message = f"expected one class for kamiki.conf.{group}, got {names}"
+        message = (
+            f"expected one class for kamiki.conf.{group}, got {names} instead"
+        )
     raise KamikiError(message, *place)
 
 
@@ -716,8 +727,8 @@ class Group:
         frame = sys._getframe(1)
         raise KamikiError(
             f"kamiki.conf.{self._name}.{name}: expected a value that"
-            " conf.py set above, got none; set it with = before you read"
-            " it or use |= on it (a group has no methods)",
+            " conf.py set above, got none instead; set it with = before"
+            " you read it or use |= on it (a group has no methods)",
             frame.f_code.co_filename,
             frame.f_lineno,
         )
@@ -748,8 +759,8 @@ class Conf:
         """Refuse a value that is not in a group."""
         frame = sys._getframe(1)
         raise KamikiError(
-            f"kamiki.conf.{name}: expected a value in a group, for"
-            f" example kamiki.conf.{name}.<name>, got the group",
+            f"kamiki.conf.{name}: expected a value in a group such as"
+            f" kamiki.conf.{name}.<name>, got the group instead",
             frame.f_code.co_filename,
             frame.f_lineno,
         )
@@ -781,7 +792,8 @@ def add_config_values(app: Sphinx) -> None:
             if other := flat_names.get(flat):
                 raise KamikiError(
                     f"expected one value for {flat}, got"
-                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}",
+                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}"
+                    " instead",
                     *contract.place,
                 )
             flat_names[flat] = cls, name
@@ -818,8 +830,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     raw: dict[str, t.Any] | None = getattr(config, "_raw_config", None)
     if raw is None:
         raise KamikiError(
-            "expected Config._raw_config in this Sphinx, got none; Kamiki"
-            " reads it to check the kamiki_ names in conf.py"
+            "expected Config._raw_config in this Sphinx, got none instead"
         )
     conf_py = p.join(app.confdir, "conf.py")
     given = dict(entries)
@@ -898,9 +909,9 @@ def run_rules(sources: dict[tuple[str, str], Source]) -> None:
         for name, each in cls.spec.rules.items():
             key = None
             try:
-                message = getattr(instance, name)()
+                message: object = getattr(instance, name)()
             except ItemError as error:
-                message, key = str(error), error.key
+                message, key = error, error.key
             if not message:
                 continue
             given = [
@@ -916,7 +927,7 @@ def run_rules(sources: dict[tuple[str, str], Source]) -> None:
             )
             if key in keys and place:
                 place = (place[0], keys[key])
-            raise KamikiError(f"{where}: {message}", *place)
+            raise KamikiError(located(where, message), *place)
 
 
 def refuse_flat_names(
@@ -939,19 +950,20 @@ def refuse_flat_names(
         if name in page_names:
             raise KamikiError(
                 f"{name}: expected {page_names[name]} in the page metadata,"
-                " got it in conf.py or -D",
+                " got a value in conf.py or -D instead",
                 *place,
             )
         if name in off_names:
             raise KamikiError(
-                f"{name}: expected a value of an active plugin, got one for"
-                f" plugin {off_names[name]!r}, which is off",
+                f"{name}: expected a value of an active plugin, got one of"
+                f" plugin {off_names[name]!r} instead, which is off",
                 *place,
             )
         if name not in flat_names:
+            given = "conf.py" if name in raw else "-D"
             raise KamikiError(
-                f"{name}: expected a Kamiki config value, got an unknown"
-                f" name{suggestion(name, flat_names)}",
+                f"{given}: "
+                + unknown("a Kamiki config value", name, flat_names, str, ""),
                 *place,
             )
         if name not in raw:
@@ -960,13 +972,13 @@ def refuse_flat_names(
         where = f"kamiki.conf.{cls.spec.group}.{attribute}"
         if not is_dotted(value):
             raise KamikiError(
-                f"{name}: expected {where}, got a flat name in conf.py",
+                f"{name}: expected {where}, got a flat name instead",
                 *place,
             )
         if not isinstance(cls.spec.values[attribute], Mapping):
             raise KamikiError(
                 f"-D {name}.{next(iter(value))}: expected -D {name}=value,"
-                f" because {where} is not a Mapping"
+                " got a key after a dot instead"
             )
 
 
@@ -983,14 +995,10 @@ def refuse_index(
     """
     name = "html_use_index"
     if config[name] and name in config.overrides:
-        raise KamikiError(
-            f"-D {name}: expected 0 or nothing, got 1; Kamiki has no page"
-            " for the general index"
-        )
+        raise KamikiError(f"-D {name}: expected 0 or nothing, got 1 instead")
     if config[name] and name in raw:
         raise KamikiError(
-            f"{name}: expected False or nothing, got True; Kamiki has no"
-            " page for the general index",
+            f"{name}: expected False or nothing, got True instead",
             conf_py,
             line_of(conf_py, name),
         )
@@ -1012,13 +1020,10 @@ def refuse_theme(
     if theme == "kamiki":
         return
     if name in config.overrides:
-        raise KamikiError(
-            f"-D {name}: expected 'kamiki', got {theme!r}; the extension"
-            " needs its theme"
-        )
+        raise KamikiError(f"-D {name}: expected kamiki, got {theme} instead")
     got = repr(theme) if name in raw else "none"
     raise KamikiError(
-        f"{name}: expected 'kamiki', got {got}; the extension needs its theme",
+        f"{name}: expected 'kamiki', got {got} instead",
         conf_py,
         line_of(conf_py, name),
     )
@@ -1046,25 +1051,28 @@ def check_name(group: str, name: str, entry: Entry) -> None:
         plugin that is off, or a value that only the page metadata can
         set.
     """
-    where = f"kamiki.conf.{group}"
+    where = "kamiki.conf"
     if plugin := off_groups.get(group):
         raise KamikiError(
-            f"{where}.{name}: expected a value of an active plugin, got one"
-            f" for plugin {plugin!r}, which is off",
+            f"{where}.{group}.{name}: expected a value of an active plugin,"
+            f" got one of plugin {plugin!r} instead, which is off",
             entry.file,
             entry.line,
         )
     if group not in groups:
         raise KamikiError(
-            f"{where}: expected a Kamiki group, got an unknown name"
-            f"{suggestion(group, groups)}{disabled_note()}",
+            f"{where}: "
+            + unknown("a Kamiki group", group, groups, str, disabled_fix()),
             entry.file,
             entry.line,
         )
     values = groups[group].spec.values
     if name not in values:
         raise KamikiError(
-            f"{where}: {one_of(sorted(values), name)}", entry.file, entry.line
+            f"{where}.{group}: "
+            + unknown("a value it takes", name, values, str),
+            entry.file,
+            entry.line,
         )
     if not (value := values[name]).config:
         found = [
@@ -1076,21 +1084,22 @@ def check_name(group: str, name: str, entry: Entry) -> None:
             if given
         ]
         raise KamikiError(
-            f"{where}.{name}: expected it in {' or '.join(found)}, got it"
-            " in conf.py",
+            f"{where}.{group}.{name}: expected a value in"
+            f" {listed(found, str)}, got one in conf.py instead",
             entry.file,
             entry.line,
         )
 
 
-def disabled_note() -> str:
-    """Return the plugins in `plugins.disabled` as a note, or nothing.
+def disabled_fix() -> str:
+    """Return the plugins in `plugins.disabled` as a fix, or nothing.
 
     Their classes do not import, so their names are not known. An error
-    for an unknown name adds the note.
+    for an unknown name adds the fix.
     """
-    off = ", ".join(map(repr, disabled))
-    return f"; kamiki.conf.plugins.disabled turns off {off}" if off else ""
+    if not disabled:
+        return ""
+    return f"; remove {listed(disabled)} from kamiki.conf.plugins.disabled"
 
 
 def resolve(
@@ -1149,7 +1158,7 @@ def resolve(
                 raise KamikiError(message) from None
         if contract.required:
             raise KamikiError(
-                f"{where}: expected a value in conf.py, got none"
+                f"{where}: expected a value in conf.py, got none instead"
             )
         return contract.default
     try:
@@ -1157,7 +1166,7 @@ def resolve(
     except (TypeError, ValueError) as error:
         if entry and isinstance(error, ItemError) and error.key in entry.keys:
             place = (entry.file, entry.keys[error.key][1])
-        raise KamikiError(f"{where}: {error}", *place) from None
+        raise KamikiError(located(where, error), *place) from None
 
 
 def read(contract: Contract, value: t.Any) -> t.Any:

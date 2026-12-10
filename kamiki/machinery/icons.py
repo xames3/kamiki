@@ -46,7 +46,7 @@ import typing as t
 from urllib.parse import urlsplit
 
 from kamiki.machinery.config import Config
-from kamiki.machinery.config import disabled_note
+from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import off_groups
@@ -63,7 +63,9 @@ from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import on
 from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import Values
@@ -666,8 +668,9 @@ class Kit(Url):
             or not KIT.fullmatch(parts.path)
         ):
             raise ValueError(
-                "expected a kit like https://kit.fontawesome.com/"
-                f"8bcdaaff4d.js, got {form(value)}"
+                "expected a kit such as"
+                f" {form('https://kit.fontawesome.com/8bcdaaff4d.js')}, got"
+                f" {form(value)} instead"
             )
         return address
 
@@ -717,7 +720,7 @@ class Icons(Config):
         """Refuse a style of Pro without a kit."""
         if self.style in PRO and not self.kit:
             return (
-                f"expected a kit for {self.style!r}, got none; set"
+                f"expected a kit for {self.style!r}, got none instead; set"
                 f" kamiki.conf.icons.kit or {variable('icons', 'kit')}"
             )
         return None
@@ -739,14 +742,16 @@ class Icons(Config):
             if plugin := off_groups.get(group):
                 raise ItemError(
                     key,
-                    "expected a part of an active plugin, got one for plugin"
-                    f" {plugin!r}, which is off",
+                    "expected a part of an active plugin, got one of plugin"
+                    f" {plugin!r} instead, which is off",
                 )
             if key not in known:
                 raise ItemError(
                     key,
-                    "expected the icon of a part, as group.key, got an"
-                    f" unknown name{suggestion(key, known)}{disabled_note()}",
+                    unknown(
+                        "a part with an icon", key, known, fix=disabled_fix()
+                    ),
+                    unknown=True,
                 )
             if icon == "" and part not in known[key].spec.blank:
                 empty = [
@@ -754,9 +759,10 @@ class Icons(Config):
                     for group, cls in groups.items()
                     for part in cls.spec.blank
                 ]
-                only = ", ".join(map(repr, empty)) or "no part"
+                only = f"only {listed(empty)}" if empty else "no part"
                 raise ItemError(
-                    key, f"expected an icon, got ''; only {only} can be empty"
+                    key,
+                    f"expected an icon, got '' instead; {only} can be empty",
                 )
 
     @rule("names", "fallbacks", "kit")
@@ -837,12 +843,13 @@ class Icons(Config):
             )
             if fallback is None:
                 message = refusal(name)
-                then = " Set" if message.endswith("?") else "; set"
-                raise ValueError(
-                    f"{message}{then} kamiki.conf.icons.kit or"
-                    f" {variable('icons', 'kit')} for Pro icons, or add one"
-                    " to kamiki.conf.icons.fallbacks"
-                )
+                if not message.endswith("?"):
+                    message += (
+                        "; set kamiki.conf.icons.kit or"
+                        f" {variable('icons', 'kit')} for Pro icons, or add"
+                        " one to kamiki.conf.icons.fallbacks"
+                    )
+                raise ValueError(message)
             found = self.draw(fallback)
         return " ".join([found, *extras])
 
@@ -938,7 +945,7 @@ def refusal(name: str, form: Form = repr) -> str:
     names = [f"fa-{each}" for style in FREE.values() for each in style]
     near = suggestion(f"fa-{name}", names, form)
     got = form(f"fa-{name}")
-    return f"expected an icon of Font Awesome Free, got {got}{near}"
+    return f"expected an icon of Font Awesome Free, got {got} instead{near}"
 
 
 def check_free(cls: type[Config]) -> None:
@@ -965,6 +972,6 @@ def check_free(cls: type[Config]) -> None:
         except ValueError:
             raise KamikiError(
                 f"{cls.__name__}: icons[{key!r}]: expected an icon of Font"
-                f" Awesome Free or one in free, got {icon!r}",
+                f" Awesome Free or one in free, got {icon!r} instead",
                 *spec.place,
             ) from None

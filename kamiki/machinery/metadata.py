@@ -4,7 +4,7 @@ Kamiki Metadata
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
@@ -26,7 +26,8 @@ from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import option
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -53,7 +54,8 @@ def add_fields() -> None:
             if other := fields.get(field):
                 raise KamikiError(
                     f"expected one value for :{field}:, got"
-                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}",
+                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}"
+                    " instead",
                     *cls.spec.values[name].place,
                 )
             fields[field] = cls, name
@@ -90,22 +92,30 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
         place = field.source or doctree["source"], field.line or 0
         if not isinstance(field.parent, nodes.docinfo):
             raise KamikiError(
-                f":{name}: expected it above the title, got it below", *place
+                f":{name}: expected above the title, got below the title"
+                " instead",
+                *place,
             )
         if name in found:
             raise KamikiError(
-                f":{name}: expected it once, got it two times", *place
+                f":{name}: expected once, got twice instead", *place
             )
         if name in off_fields:
             raise KamikiError(
-                f":{name}: expected a field of an active plugin, got one for"
-                f" plugin {off_fields[name]!r}, which is off",
+                f":{name}: expected a field of an active plugin, got one of"
+                f" plugin {off_fields[name]!r} instead, which is off",
                 *place,
             )
         if name not in fields:
             raise KamikiError(
-                f":{name}: expected a Kamiki field, got an unknown name"
-                f"{suggestion(name, fields)}{config.disabled_note()}",
+                "metadata: "
+                + unknown(
+                    "a Kamiki field",
+                    name,
+                    fields,
+                    option,
+                    config.disabled_fix(),
+                ),
                 *place,
             )
         cls, value = fields[name]

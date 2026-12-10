@@ -79,7 +79,7 @@ from kamiki.machinery import plugins
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
-from kamiki.machinery.config import disabled_note
+from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
 from kamiki.machinery.config import off_groups
@@ -90,7 +90,7 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import option_line
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
@@ -213,7 +213,7 @@ class BEM:
         if self.element:
             raise KamikiError(
                 f"{self}.{name}: expected an element of a block, got an"
-                " element of an element"
+                " element of an element instead"
             )
         if (found := self._elements.get(name)) is None:
             found = self._elements[name] = BEM(
@@ -261,8 +261,7 @@ class Values(types.SimpleNamespace):
             raise AttributeError(name)
         names = [each for each in vars(self) if not each.startswith("_")]
         raise KamikiError(
-            f"{self._path}.{name}: expected a Kamiki value, got an unknown"
-            f" name{suggestion(name, names)}"
+            f"{self._path}: {unknown('a value it has', name, names, str)}"
         )
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
@@ -305,12 +304,12 @@ class Namespace:
         if plugin := off_groups.get(name):
             raise KamikiError(
                 f"{NAME}.{name}: expected a group of an active plugin, got"
-                f" one for plugin {plugin!r}, which is off"
+                f" one of plugin {plugin!r} instead, which is off"
             )
         if (cls := groups.get(name)) is None:
             raise KamikiError(
-                f"{NAME}.{name}: expected a Kamiki group, got an unknown"
-                f" name{suggestion(name, groups)}{disabled_note()}"
+                f"{NAME}: "
+                + unknown("a Kamiki group", name, groups, str, disabled_fix())
             )
         found = page_of(cls, self._pagename, self._doctree)
         names = [*cls.spec.values]
@@ -367,7 +366,7 @@ def add_theme(app: Sphinx) -> None:
         conf_py = p.join(app.confdir, "conf.py")
         raise KamikiError(
             f"extensions: expected {NAME!r} in it, got"
-            f" {app.config.extensions!r}; the theme needs the extension",
+            f" {app.config.extensions!r} instead",
             conf_py,
             line_of(conf_py, "extensions"),
         )
@@ -468,9 +467,8 @@ def bridged(builder: Builder) -> BuiltinTemplateLoader:
     templates = getattr(builder, "templates", None)
     if not isinstance(templates, BuiltinTemplateLoader):
         raise KamikiError(
-            "expected the template bridge of Sphinx, got"
-            f" {type(templates).__name__}; Kamiki renders its templates"
-            " through it"
+            "template_bridge: expected the template bridge of Sphinx, got"
+            f" {type(templates).__name__} instead"
         )
     return templates
 
@@ -575,7 +573,7 @@ class Markup(Config, abstract=True):
         if not NAMES.fullmatch(name):
             raise KamikiError(
                 f"{cls.__name__}: expected a {kind} name in lowercase words"
-                f" between hyphens, got {name!r}",
+                f" between hyphens, got {name!r} instead",
                 *spec.place,
             )
         parent = parent_of(cls)
@@ -640,12 +638,8 @@ class Markup(Config, abstract=True):
         """
         known = self.spec.options
         if name not in known:
-            names = sorted([*self._common, *known])
-            self.fail(
-                f"expected an option it takes, got {option(name)}"
-                f"{suggestion(name, names, option)}",
-                name,
-            )
+            names = [*self._common, *known]
+            self.fail(unknown("an option it takes", name, names, option), name)
         try:
             return self.spec.values[known[name]].parse(text)
         except (TypeError, ValueError) as error:
@@ -662,13 +656,15 @@ def documented(cls: type[Markup]) -> None:
     """
     text = next((base.__doc__ for base in cls.__mro__ if base.__doc__), "")
     block = text.partition("Options::")[2].split("::\n", 1)[0]
-    listed = set(LISTED.findall(block))
-    if listed != set(expected := [*cls._common, *cls.spec.options]):
-        raise KamikiError(
-            f"{cls.__name__}: expected the docstring to list"
-            f" {sorted(expected)}, got {sorted(listed)}",
-            *cls.spec.place,
-        )
+    given = set(LISTED.findall(block))
+    expected = {*cls._common, *cls.spec.options}
+    if missing := sorted(expected - given):
+        message = f"expected {option(missing[0])} in it, got none instead"
+    elif extra := sorted(given - expected):
+        message = f"expected only its options, got {option(extra[0])} instead"
+    else:
+        return
+    raise KamikiError(f"{cls.__name__}: docstring: {message}", *cls.spec.place)
 
 
 class Registered(t.NamedTuple):
@@ -714,8 +710,9 @@ def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
         owner = f"a {kind} of {path(other.cls)}"
     if owner:
         raise KamikiError(
-            f"{cls.__name__}: {name!r} is already {owner} and can't be"
-            f' used; give the class another name or set {kind} = "..."',
+            f"{cls.__name__}: expected a {kind} name that is free, got"
+            f" {name!r} instead, which is {owner}; give the class another"
+            f' name or set {kind} = "..."',
             *cls.spec.place,
         )
     root = plugins.chain(cls)[0].spec.name
@@ -737,7 +734,7 @@ def check_templates(app: Sphinx) -> None:
             if renders and not has(app.builder, template):
                 raise KamikiError(
                     f"{cls.__name__}: expected the template {template!r},"
-                    " got none",
+                    " got none instead",
                     *cls.spec.place,
                 )
 
@@ -898,4 +895,4 @@ def restated(text: str) -> str:
                 f"{name}: expected a {kind} of an active plugin, got one for"
                 f" plugin {plugin!r}, which is off"
             )
-    return f"{name}: expected a {kind}, got an unknown name{disabled_note()}"
+    return f"{name}: expected a {kind}, got an unknown name{disabled_fix()}"

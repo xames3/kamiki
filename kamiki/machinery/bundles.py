@@ -41,6 +41,7 @@ from kamiki.machinery import plugins
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
 from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import Namespace
 
@@ -101,14 +102,14 @@ def collect() -> None:
             if head and p.isfile(head):
                 raise KamikiError(
                     f"plugin {name!r}: expected head_order on a class for"
-                    f" its {HEAD}, got none",
+                    f" its {HEAD}, got none instead",
                     head,
                 )
             continue
         if not (head and p.isfile(head)):
             raise KamikiError(
                 f"{cls.__name__}: expected a {HEAD} next to plugin"
-                f" {name!r} for head_order, got none",
+                f" {name!r} for head_order, got none instead",
                 *cls.spec.place,
             )
         scripts[t.cast("int", order)] = inline(head)
@@ -131,22 +132,20 @@ def head_orders() -> dict[str, tuple[int, type[Config]]]:
         if (plugin := plugins.plugin_names.get(group)) is None:
             raise KamikiError(
                 f"{cls.__name__}: expected head_order on a class of a"
-                " plugin, got one on a class of the site; only a plugin has"
-                f" a {HEAD}",
+                " plugin, got one on a class of the site instead",
                 *cls.spec.place,
             )
         first, owner = found.setdefault(plugin, (order, cls))
         if order != first:
             raise KamikiError(
                 f"{cls.__name__}: expected head_order = {first} as in"
-                f" {path(owner)}, got {order}; all classes of the plugin"
-                f" {plugin} must agree",
+                f" {path(owner)}, got {order} instead",
                 *cls.spec.place,
             )
         if taken.setdefault(order, plugin) != plugin:
             raise KamikiError(
                 f"{cls.__name__}: expected a head_order that no other"
-                f" plugin has, got {order}, which plugin"
+                f" plugin has, got {order} instead, which plugin"
                 f" {taken[order]!r} has",
                 *cls.spec.place,
             )
@@ -164,7 +163,9 @@ def read(file: str) -> str:
         with open(file, encoding="utf-8-sig") as f:
             return f.read().rstrip()
     except (OSError, UnicodeDecodeError) as error:
-        raise KamikiError(f"expected UTF-8 text, got {error}", file) from None
+        raise KamikiError(
+            f"expected UTF-8 text, got {error} instead", file
+        ) from None
 
 
 def inline(file: str) -> str:
@@ -178,8 +179,7 @@ def inline(file: str) -> str:
     text = read(file)
     if (at := text.lower().find(CLOSE)) >= 0:
         raise KamikiError(
-            f"{HEAD}: expected no {CLOSE!r} in it, got one, so the script"
-            " would end early",
+            f"{HEAD}: expected no {CLOSE} in it, got one instead",
             file,
             text.count("\n", 0, at) + 1,
         )
@@ -257,10 +257,10 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
     for number, line in enumerate(plain.splitlines(), 1):
         for block in BLOCK.findall(line):
             if block not in own:
-                names = ", ".join(f"km-{each}" for each in sorted(own))
+                names = listed((f"km-{each}" for each in sorted(own)), str)
                 raise KamikiError(
-                    f"plugin {plugin!r}: expected its own blocks ({names}),"
-                    f" got km-{block}; a plugin styles only its own blocks",
+                    f"plugin {plugin!r}: expected its own block {names}, got"
+                    f" km-{block} instead",
                     file,
                     number,
                 )

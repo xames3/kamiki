@@ -4,7 +4,7 @@ Kamiki Roles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
 contracts, and its docstring lists each option. One value can be the
@@ -60,7 +60,7 @@ from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Sequence
@@ -104,14 +104,14 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         if own is not None:
             raise KamikiError(
                 f"{cls.__name__}: expected the options as contracts, got"
-                " options",
+                " options instead",
                 *spec.place,
             )
         inline = [name for name, each in spec.values.items() if each.inline]
         if len(inline) > 1:
             raise KamikiError(
-                f"{cls.__name__}: expected inline=True on one value, got"
-                f" {', '.join(inline)}",
+                f"{cls.__name__}: expected inline=True on 1 value, got"
+                f" {len(inline)} instead",
                 *spec.place,
             )
         cls.spec = Spec(
@@ -190,7 +190,9 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             if value := utils.unescape(value).strip():
                 given[spec.inline] = self.check(spec.inline, value)
             elif query is None:
-                self.fail(f"expected {spec.inline} between < and >, got none")
+                self.fail(
+                    f"expected {spec.inline} between < and >, got none instead"
+                )
         elif spec.queries and not spec.inline:
             text, *rest = QUERY.split(text, maxsplit=1)
             query = rest[0] if rest else None
@@ -228,12 +230,12 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             key = key.strip()
             if key not in known:
                 self.fail(
-                    f"?{key}: expected a name after ?, got"
-                    f" {'none' if not key else 'an unknown name'}"
-                    f"{suggestion(key, known)}"
+                    unknown("a name it takes after ?", key, known, str)
+                    if key
+                    else "expected a name after ?, got none instead"
                 )
             if known[key] in given:
-                self.fail(f"?{key}: expected it once, got it two times")
+                self.fail(f"?{key}: expected once, got twice instead")
             given[known[key]] = self.check(
                 known[key], value.strip() if equal else None
             )

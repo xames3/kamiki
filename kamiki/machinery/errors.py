@@ -37,6 +37,7 @@ if t.TYPE_CHECKING:
     Form = Callable[[t.Any], str]
 
 logger = logging.getLogger(__name__)
+SHOWN: t.Final[int] = 4
 PARALLEL: t.Final[re.Pattern[str]] = re.compile(
     r'KamikiError: (?:File "(?P<file>.+?)"(?:, line (?P<line>[0-9]+))?: )?'
     r"(?P<message>.*)"
@@ -78,13 +79,30 @@ def option_line(file: str, line: int, name: str) -> int:
     return line
 
 
-def listed(names: t.Iterable[str], form: Form = repr) -> str:
+def listed(
+    names: t.Iterable[t.Any], form: Form = repr, got: object = None
+) -> str:
     """Return names as one list, for example `'a', 'b' or 'c'`.
+
+    A list of more than `SHOWN` names shows that many and the number
+    of the others, for example `a, b, c, d and 6 more`.
 
     :param names: The names, in the order of the list.
     :param form: How each name is written: `repr` for conf.py, `str`
         for rST and `option` for the options of a directive.
+    :param got: The name that was given. A long list then shows the
+        names that are closest to it.
     """
+    names = list(names)
+    if len(names) > SHOWN:
+        if isinstance(got, str):
+            names.sort(
+                key=lambda name: (
+                    -difflib.SequenceMatcher(None, got, str(name)).ratio()
+                )
+            )
+        more = len(names) - SHOWN
+        return f"{', '.join(map(form, names[:SHOWN]))} and {more} more"
     *first, last = map(form, names)
     return f"{', '.join(first)} or {last}" if first else last
 
@@ -97,13 +115,42 @@ def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
     :param got: The name that was given.
     :param form: How each name is written, as in `listed`.
     :return: The message, with the closest name if one is near, for
-        example `expected 'a' or 'b', got 'bb'; did you mean 'b'?`.
+        example `expected 'a' or 'b', got 'bb' instead; did you mean
+        'b'?`.
     """
     names = list(names)
     return (
-        f"expected {listed(names, form)}, got {form(got)}"
+        f"expected {listed(names, form, got)}, got {form(got)} instead"
         f"{suggestion(got, names, form)}"
     )
+
+
+def unknown(
+    kind: str,
+    got: str,
+    names: t.Iterable[str],
+    form: Form = repr,
+    fix: str | None = None,
+) -> str:
+    """Return the message for a name that a container does not have.
+
+    :param kind: What the container takes, for example `a value it
+        takes`.
+    :param got: The name that was given.
+    :param names: The names of the container.
+    :param form: How each name is written, as in `listed`.
+    :param fix: What follows when no name is near. `None` lists the
+        names of one container. A large set gives a note or nothing.
+    :return: For example `expected a value it takes, got algn instead;
+        did you mean align?`.
+    """
+    names = sorted(names)
+    hint = suggestion(got, names, form)
+    if not hint and fix is not None:
+        hint = fix
+    elif not hint and names:
+        hint = f"; it takes {listed(names, form, got)}"
+    return f"expected {kind}, got {form(got)} instead{hint}"
 
 
 def suggestion(got: object, names: t.Iterable[str], form: Form = repr) -> str:

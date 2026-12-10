@@ -700,7 +700,7 @@ class Mapping(Contract):
         if not self.fields:
             return self.pair[1]
         if key not in self.fields:
-            raise ValueError(unknown("a key it takes", key, self.fields, str))
+            raise ValueError(unknown("a valid key", key, self.fields, str))
         return self.fields[key]
 
     def read_fields(
@@ -718,7 +718,7 @@ class Mapping(Contract):
             if name not in self.fields:
                 raise ItemError(
                     name,
-                    unknown("a key it takes", name, self.fields, form),
+                    unknown("a valid key", name, self.fields, form),
                     unknown=True,
                 )
         read: dict[str, t.Any] = {}

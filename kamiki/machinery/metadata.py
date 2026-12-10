@@ -110,7 +110,7 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
             raise KamikiError(
                 "metadata: "
                 + unknown(
-                    "a Kamiki field",
+                    "a valid Kamiki field",
                     name,
                     fields,
                     option,

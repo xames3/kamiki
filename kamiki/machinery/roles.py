@@ -230,7 +230,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             key = key.strip()
             if key not in known:
                 self.fail(
-                    unknown("a name it takes after ?", key, known, str)
+                    unknown("a valid name after ?", key, known, str)
                     if key
                     else "expected a name after ?, got none instead"
                 )

@@ -519,7 +519,7 @@ def rules_of(
         for name in each.names:
             if name not in values:
                 raise KamikiError(
-                    f"@rule: {unknown('a value of the class', name, values)}",
+                    f"@rule: {unknown('a valid value', name, values)}",
                     *events.place_of(each.function),
                 )
             if not values[name].config:
@@ -578,7 +578,7 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
             )
         if difflib.get_close_matches(name, names, 1, NEAR):
             raise ValueError(
-                unknown("a class attribute it takes", name, names, str)
+                unknown("a valid class attribute", name, names, str)
             )
     return found
 
@@ -598,7 +598,7 @@ def check_parts(spec: Spec) -> None:
     for key in spec.blank:
         if key not in spec.icons:
             raise ValueError(
-                f"blank: {unknown('a key of icons', key, spec.icons)}"
+                f"blank: {unknown('a valid key of icons', key, spec.icons)}"
             )
 
 
@@ -963,7 +963,9 @@ def refuse_flat_names(
             given = "conf.py" if name in raw else "-D"
             raise KamikiError(
                 f"{given}: "
-                + unknown("a Kamiki config value", name, flat_names, str, ""),
+                + unknown(
+                    "a valid Kamiki config value", name, flat_names, str, ""
+                ),
                 *place,
             )
         if name not in raw:
@@ -1062,15 +1064,16 @@ def check_name(group: str, name: str, entry: Entry) -> None:
     if group not in groups:
         raise KamikiError(
             f"{where}: "
-            + unknown("a Kamiki group", group, groups, str, disabled_fix()),
+            + unknown(
+                "a valid Kamiki group", group, groups, str, disabled_fix()
+            ),
             entry.file,
             entry.line,
         )
     values = groups[group].spec.values
     if name not in values:
         raise KamikiError(
-            f"{where}.{group}: "
-            + unknown("a value it takes", name, values, str),
+            f"{where}.{group}: " + unknown("a valid value", name, values, str),
             entry.file,
             entry.line,
         )

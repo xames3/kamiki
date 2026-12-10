@@ -57,7 +57,7 @@ class Handler(t.NamedTuple):
         """
         if self.event not in app.events.events:
             raise KamikiError(
-                unknown("a Sphinx event", self.event, app.events.events),
+                unknown("a valid Sphinx event", self.event, app.events.events),
                 *place_of(self.function),
             )
         if self.html:

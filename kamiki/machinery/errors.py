@@ -31,6 +31,7 @@ from sphinx.util import logging
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Iterator
 
     from sphinx._cli.util.errors import SupportsWrite
 
@@ -59,24 +60,41 @@ def option(name: str) -> str:
     return f":{name}:"
 
 
-def option_line(file: str, line: int, name: str) -> int:
+def below(file: str, line: int) -> Iterator[tuple[int, str]]:
+    """Give each line of the options and arguments of a directive.
+
+    :param file: The file of the directive.
+    :param line: The line of the directive.
+    :return: The number and the text of each line below it, up to the
+        first blank line or a line that is not indented more.
+    """
+    head = linecache.getline(file, line)
+    indent = len(head) - len(head.lstrip())
+    number = line + 1
+    while (text := linecache.getline(file, number)).strip():
+        if len(text) - len(text.lstrip()) <= indent:
+            return
+        yield number, text.rstrip("\n")
+        number += 1
+
+
+def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
     """Return the line of an option below its directive.
 
     :param file: The file of the directive.
     :param line: The line of the directive.
     :param name: The option, for example `width`.
+    :param last: Whether to find the last line of the option, for an
+        option that is given twice.
     :return: The line of the option, else `line`.
     """
-    head = linecache.getline(file, line)
-    indent = len(head) - len(head.lstrip())
-    below = line + 1
-    while (text := linecache.getline(file, below)).strip():
-        if len(text) - len(text.lstrip()) <= indent:
-            break
+    found = line
+    for number, text in below(file, line):
         if text.lstrip().startswith(option(name)):
-            return below
-        below += 1
-    return line
+            found = number
+            if not last:
+                break
+    return found
 
 
 def listed(
@@ -107,20 +125,34 @@ def listed(
     return f"{', '.join(first)} or {last}" if first else last
 
 
-def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
-    """Return the message for a name that is not one of some names.
+def either(names: list[t.Any], form: Form = repr, got: object = None) -> str:
+    """Return names for the expected part of a message.
 
     :param names: The names that are correct, in the order of the
         list.
-    :param got: The name that was given.
     :param form: How each name is written, as in `listed`.
-    :return: The message, with the closest name if one is near, for
-        example `expected 'a' or 'b', got 'bb' instead; did you mean
-        'b'?`.
+    :param got: The name that was given, as in `listed`.
+    :return: For example `either 'a', 'b' or 'c'`, or a long list as
+        `listed` gives it.
+    """
+    text = listed(names, form, got)
+    return f"either {text}" if 1 < len(names) <= SHOWN else text
+
+
+def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
+    """Return the message for a value that is not one of some values.
+
+    :param names: The values that are correct, in the order of the
+        list.
+    :param got: The value that was given.
+    :param form: How each value is written, as in `listed`.
+    :return: The message, with the closest value if one is near, for
+        example `expected either 'a' or 'b', got 'bb' instead; did you
+        mean 'b'?`.
     """
     names = list(names)
     return (
-        f"expected {listed(names, form, got)}, got {form(got)} instead"
+        f"expected {either(names, form, got)}, got {form(got)} instead"
         f"{suggestion(got, names, form)}"
     )
 
@@ -134,19 +166,26 @@ def unknown(
 ) -> str:
     """Return the message for a name that a container does not have.
 
-    :param kind: What the container takes, for example `a value it
-        takes`.
+    Up to `SHOWN` names go in the expected part. For more names, the
+    message names the kind, and the closest names follow when no name
+    is near.
+
+    :param kind: What the container takes, for example `a valid
+        value`.
     :param got: The name that was given.
     :param names: The names of the container.
     :param form: How each name is written, as in `listed`.
     :param fix: What follows when no name is near. `None` lists the
-        names of one container. A large set gives a note or nothing.
-    :return: For example `expected a value it takes, got algn instead;
+        names of one container. A large set gives a fix or nothing.
+    :return: For example `expected a valid value, got algn instead;
         did you mean align?`.
     """
     names = sorted(names)
     hint = suggestion(got, names, form)
-    if not hint and fix is not None:
+    if 0 < len(names) <= SHOWN:
+        kind = either(names, form, got)
+        hint = hint or fix or ""
+    elif not hint and fix is not None:
         hint = fix
     elif not hint and names:
         hint = f"; it takes {listed(names, form, got)}"

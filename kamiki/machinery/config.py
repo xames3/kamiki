@@ -63,7 +63,7 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
 )
 NEAR: t.Final[float] = 0.8
-MEMBERS: t.Final[frozenset[str]] = frozenset(("head",))
+MEMBERS: t.Final[frozenset[str]] = frozenset(("directive", "head", "role"))
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
     property,

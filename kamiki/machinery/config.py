@@ -517,7 +517,7 @@ def rules_of(
         for name in each.names:
             if name not in values:
                 raise KamikiError(
-                    f"@rule: {one_of(values, name)}",
+                    f"@rule: {one_of(sorted(values), name)}",
                     *events.place_of(each.function),
                 )
             if not values[name].config:
@@ -574,7 +574,7 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
                 f"{name}: expected it only on a subclass of {owner.__name__}"
             )
         if difflib.get_close_matches(name, names, 1, NEAR):
-            raise ValueError(one_of(names, name))
+            raise ValueError(one_of(sorted(names), name))
     return found
 
 
@@ -592,7 +592,7 @@ def check_parts(spec: Spec) -> None:
             )
     for key in spec.blank:
         if key not in spec.icons:
-            raise ValueError(f"blank: {one_of(spec.icons, key)}")
+            raise ValueError(f"blank: {one_of(sorted(spec.icons), key)}")
 
 
 def register(
@@ -1064,7 +1064,7 @@ def check_name(group: str, name: str, entry: Entry) -> None:
     values = groups[group].spec.values
     if name not in values:
         raise KamikiError(
-            f"{where}: {one_of(values, name)}", entry.file, entry.line
+            f"{where}: {one_of(sorted(values), name)}", entry.file, entry.line
         )
     if not (value := values[name]).config:
         found = [

@@ -4,13 +4,17 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 08 December 2026
+Last updated on: 10 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
 text of that line and the message. Sphinx keeps its handler of
 uncaught errors in a private module, so `install_handler` replaces it
 only when this Sphinx has it.
+
+Each message has one form: `<where>: expected <what>, got <what>`. A
+value shows as the site wrote it, as its `repr` from conf.py and bare
+from rST. A fix, for example the closest name, comes after `; `.
 """
 
 import difflib
@@ -26,7 +30,11 @@ from sphinx.errors import SphinxParallelError
 from sphinx.util import logging
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sphinx._cli.util.errors import SupportsWrite
+
+    Form = Callable[[t.Any], str]
 
 logger = logging.getLogger(__name__)
 PARALLEL: t.Final[re.Pattern[str]] = re.compile(
@@ -45,30 +53,71 @@ def place(file: str, line: int) -> str:
     return f'File "{file}"' + (f", line {line}" if line else "")
 
 
-def one_of(names: t.Iterable[str], got: object) -> str:
+def option(name: str) -> str:
+    """Return an option as rST writes it, for example `:width:`."""
+    return f":{name}:"
+
+
+def option_line(file: str, line: int, name: str) -> int:
+    """Return the line of an option below its directive.
+
+    :param file: The file of the directive.
+    :param line: The line of the directive.
+    :param name: The option, for example `width`.
+    :return: The line of the option, else `line`.
+    """
+    head = linecache.getline(file, line)
+    indent = len(head) - len(head.lstrip())
+    below = line + 1
+    while (text := linecache.getline(file, below)).strip():
+        if len(text) - len(text.lstrip()) <= indent:
+            break
+        if text.lstrip().startswith(option(name)):
+            return below
+        below += 1
+    return line
+
+
+def listed(names: t.Iterable[str], form: Form = repr) -> str:
+    """Return names as one list, for example `'a', 'b' or 'c'`.
+
+    :param names: The names, in the order of the list.
+    :param form: How each name is written: `repr` for conf.py, `str`
+        for rST and `option` for the options of a directive.
+    """
+    *first, last = map(form, names)
+    return f"{', '.join(first)} or {last}" if first else last
+
+
+def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
     """Return the message for a name that is not one of some names.
 
-    :param names: The names that are correct.
+    :param names: The names that are correct, in the order of the
+        list.
     :param got: The name that was given.
+    :param form: How each name is written, as in `listed`.
     :return: The message, with the closest name if one is near, for
-        example `expected one of 'a', 'b', got 'c'; did you mean 'b'?`.
+        example `expected 'a' or 'b', got 'bb'; did you mean 'b'?`.
     """
-    names = sorted(names)
-    listed = ", ".join(map(repr, names))
-    return f"expected one of {listed}, got {got!r}{suggestion(got, names)}"
+    names = list(names)
+    return (
+        f"expected {listed(names, form)}, got {form(got)}"
+        f"{suggestion(got, names, form)}"
+    )
 
 
-def suggestion(got: object, names: t.Iterable[str]) -> str:
+def suggestion(got: object, names: t.Iterable[str], form: Form = repr) -> str:
     """Return the closest name as a question, or nothing.
 
     :param got: The name that was given.
     :param names: The names that are correct.
+    :param form: How the name is written, as in `listed`.
     :return: For example `; did you mean 'b'?`, or an empty text.
     """
     if isinstance(got, str) and (
         near := difflib.get_close_matches(got, list(names), 1)
     ):
-        return f"; did you mean {near[0]!r}?"
+        return f"; did you mean {form(near[0])}?"
     return ""
 
 

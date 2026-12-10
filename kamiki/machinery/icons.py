@@ -72,6 +72,8 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
+    from kamiki.machinery.errors import Form
+
 STYLES: t.Final[tuple[str, ...]] = (
     *CLASSIC,
     "duotone",
@@ -653,9 +655,9 @@ class Kit(Url):
         """Take only https addresses."""
         super().__init__(schemes=("https",), **keywords)
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the address of the kit."""
-        address = super().check(value)
+        address = super().check(value, form)
         parts = urlsplit(address)
         if (
             parts.netloc != "kit.fontawesome.com"
@@ -665,7 +667,7 @@ class Kit(Url):
         ):
             raise ValueError(
                 "expected a kit like https://kit.fontawesome.com/"
-                f"8bcdaaff4d.js, got {value!r}"
+                f"8bcdaaff4d.js, got {form(value)}"
             )
         return address
 
@@ -673,23 +675,23 @@ class Kit(Url):
 class Free(Icon):
     """An icon that Font Awesome Free draws, as a fallback is."""
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the icon and check that Free has it."""
-        icon = super().check(value)
+        icon = super().check(value, form)
         families, style, name, _ = split(icon)
         if style is None and only_brand(name):
             style = "brands"
         if free(nearest(families, style), name) is None:
-            raise ValueError(refusal(name))
+            raise ValueError(refusal(name, form))
         return icon
 
 
 class Part(Icon):
     """The icon that a site gives a part, or "" for no icon."""
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the icon. Only a key in `blank` can be empty."""
-        return "" if value == "" else super().check(value)
+        return "" if value == "" else super().check(value, form)
 
 
 class Icons(Config):
@@ -926,15 +928,17 @@ def only_brand(name: str) -> bool:
     )
 
 
-def refusal(name: str) -> str:
+def refusal(name: str, form: Form = repr) -> str:
     """Return why Font Awesome Free cannot draw an icon.
 
     :param name: The name of the icon without `fa-`.
+    :param form: How a name shows in the message.
     :return: The message, with the closest Free name if one is near.
     """
     names = [f"fa-{each}" for style in FREE.values() for each in style]
-    near = suggestion(f"fa-{name}", names)
-    return f"expected an icon of Font Awesome Free, got {f'fa-{name}'!r}{near}"
+    near = suggestion(f"fa-{name}", names, form)
+    got = form(f"fa-{name}")
+    return f"expected an icon of Font Awesome Free, got {got}{near}"
 
 
 def check_free(cls: type[Config]) -> None:

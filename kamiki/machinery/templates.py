@@ -88,6 +88,8 @@ from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import option
+from kamiki.machinery.errors import option_line
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
@@ -608,39 +610,46 @@ class Markup(Config, abstract=True):
         """Return the Sphinx configuration, also when Sphinx writes."""
         return self._app.config
 
-    def fail(self, message: str) -> t.NoReturn:
-        """Stop the build at the line of the use.
+    def fail(self, message: str, at: str = "") -> t.NoReturn:
+        """Stop the build at the line of the use, or of its option.
 
         A directive stops the build for an input that it refuses::
 
             if self.scheme == "chevron" and self.fa_icon:
-                self.fail(":fa-icon: expected no icon with chevron")
+                self.fail(":fa-icon: expected no icon", "fa-icon")
 
         :param message: The message, without the name of the use.
+        :param at: The option that is wrong, if there is one. The error
+            then shows the line of the option.
         :raises KamikiError: Always.
         """
         source, line = self.get_source_info()
-        raise KamikiError(f"{self.name}: {message}", source or "", line or 0)
+        source, line = source or "", line or 0
+        if at and source:
+            line = option_line(source, line, at)
+        raise KamikiError(f"{self.name}: {message}", source, line)
 
-    def read(self, option: str, text: str | None) -> t.Any:
+    def read(self, name: str, text: str | None) -> t.Any:
         """Read the text of an option with the contract of its value.
 
-        :param option: The name of the option, for example `max-tries`.
+        :param name: The name of the option, for example `max-tries`.
         :param text: The text of the option.
         :return: The checked value.
         :raises KamikiError: For an unknown option, or a value that its
             contract refuses.
         """
         known = self.spec.options
-        if option not in known:
+        if name not in known:
+            names = sorted([*self._common, *known])
             self.fail(
-                f":{option}: expected an option of the {self._kind}, got an"
-                f" unknown name{suggestion(option, [*self._common, *known])}"
+                f"expected an option it takes, got {option(name)}"
+                f"{suggestion(name, names, option)}",
+                name,
             )
         try:
-            return self.spec.values[known[option]].parse(text)
+            return self.spec.values[known[name]].parse(text)
         except (TypeError, ValueError) as error:
-            self.fail(f":{option}: {error}")
+            self.fail(f"{option(name)} {error}", name)
 
 
 def documented(cls: type[Markup]) -> None:

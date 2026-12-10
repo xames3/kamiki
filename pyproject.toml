@@ -19,7 +19,11 @@ keywords = [
     "sphinx-theme",
 ]
 license = "MIT"
-license-files = ["LICENSE"]
+license-files = [
+    "LICENSE",
+    "THIRD-PARTY-NOTICES",
+    "kamiki/machinery/MIT-fontawesome.txt",
+]
 dependencies = [
     "docutils>=0.21",
     "jinja2>=3.1.6",
@@ -76,10 +80,16 @@ package = [
 include = ["kamiki*"]
 
 [tool.setuptools.package-data]
-kamiki = ["py.typed"]
+kamiki = ["py.typed", "machinery/MIT-fontawesome.txt"]
 
 [tool.setuptools.dynamic]
 version = { attr = "kamiki.__version__" }
+
+[tool.check-wheel-contents]
+# The licence texts ship twice on purpose, as package data beside the files
+# they cover and as licence files.
+# https://peps.python.org/pep-0639/#add-license-file-field
+ignore = ["W002"]
 
 [tool.ruff]
 line-length = 79

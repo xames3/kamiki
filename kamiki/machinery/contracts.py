@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -29,6 +29,7 @@ import re
 import sys
 import types
 import typing as t
+from urllib.parse import urlsplit
 
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import one_of
@@ -65,6 +66,79 @@ DECIMAL: t.Final[re.Pattern[str]] = re.compile(
     r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?"
 )
 TEXT_LENGTH: t.Final[int] = 300
+URL_LENGTH: t.Final[int] = 2048
+ICON_WORDS: t.Final[int] = 6
+CLASSIC: t.Final[tuple[str, ...]] = ("solid", "regular", "light", "thin")
+FAMILY_STYLES: t.Final[dict[str, tuple[str, ...]]] = {
+    "classic": CLASSIC,
+    "duotone": CLASSIC,
+    "sharp": CLASSIC,
+    "sharp-duotone": CLASSIC,
+    "chisel": ("regular",),
+    "etch": ("solid",),
+    "graphite": ("thin",),
+    "jelly": ("regular",),
+    "jelly-fill": ("regular",),
+    "jelly-duo": ("regular",),
+    "mosaic": ("solid",),
+    "notdog": ("solid",),
+    "notdog-duo": ("solid",),
+    "pixel": ("regular",),
+    "slab": ("regular",),
+    "slab-press": ("regular",),
+    "slab-duo": ("regular",),
+    "slab-press-duo": ("regular",),
+    "thumbprint": ("light",),
+    "utility": ("semibold",),
+    "utility-fill": ("semibold",),
+    "utility-duo": ("semibold",),
+    "vellum": ("solid",),
+    "whiteboard": ("semibold",),
+}
+STYLE_NAMES: t.Final[dict[str, str]] = {
+    "fa-brands": "brands",
+    **{
+        f"fa-{style}": style
+        for styles in FAMILY_STYLES.values()
+        for style in styles
+    },
+    "fas": "solid",
+    "far": "regular",
+    "fal": "light",
+    "fat": "thin",
+    "fab": "brands",
+}
+FAMILY_NAMES: t.Final[dict[str, tuple[str, str | None]]] = {
+    **{f"fa-{family}": (family, None) for family in FAMILY_STYLES},
+    "fad": ("duotone", "solid"),
+    "fass": ("sharp", "solid"),
+    "fasds": ("sharp-duotone", "solid"),
+}
+MODIFIERS: t.Final[re.Pattern[str]] = re.compile(
+    r"fa-(?:fw|spin|pulse|beat|fade|beat-fade|bounce|shake|spin-pulse"
+    r"|spin-reverse|flip-horizontal|flip-vertical|flip-both"
+    r"|rotate-(?:90|180|270)|2xs|xs|sm|lg|xl|2xl|[1-9]x|10x"
+    r"|swap-opacity)"
+    r"|km-tone--(?:red|yellow|blue|green)"
+)
+ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
+    r"(?:fa-)?[a-z0-9]+(?:-[a-z0-9]+)*"
+)
+
+
+class ItemError(ValueError):
+    """A wrong value of one key of a dict.
+
+    The machinery then shows the line of conf.py that set the key.
+
+    :param key: The key, as the site wrote it.
+    :param message: What is wrong.
+    """
+
+    def __init__(self, key: t.Any, message: object) -> None:
+        """Keep the key and the message."""
+        super().__init__(f"{key!r}: {message}")
+        self.key = key
 
 
 class Contract:
@@ -82,6 +156,9 @@ class Contract:
         and `>`, as in `:underline:\`text <red>\``.
     :param query: Whether the value of a role can come after `?`, as
         in `:underline:\`text <red?width=3>\``.
+    :param environ: Whether an environment variable can set the value.
+        Its name is the `-D` name in capitals, for example
+        `KAMIKI_ICONS_KIT`.
     :raises KamikiError: For a declaration that is not correct.
     """
 
@@ -95,6 +172,7 @@ class Contract:
         metadata: bool = False,
         inline: bool = False,
         query: bool = False,
+        environ: bool = False,
     ) -> None:
         """Keep the rules and check the declaration."""
         frame = sys._getframe()
@@ -109,6 +187,7 @@ class Contract:
         self.metadata = metadata
         self.inline = inline
         self.query = query
+        self.environ = environ
         try:
             self.verify()
         except (TypeError, ValueError) as error:
@@ -127,11 +206,12 @@ class Contract:
             raise ValueError(
                 "expected config, option or metadata, got none of them"
             )
-        if self.metadata and type(self).parse is Contract.parse:
-            raise TypeError(
-                "expected a contract with a text form for metadata=True,"
-                f" got {type(self).__name__}"
-            )
+        for name in ("metadata", "environ"):
+            if getattr(self, name) and type(self).parse is Contract.parse:
+                raise TypeError(
+                    f"expected a contract with a text form for {name}=True,"
+                    f" got {type(self).__name__}"
+                )
         if self.default is not None:
             try:
                 self.default = self.check(self.default)
@@ -526,9 +606,9 @@ class Mapping(Contract):
             try:
                 key, item = names.check(name), values.check(each)
             except (TypeError, ValueError) as error:
-                raise ValueError(f"{name!r}: {error}") from None
+                raise ItemError(name, error) from None
             if key in read:
-                raise ValueError(f"expected each name once, got {key!r}")
+                raise ItemError(name, "expected each name once")
             read[key] = item
         return types.MappingProxyType(read)
 
@@ -559,16 +639,179 @@ class Mapping(Contract):
         """
         for name in value:
             if name not in self.fields:
-                raise ValueError(one_of(self.fields, name))
+                raise ItemError(name, one_of(self.fields, name))
         read: dict[str, t.Any] = {}
         for name, field in self.fields.items():
             if name not in value:
                 if field.required:
-                    raise ValueError(f"{name!r}: expected a value, got none")
+                    raise ItemError(name, "expected a value, got none")
                 read[name] = field.default
                 continue
             try:
                 read[name] = field.check(value[name])
             except (TypeError, ValueError) as error:
-                raise ValueError(f"{name!r}: {error}") from None
+                raise ItemError(name, error) from None
         return read
+
+
+class Url(Contract):
+    """A full address, with a scheme from `schemes` and a host.
+
+    The address cannot have spaces, a backslash, `"`, `<` or `>`::
+
+        class Kit(Url):
+            def __init__(self, **keywords):
+                super().__init__(schemes=("https",), **keywords)
+
+
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d.js"
+        # stops: expected a kit like https://kit.fontawesome.com/...
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d"
+
+    :param schemes: The schemes that the address can start with.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(
+        self,
+        *,
+        schemes: tuple[str, ...] = ("https", "http"),
+        **keywords: t.Any,
+    ) -> None:
+        """Keep the schemes."""
+        self.schemes = schemes
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check that the schemes are words."""
+        if not self.schemes or not all(
+            isinstance(each, str) and each.isalpha() for each in self.schemes
+        ):
+            raise ValueError(
+                f"expected schemes as words, got {self.schemes!r}"
+            )
+        super().verify()
+
+    def check(self, value: t.Any) -> str:
+        """Read the address."""
+        if not isinstance(value, str):
+            raise TypeError(f"expected an address, got {value!r}")
+        address = value.strip()
+        if not address:
+            raise ValueError("expected an address, got none")
+        if len(address) > URL_LENGTH:
+            raise ValueError(
+                f"expected an address of {URL_LENGTH} characters at most,"
+                f" got {len(address)}"
+            )
+        if re.search(r'[\s\\"<>]', address):
+            raise ValueError(
+                'expected an address without spaces, \\, ", < or >, got'
+                f" {value!r}"
+            )
+        parts = urlsplit(address)
+        if parts.scheme not in self.schemes or not parts.hostname:
+            starts = " or ".join(f"{each}://" for each in self.schemes)
+            raise ValueError(
+                f"expected an address that starts with {starts} and a host,"
+                f" got {value!r}"
+            )
+        return address
+
+    def parse(self, text: str | None) -> str:
+        """Read the address."""
+        return self.check(text or "")
+
+
+class Icon(Contract):
+    """A Font Awesome icon, as conf.py or a page writes it.
+
+    An icon is a name, or a style and a name. A family can come before
+    the style, and it takes only its own styles. Sizes, animations and
+    the Kamiki tones can come after the name, up to six words::
+
+        class Button(Directive):
+            icon = Icon(config=True)
+
+        kamiki.conf.button.icon = "fa-solid fa-arrow-right"
+        :icon: fa-sharp fa-regular fa-heart fa-beat
+
+    The contract checks only how the icon is written. Whether Font
+    Awesome has the name depends on the kit of the site.
+    """
+
+    def check(self, value: t.Any) -> str:
+        """Read the icon."""
+        if not isinstance(value, str) or not (parts := value.split()):
+            raise ValueError(f"expected an icon like fa-plus, got {value!r}")
+        if len(parts) > ICON_WORDS:
+            raise ValueError(
+                f"expected an icon of {ICON_WORDS} words at most, got"
+                f" {value!r}"
+            )
+        rest = parts
+        if len(parts) > 1:
+            rest = self.after_style(parts, value)
+        if (
+            not ICON_NAME.fullmatch(rest[0])
+            or rest[0] in STYLE_NAMES
+            or rest[0] in FAMILY_NAMES
+            or MODIFIERS.fullmatch(rest[0])
+        ):
+            raise ValueError(
+                f"expected an icon name like fa-plus, got {rest[0]!r}"
+            )
+        for each in rest[1:]:
+            if not MODIFIERS.fullmatch(each):
+                raise ValueError(
+                    f"expected a Font Awesome size or animation, got {each!r}"
+                )
+        return " ".join(parts)
+
+    def parse(self, text: str | None) -> str:
+        """Read the icon."""
+        return self.check(text or "")
+
+    @staticmethod
+    def after_style(parts: list[str], value: str) -> list[str]:
+        """Check the family and the style before the name.
+
+        :param parts: The words of the icon.
+        :param value: The icon, for the messages.
+        :return: The name and the words after it.
+        :raises ValueError: For a style that is not of the family, or
+            a name without a style or a family before it.
+        """
+        first, *rest = parts
+        if first in FAMILY_NAMES and rest and rest[0] in STYLE_NAMES:
+            family, fixed = FAMILY_NAMES[first]
+            styles = (fixed,) if fixed else FAMILY_STYLES[family]
+            allowed = [f"fa-{each}" for each in styles]
+            if f"fa-{STYLE_NAMES[rest[0]]}" not in allowed:
+                listed = " or ".join(allowed)
+                raise ValueError(
+                    f"expected {first} with {listed}, got {rest[0]!r}"
+                )
+            rest = rest[1:]
+        elif first in STYLE_NAMES:
+            style = STYLE_NAMES[first]
+            if style != "brands" and style not in CLASSIC:
+                owner = next(
+                    family
+                    for family, styles in FAMILY_STYLES.items()
+                    if style in styles
+                )
+                raise ValueError(
+                    f"expected a family before {first}, as fa-{owner}, got"
+                    f" {value!r}"
+                )
+        elif first not in FAMILY_NAMES:
+            raise ValueError(
+                "expected a style or a family before the name, as fa-solid"
+                f" or fa-jelly, got {value!r}"
+            )
+        if not rest or not rest[0].startswith("fa-"):
+            raise ValueError(
+                f"expected a name like fa-plus after the style, got {value!r}"
+            )
+        return rest

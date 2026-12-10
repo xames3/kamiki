@@ -4,7 +4,7 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
@@ -45,18 +45,6 @@ class Handler(t.NamedTuple):
     priority: int
     html: bool
 
-    @property
-    def place(self) -> tuple[str, int]:
-        """Return the file and the line of the declaration."""
-        code = self.function.__code__
-        return code.co_filename, code.co_firstlineno
-
-    @property
-    def method(self) -> bool:
-        """Return whether the handler is the method of a class."""
-        owner = self.function.__qualname__.rpartition(".")[0]
-        return bool(owner) and not owner.endswith("<locals>")
-
     def connect(self, app: Sphinx, callback: Callable[..., t.Any]) -> None:
         """Connect a callback to the event of the handler.
 
@@ -67,7 +55,8 @@ class Handler(t.NamedTuple):
         """
         if self.event not in app.events.events:
             raise KamikiError(
-                f"expected a Sphinx event, got {self.event!r}", *self.place
+                f"expected a Sphinx event, got {self.event!r}",
+                *place_of(self.function),
             )
         if self.html:
             callback = gate(callback)
@@ -98,23 +87,37 @@ def on[F: Callable[..., t.Any]](
     """
 
     def declare(function: F) -> F:
-        handler = Handler(function, event, priority, html)
         if html and event == "config-inited":
             raise KamikiError(
                 "expected no html=True on 'config-inited', got it; the"
                 " builder does not exist yet",
-                *handler.place,
+                *place_of(function),
             )
-        if not (handler.method or function.__module__.startswith(MACHINERY)):
+        if not (
+            is_method(function) or function.__module__.startswith(MACHINERY)
+        ):
             raise KamikiError(
                 "expected @on on a method of a plugin class, got the"
                 f" function {function.__name__!r}",
-                *handler.place,
+                *place_of(function),
             )
-        handlers[function] = handler
+        handlers[function] = Handler(function, event, priority, html)
         return function
 
     return declare
+
+
+def place_of(function: t.Any) -> tuple[str, int] | tuple[()]:
+    """Return the file and the first line of a function, if known."""
+    if code := getattr(function, "__code__", None):
+        return code.co_filename, code.co_firstlineno
+    return ()
+
+
+def is_method(function: Callable[..., t.Any]) -> bool:
+    """Return whether a function is the method of a class."""
+    owner = function.__qualname__.rpartition(".")[0]
+    return bool(owner) and not owner.endswith("<locals>")
 
 
 def gate(callback: Callable[..., t.Any]) -> Callable[..., t.Any]:
@@ -139,7 +142,7 @@ def connect(app: Sphinx) -> None:
     :param app: The Sphinx application.
     """
     for function, handler in handlers.items():
-        if not handler.method:
+        if not is_method(function):
             handler.connect(app, function)
 
 

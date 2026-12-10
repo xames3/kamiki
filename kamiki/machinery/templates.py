@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -39,8 +39,12 @@ Kamiki BEM name as it is written, in each `:class:` option, in
     .. container:: km-text--lead
 
 All other names keep the form of docutils.
+
+docutils writes a mistake in rST as a message in the page and
+continues. The machinery stops the build at the first error.
 """
 
+import logging
 import re
 import types
 import typing as t
@@ -51,8 +55,11 @@ from docutils import nodes
 from docutils.parsers.rst import Directive as DocutilsDirective
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import roles
+from docutils.transforms import Transform
+from docutils.utils import Reporter
 from sphinx.jinja2glue import BuiltinTemplateLoader
 
+from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import plugins
 from kamiki.machinery.config import Attribute
@@ -85,6 +92,10 @@ BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
 )
 DOCUTILS_CLASSES: t.Final = directives.class_option
 NAMES: t.Final[re.Pattern[str]] = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+UNKNOWN: t.Final[re.Pattern[str]] = re.compile(
+    r"Unknown (?P<kind>directive|interpreted text role)(?: type)?"
+    r' "(?P<name>.+)"\.'
+)
 LISTED: t.Final[re.Pattern[str]] = re.compile(
     r"^\s*- `([\w-]+)`:", re.MULTILINE
 )
@@ -276,6 +287,8 @@ class Namespace:
         names = [*cls.spec.values]
         if not hasattr(cls.spec, "directive"):
             names += cls.spec.properties
+        if cls.spec.icons:
+            names.append("icons")
         values = Values(
             f"{NAME}.{name}", {each: getattr(found, each) for each in names}
         )
@@ -414,6 +427,7 @@ class Markup(Config, abstract=True):
 
     template = Attribute(Text())
     _kind: t.ClassVar[str]
+    _rules: t.ClassVar[bool] = False
     _common: t.ClassVar[tuple[str, ...]]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": False,
@@ -622,6 +636,8 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     values = {name: getattr(use, name) for name in cls.spec.values}
     values |= {name: getattr(use, name) for name in cls.spec.properties}
     values |= node["km_parts"]
+    if cls.spec.icons:
+        values["icons"] = use.icons
     values |= {
         "bem": cls.spec.bem,
         "classes": node["classes"],
@@ -650,3 +666,112 @@ def content(
         child.walkabout(translator)
     html, translator.body = "".join(translator.body), body
     return markupsafe.Markup(html)  # noqa: S704
+
+
+class Stopped(logging.Filter):
+    """Stop an error of docutils that `stop_on_errors` reported.
+
+    Sphinx keeps the messages of the pages that it reads, and it prints
+    them after the build stops. The Kamiki error has the first one, so
+    the filter removes each error of docutils after the stop.
+    """
+
+    def __init__(self) -> None:
+        """Start with the build in progress."""
+        super().__init__()
+        self.stopped = False
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Return whether Sphinx prints a record."""
+        return not (
+            self.stopped
+            and getattr(record, "type", "") == "docutils"
+            and record.levelno >= logging.ERROR
+        )
+
+
+stopped: t.Final[Stopped] = Stopped()
+
+
+@events.on("builder-inited")
+def hide_stopped(_app: Sphinx) -> None:
+    """Give the filter to each handler of the Sphinx log."""
+    stopped.stopped = False
+    for handler in logging.getLogger("sphinx").handlers:
+        handler.addFilter(stopped)
+
+
+class StopOnErrors(Transform):
+    """Stop the build at the first error, before the smart quotes.
+
+    The smart quotes of Sphinx change the quotes in each message, so
+    the machinery reads the messages before them.
+    """
+
+    default_priority = 700
+
+    def apply(self, **_keywords: t.Any) -> None:
+        """Stop the build at the first error on the page."""
+        stop_on_errors(self.document)
+
+
+@events.on("config-inited", priority=200)
+def add_stop(app: Sphinx, _config: SphinxConfig) -> None:
+    """Give Sphinx the transform that stops at the first error."""
+    app.add_transform(StopOnErrors)
+
+
+@events.on("doctree-read", priority=100)
+def stop_late(_app: Sphinx, doctree: nodes.document) -> None:
+    """Stop the build for an error from a transform after 700.
+
+    :param _app: The Sphinx application.
+    :param doctree: The page, just read.
+    """
+    stop_on_errors(doctree)
+
+
+def stop_on_errors(doctree: nodes.document) -> None:
+    """Stop the build at the first error that docutils gives.
+
+    :param doctree: The page. docutils keeps the messages of the
+        transforms apart from the page.
+    :raises KamikiError: For the first error on the page.
+    """
+    for message in (
+        *doctree.findall(nodes.system_message),
+        *doctree.transform_messages,
+    ):
+        if message["level"] >= Reporter.ERROR_LEVEL:
+            stopped.stopped = True
+            raise KamikiError(
+                restated(message.children[0].astext()),
+                message.get("source") or doctree["source"],
+                message.get("line") or 0,
+            )
+
+
+def restated(text: str) -> str:
+    """Return a message of docutils in the form of Kamiki.
+
+    :param text: The message, for example `Unknown directive type
+        "byline".`
+    :return: The message on one line. For the name of a directive or a
+        role of a plugin that is off, it names the plugin.
+    """
+    if not (found := UNKNOWN.fullmatch(text.strip())):
+        flat = " ".join(text.split()).rstrip(".")
+        return flat[:1].lower() + flat[1:]
+    kind = "directive" if found["kind"] == "directive" else "role"
+    name = found["name"]
+    for group, plugin in off_groups.items():
+        cls = config.classes[group]
+        if issubclass(cls, Markup) and (cls._kind, cls.spec.name) == (
+            kind,
+            name,
+        ):
+            return (
+                f"{name}: expected a {kind} of an active plugin, got one for"
+                f" plugin {plugin!r}, which is off"
+            )
+    return f"{name}: expected a {kind}, got an unknown name{disabled_note()}"

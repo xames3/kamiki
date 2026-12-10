@@ -9,7 +9,7 @@ Last updated on: 10 December 2026
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
 
-    kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d.js"
+    kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5.js"
     kamiki.conf.icons.style = "duotone"
 
 A site without a kit draws each icon from Font Awesome Free 7.3.1,
@@ -650,7 +650,7 @@ class Kit(Url):
 
     The address is `https://kit.fontawesome.com/`, the name of the kit
     and `.js`, for example
-    `https://kit.fontawesome.com/8bcdaaff4d.js`.
+    `https://kit.fontawesome.com/a1b2c3d4e5.js`.
     """
 
     def __init__(self, **keywords: t.Any) -> None:
@@ -669,7 +669,7 @@ class Kit(Url):
         ):
             raise ValueError(
                 "expected a kit such as"
-                f" {form('https://kit.fontawesome.com/8bcdaaff4d.js')}, got"
+                f" {form('https://kit.fontawesome.com/a1b2c3d4e5.js')}, got"
                 f" {form(value)} instead"
             )
         return address

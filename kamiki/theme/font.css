@@ -1,0 +1,28 @@
+/*
+Kamiki Fonts
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 10 December 2026
+
+The faces of Inter and Geist Mono. The machinery writes this file to
+_static/font.css before the site CSS, so a site face of the same family
+wins. The fonts and their licences are in _static/fonts.
+*/
+@font-face {
+    font-family: "Inter";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    size-adjust: 96.3%;
+    src: url("fonts/inter-opsz.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Geist Mono";
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url("fonts/geist-mono.woff2") format("woff2");
+}

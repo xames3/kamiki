@@ -18,11 +18,14 @@ keywords = [
     "sphinx-extension",
     "sphinx-theme",
 ]
-license = "MIT"
+license = "MIT AND OFL-1.1"
 license-files = [
     "LICENSE",
     "THIRD-PARTY-NOTICES",
     "kamiki/machinery/MIT-fontawesome.txt",
+    "kamiki/theme/MIT-tailwindcss.txt",
+    "kamiki/theme/static/fonts/OFL-inter.txt",
+    "kamiki/theme/static/fonts/OFL-geist-mono.txt",
 ]
 dependencies = [
     "docutils>=0.21",
@@ -91,7 +94,10 @@ kamiki = [
     "py.typed",
     "machinery/MIT-fontawesome.txt",
     "theme/theme.toml",
+    "theme/*.css",
+    "theme/*.txt",
     "theme/**/*.html",
+    "theme/static/fonts/*",
     "locale/*.pot",
     "locale/*/LC_MESSAGES/sphinx.*",
 ]

@@ -6,17 +6,20 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
 Last updated on: 10 December 2026
 
-The machinery joins the CSS of the active plugins into one
-`_static/kamiki.css` and their JS into one `_static/kamiki.js`, by the
-name of the plugin. A plugin keeps its files next to its module, with
-the name of the plugin::
+The machinery joins the CSS of the theme and of the active plugins
+into one `_static/kamiki.css`, and their JS into one
+`_static/kamiki.js`. The file of the theme comes first, then the files
+of the plugins by the name of the plugin. A plugin keeps its files
+next to its module, with the name of the plugin::
 
     kamiki_code_explain/__init__.py
     kamiki_code_explain/code_explain.css
     kamiki_code_explain/code_explain.js
 
 The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
-block of each of its directives and roles. A file `head.js` goes in
+block of each of its directives and roles. The CSS of the theme styles
+no block of a plugin. `font.css` of the theme is its own file, minified
+and linked before the CSS of the site. A file `head.js` goes in
 the head of each page, at the place that `head_order` gives::
 
     class CodeExplain(Directive):
@@ -43,6 +46,7 @@ from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import listed
 from kamiki.machinery.templates import NAME
+from kamiki.machinery.templates import THEME
 from kamiki.machinery.templates import Namespace
 
 if t.TYPE_CHECKING:
@@ -61,6 +65,7 @@ BROWSERS: t.Final[tuple[str, ...]] = (
     "safari >= 17",
     "samsung >= 25",
 )
+SHEETS: t.Final[dict[str, int]] = {"font.css": 400}
 BASIC_FILES: t.Final[tuple[str, ...]] = (
     "basic.css",
     "file.png",
@@ -90,6 +95,9 @@ def collect() -> None:
     """
     orders = head_orders()
     parts.clear()
+    for suffix in SUFFIXES:
+        if p.isfile(file := p.join(THEME, NAME + suffix)):
+            parts[suffix] = [("", file)]
     scripts: dict[int, str] = {}
     for name in sorted({*plugins.folders, *orders}):
         folder = plugins.folders.get(name, "")
@@ -188,10 +196,12 @@ def inline(file: str) -> str:
 
 @events.on("builder-inited", html=True)
 def link(app: Sphinx) -> None:
-    """Link `kamiki.css` and `kamiki.js` on each page that has text.
+    """Link the sheets of the theme, `kamiki.css` and `kamiki.js`.
 
     :param app: The Sphinx application.
     """
+    for name, priority in SHEETS.items():
+        app.add_css_file(name, priority=priority)
     if ".css" in parts:
         app.add_css_file(f"{NAME}.css", priority=700)
     if ".js" in parts:
@@ -200,7 +210,7 @@ def link(app: Sphinx) -> None:
 
 @events.on("write-started", html=True)
 def join(app: Sphinx, _builder: Builder) -> None:
-    """Write `kamiki.css` and `kamiki.js` into `_static`.
+    """Write the sheets, `kamiki.css` and `kamiki.js` into `_static`.
 
     Sphinx copies the static files after this event and makes the
     `?v=` checksum of each page from the file in `_static`, so the
@@ -210,10 +220,15 @@ def join(app: Sphinx, _builder: Builder) -> None:
     :param app: The Sphinx application.
     :param _builder: The builder.
     :raises KamikiError: For CSS of a plugin that styles a block that
-        is not its own.
+        is not its own, or CSS of the theme that styles a block of a
+        plugin.
     """
     folder = p.join(app.outdir, STATIC)
     os.makedirs(folder, exist_ok=True)
+    for name in SHEETS:
+        text = minified(read(p.join(THEME, name)) + "\n", name)
+        with open(p.join(folder, name), "w", encoding="utf-8") as f:
+            f.write(text)
     for suffix, found in parts.items():
         texts = []
         for plugin, file in found:
@@ -223,7 +238,7 @@ def join(app: Sphinx, _builder: Builder) -> None:
             texts.append(text)
         joined = "\n".join(texts) + "\n"
         if suffix == ".css":
-            joined = minified(joined)
+            joined = minified(joined, NAME + suffix)
         with open(p.join(folder, NAME + suffix), "w", encoding="utf-8") as f:
             f.write(joined)
 
@@ -244,19 +259,34 @@ def blocks_of(plugin: str) -> set[str]:
 
 
 def check_blocks(plugin: str, file: str, text: str) -> None:
-    """Check that the CSS of a plugin styles only its own blocks.
+    """Check that CSS styles only the blocks of its owner.
 
-    :param plugin: The name of the plugin.
+    :param plugin: The name of the plugin, or nothing for the theme.
     :param file: The CSS file.
     :param text: The text of the file.
     :raises KamikiError: For a block that is not a block of the plugin,
-        at its line.
+        or a block of a plugin in the theme, at its line.
     """
-    own = blocks_of(plugin)
+    own = blocks_of(plugin) if plugin else set()
+    taken: dict[str, str] = {}
+    if not plugin:
+        taken = {
+            block: other
+            for other in plugins.folders
+            for block in blocks_of(other)
+        }
     plain = COMMENT.sub(lambda found: "\n" * found[0].count("\n"), text)
     for number, line in enumerate(plain.splitlines(), 1):
         for block in BLOCK.findall(line):
-            if block not in own:
+            if block in taken:
+                raise KamikiError(
+                    f"{NAME}.css: expected a block of the theme, got"
+                    f" km-{block} instead, which plugin {taken[block]!r}"
+                    " has",
+                    file,
+                    number,
+                )
+            if plugin and block not in own:
                 names = listed((f"km-{each}" for each in sorted(own)), str)
                 raise KamikiError(
                     f"plugin {plugin!r}: expected its own block {names}, got"
@@ -266,10 +296,11 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
                 )
 
 
-def minified(text: str) -> str:
+def minified(text: str, name: str) -> str:
     """Return the CSS minified for the browsers of Kamiki.
 
-    :param text: The joined CSS.
+    :param text: The CSS.
+    :param name: The name of its file in `_static`, for the messages.
     :return: The minified CSS. Each `/*! */` notice stays at the top.
         When lightningcss refuses the CSS, a warning tells the user and
         the text stays as it is.
@@ -277,14 +308,14 @@ def minified(text: str) -> str:
     try:
         css = lightningcss.process_stylesheet(
             text,
-            filename=f"{NAME}.css",
+            filename=name,
             browsers_list=list(BROWSERS),
             minify=True,
         )
     except ValueError as error:
         logger.warning(
-            "%s.css stays unminified: %s",
-            NAME,
+            "%s stays unminified: %s",
+            name,
             error,
             type="kamiki",
             subtype="css",

@@ -745,9 +745,9 @@ class Url(Contract):
                 super().__init__(schemes=("https",), **keywords)
 
 
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d.js"
-        # stops: expected a kit like https://kit.fontawesome.com/...
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d"
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5.js"
+        # stops: expected a kit such as ..., got ... instead
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5"
 
     :param schemes: The schemes that the address can start with.
     :param keywords: The rules of all contracts.

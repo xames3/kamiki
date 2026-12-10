@@ -31,6 +31,13 @@ The shell of each page.
             </title>
         {%- endblock htmltitle %}
         {# djlint:on #}
+        {%- for km_font in ["inter-opsz", "geist-mono"] %}
+            <link rel="preload"
+                  href="{{ pathto('_static/fonts/' + km_font + '.woff2', 1)|e }}"
+                  as="font"
+                  type="font/woff2"
+                  crossorigin />
+        {%- endfor %}
         {%- for css in css_files %}{{ css_tag(css) }}{%- endfor %}
         {%- block extrahead %}
         {%- endblock extrahead %}

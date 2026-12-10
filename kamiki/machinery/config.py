@@ -4,10 +4,11 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
-values as contracts and its event handlers as methods::
+values as contracts, and its event handlers and its rules between
+values as methods::
 
     class Feedback(Config):
         url = Text(metadata=True)
@@ -30,6 +31,7 @@ and `self.page(pagename).url` is the value of one page.
 
 import difflib
 import linecache
+import os
 import os.path as p
 import re
 import sys
@@ -39,13 +41,19 @@ import typing as t
 from kamiki.machinery import events
 from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import Contract
+from kamiki.machinery.contracts import Icon
+from kamiki.machinery.contracts import ItemError
+from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Switch
+from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from docutils import nodes
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
@@ -91,23 +99,88 @@ class Spec(types.SimpleNamespace):
     """The options object of a class. It cannot change.
 
     It has the group, the values (the contracts by name), the fields
-    of the page (by the name of their value), the handlers (by the
-    name of their method), the public properties, the place of the
-    class statement and each class attribute.
+    of the page (by the name of their value), the handlers and the
+    rules (by the name of their method), the public properties, the
+    place of the class statement and each class attribute.
     """
 
     group: str
     values: types.MappingProxyType[str, Contract]
     fields: types.MappingProxyType[str, str]
     handlers: types.MappingProxyType[str, events.Handler]
+    rules: types.MappingProxyType[str, Rule]
     properties: tuple[str, ...]
     place: tuple[str, int]
     load: bool
     parallel_safe: bool
+    icons: types.MappingProxyType[str, str]
+    blank: tuple[str, ...]
+    free: types.MappingProxyType[str, str]
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
         raise AttributeError(f"the spec of {self.group!r} cannot change")
+
+
+class Rule(t.NamedTuple):
+    """One rule between values, as `rule` declares it.
+
+    :param function: The method that checks the values. It returns a
+        message when the values are wrong, else nothing.
+    :param names: The values that it reads.
+    """
+
+    function: Callable[..., str | None]
+    names: tuple[str, ...]
+
+
+rules: t.Final[dict[Callable[..., t.Any], Rule]] = {}
+
+
+def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
+    """Declare the method below as a rule between values of its class.
+
+    The machinery runs each rule of an active group one time, after
+    each value passed its contract. A rule returns a message when the
+    values are wrong::
+
+        class Icons(Config):
+            style = Choice("solid", "light", default="solid")
+            kit = Text()
+
+            @rule("style", "kit")
+            def light_needs_kit(self):
+                if self.style == "light" and not self.kit:
+                    return "expected a kit for 'light', got none"
+
+    The error points to the line of the first named value that the
+    site set. A rule about one key of a dict raises
+    `ItemError(key, message)`, so the error points to the line of the
+    key.
+
+    :param names: The values that the rule reads.
+    :return: The decorator, which gives back the same function.
+    :raises KamikiError: For no names, or a function that is not a
+        method.
+    """
+
+    def declare(function: F) -> F:
+        if not names:
+            raise KamikiError(
+                "expected @rule with the names of the values that the rule"
+                " reads, got none",
+                *events.place_of(function),
+            )
+        if not events.is_method(function):
+            raise KamikiError(
+                "expected @rule on a method of a Config class, got the"
+                f" function {function.__name__!r}",
+                *events.place_of(function),
+            )
+        rules[function] = Rule(function, names)
+        return function
+
+    return declare
 
 
 owners: t.Final[dict[str, type]] = {}
@@ -122,16 +195,25 @@ class Config:
         it on or off.
     :cvar parallel_safe: Whether Sphinx can read and write the pages in
         parallel with the feature.
+    :cvar icons: The icon of each part of the feature, by the key of
+        the part. A site changes one in `kamiki.conf.icons.names`.
+    :cvar blank: The keys of the parts that a site can give no icon.
+    :cvar free: The Font Awesome Free icon of each Pro name in `icons`,
+        for a site without a kit.
     """
 
     load = Attribute(Switch(default=True))
     parallel_safe = Attribute(Switch(default=True))
+    icons = Attribute(Mapping(Text(), Icon(), default={}))
+    blank = Attribute(List(Text(), default=()))
+    free = Attribute(Mapping(Text(), Icon(), default={}))
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,
         "option": False,
     }
     _inline: t.ClassVar[bool] = False
+    _rules: t.ClassVar[bool] = True
 
     def __init_subclass__(
         cls, *, abstract: bool = False, **keywords: t.Any
@@ -166,11 +248,13 @@ class Config:
                         if value.metadata
                     }
                 ),
-                handlers=handlers_of(cls, parent),
+                handlers=methods_of(cls, parent, "handlers", events.handlers),
+                rules=rules_of(cls, parent, values),
                 properties=properties_of(cls, place),
                 place=place,
                 **attributes_of(cls),
             )
+            check_parts(cls.spec)
         except ValueError as error:
             raise KamikiError(f"{cls.__name__}: {error}", *place) from None
         if not cls.spec.load and cls.__module__.startswith(events.MACHINERY):
@@ -274,16 +358,15 @@ def page_of[C: Config](
     :param pagename: The page, for example `guide/intro`.
     :param doctree: The page, or `None` for a page without a doctree,
         for example the search page.
-    :return: The instance, with the values of `page` and with
-        `pagename` and `doctree`, which the properties read.
+    :return: The instance, with the drawn icons of the site, the values
+        of `page`, and `pagename` and `doctree`, which the properties
+        read.
     """
     site = instances[cls.spec.group]
     found = cls.__new__(cls)
+    vars(found).update(vars(site))
     vars(found).update(
-        vars(site.page(pagename)),
-        _app=site._app,
-        pagename=pagename,
-        doctree=doctree,
+        vars(site.page(pagename)), pagename=pagename, doctree=doctree
     )
     return found
 
@@ -361,35 +444,76 @@ def values_of(
                     f"{name}: expected config, option or metadata, got none",
                     *value.place,
                 )
-            if value.required and not value.config:
-                raise KamikiError(
-                    f"{name}: expected config=True with required=True, got"
-                    " config=False",
-                    *value.place,
-                )
+            for keyword in ("required", "environ"):
+                if getattr(value, keyword) and not value.config:
+                    raise KamikiError(
+                        f"{name}: expected config=True with {keyword}=True,"
+                        " got config=False",
+                        *value.place,
+                    )
             values[name] = value
     return types.MappingProxyType(values)
 
 
-def handlers_of(
-    cls: type[Config], parent: type[Config] | None
-) -> types.MappingProxyType[str, events.Handler]:
-    """Return the event handlers of the parent and of the class.
+def methods_of[M](
+    cls: type[Config],
+    parent: type[Config] | None,
+    kind: str,
+    declared: dict[Callable[..., t.Any], M],
+) -> types.MappingProxyType[str, M]:
+    """Return the handlers or the rules of the parent and of the class.
 
     :param cls: The class.
     :param parent: The class that it extends, if there is one. A method
-        with the name of a handler of the parent replaces it, also
-        without `@on`.
-    :return: The handlers by the name of their method.
+        with the name of a handler or a rule of the parent replaces it,
+        also without its decorator.
+    :param kind: `handlers` or `rules`, the name in the spec.
+    :param declared: Each handler or rule by its function.
+    :return: The handlers or the rules by the name of their method.
     """
-    handlers = dict(parent.spec.handlers) if parent else {}
+    methods = dict(getattr(parent.spec, kind)) if parent else {}
     for body in bodies(cls, parent):
         for name, value in vars(body).items():
-            if isinstance(value, types.FunctionType) and (
-                handler := events.handlers.get(value)
-            ):
-                handlers[name] = handler
-    return types.MappingProxyType(handlers)
+            if isinstance(value, types.FunctionType) and value in declared:
+                methods[name] = declared[value]
+    return types.MappingProxyType(methods)
+
+
+def rules_of(
+    cls: type[Config],
+    parent: type[Config] | None,
+    values: types.MappingProxyType[str, Contract],
+) -> types.MappingProxyType[str, Rule]:
+    """Return the rules of the parent and of the class.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :param values: The contracts of the class by name.
+    :return: The rules by the name of their method.
+    :raises KamikiError: For a rule on a Directive or a Role, or a rule
+        that names an unknown value or a value that conf.py cannot set.
+    """
+    found = methods_of(cls, parent, "rules", rules)
+    for each in found.values():
+        if not cls._rules:
+            raise KamikiError(
+                f"{cls.__name__}: expected @rule only on a Config, got it on"
+                " a Directive or a Role",
+                *events.place_of(each.function),
+            )
+        for name in each.names:
+            if name not in values:
+                raise KamikiError(
+                    f"@rule: {one_of(values, name)}",
+                    *events.place_of(each.function),
+                )
+            if not values[name].config:
+                raise KamikiError(
+                    f"@rule: expected a value that conf.py sets, got"
+                    f" {name!r}, which only the page can set",
+                    *events.place_of(each.function),
+                )
+    return found
 
 
 def declared(cls: type) -> dict[str, Attribute]:
@@ -439,6 +563,23 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
         if difflib.get_close_matches(name, names, 1, NEAR):
             raise ValueError(one_of(names, name))
     return found
+
+
+def check_parts(spec: Spec) -> None:
+    """Check the keys of the icons of a class.
+
+    :param spec: The spec of the class.
+    :raises ValueError: For a key that is not a name in snake case, or
+        a key in `blank` that is not a key of `icons`.
+    """
+    for key in spec.icons:
+        if not (key.isidentifier() and key.islower()):
+            raise ValueError(
+                f"icons: expected a key in snake case, got {key!r}"
+            )
+    for key in spec.blank:
+        if key not in spec.icons:
+            raise ValueError(f"blank: {one_of(spec.icons, key)}")
 
 
 def register(
@@ -495,11 +636,16 @@ def path(cls: type) -> str:
 
 
 class Entry(t.NamedTuple):
-    """One value that conf.py set on `kamiki.conf`, with its place."""
+    """One value that conf.py set on `kamiki.conf`, with its place.
+
+    A dict also keeps each key with its value at that time and its
+    line, so `|=` on a later line gives the new keys that line.
+    """
 
     value: t.Any
     file: str
     line: int
+    keys: dict[t.Any, tuple[t.Any, int]]
 
 
 entries: t.Final[dict[tuple[str, str], Entry]] = {}
@@ -530,8 +676,19 @@ class Group:
     def __setattr__(self, name: str, value: t.Any) -> None:
         """Record a value with the place of the assignment."""
         frame = sys._getframe(1)
+        line = frame.f_lineno
+        keys = {}
+        if isinstance(value, dict):
+            before = entries.get((self._name, name))
+            seen = before.keys if before else {}
+            keys = {
+                key: seen[key]
+                if key in seen and seen[key][0] == each
+                else (each, line)
+                for key, each in value.items()
+            }
         entries[self._name, name] = Entry(
-            value, frame.f_code.co_filename, frame.f_lineno
+            value, frame.f_code.co_filename, line, keys
         )
 
     def __getattr__(self, name: str) -> t.Any:
@@ -659,21 +816,92 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         given.items(), key=lambda item: item[1].line
     ):
         check_name(group, name, entry)
+    sources: dict[tuple[str, str], Source] = {}
     for group, cls in groups.items():
         instance = instances[group]
         for name, contract in cls.spec.values.items():
             if contract.config:
                 flat = f"kamiki_{group}_{name}"
+                entry = given.get((group, name))
+                found = None
+                if contract.environ:
+                    found = os.environ.get(variable(group, name))
                 value = resolve(
                     contract,
                     group,
                     name,
-                    given.get((group, name)),
+                    entry,
                     raw.get(flat),
-                    config.overrides.get(flat),
+                    override := config.overrides.get(flat),
+                    found,
                 )
                 setattr(instance, name, value)
                 config[flat] = plain(value)
+                if override is not None or flat in raw:
+                    sources[group, name] = Source(f"-D {flat}", (), {})
+                elif entry:
+                    sources[group, name] = Source(
+                        f"kamiki.conf.{group}.{name}",
+                        (entry.file, entry.line),
+                        {key: line for key, (_, line) in entry.keys.items()},
+                    )
+                elif found:
+                    sources[group, name] = Source(
+                        variable(group, name), (), {}
+                    )
+    run_rules(sources)
+
+
+def variable(group: str, name: str) -> str:
+    """Return the environment variable of a value.
+
+    :param group: The group, for example `icons`.
+    :param name: The name of the value, for example `kit`.
+    :return: The `-D` name in capitals, for example `KAMIKI_ICONS_KIT`.
+    """
+    return f"kamiki_{group}_{name}".upper()
+
+
+class Source(t.NamedTuple):
+    """Where a site set one value, for an error."""
+
+    where: str
+    place: tuple[str, int] | tuple[()]
+    keys: dict[t.Any, int]
+
+
+def run_rules(sources: dict[tuple[str, str], Source]) -> None:
+    """Run each rule of the active groups.
+
+    :param sources: Where the site set each value, by group and name.
+    :raises KamikiError: For the first rule that gives a message. The
+        error points to the first named value that the site set, or to
+        the line of the key of an `ItemError`.
+    """
+    for group, cls in groups.items():
+        instance = instances[group]
+        for name, each in cls.spec.rules.items():
+            key = None
+            try:
+                message = getattr(instance, name)()
+            except ItemError as error:
+                message, key = str(error), error.key
+            if not message:
+                continue
+            given = [
+                sources[group, value]
+                for value in each.names
+                if (group, value) in sources
+            ]
+            where, place, keys = next(
+                (source for source in given if key in source.keys),
+                given[0]
+                if given
+                else Source(f"kamiki.conf.{group}.{each.names[0]}", (), {}),
+            )
+            if key in keys and place:
+                place = (place[0], keys[key])
+            raise KamikiError(f"{where}: {message}", *place)
 
 
 def refuse_flat_names(
@@ -830,8 +1058,9 @@ def resolve(
     entry: Entry | None,
     dotted: t.Any,
     override: t.Any,
+    found: str | None,
 ) -> t.Any:
-    """Return one checked value: -D, else conf.py, else the default.
+    """Return one checked value: -D, conf.py, the shell or the default.
 
     A `-D` uses the flat name. A switch takes 0 or 1, a list takes
     values between commas and a Mapping takes one key at a time::
@@ -846,9 +1075,12 @@ def resolve(
     :param entry: The value from conf.py, with its place, if set.
     :param dotted: The keys of each `-D flat.key=value`, if any.
     :param override: The value of a `-D flat=value`, if any.
+    :param found: The text of the environment variable of the value,
+        if the contract has `environ=True` and the variable is set.
     :return: The value in its immutable form.
     :raises KamikiError: For a value that its contract refuses, or a
-        required value that is not set.
+        required value that is not set. The error for one key of a dict
+        points to the line of the key.
     """
     flat = f"kamiki_{group}_{name}"
     where = f"kamiki.conf.{group}.{name}"
@@ -867,6 +1099,12 @@ def resolve(
             except (TypeError, ValueError) as error:
                 raise KamikiError(f"-D {flat}.{key}={text}: {error}") from None
     elif not entry:
+        if found:
+            try:
+                return contract.parse(found)
+            except (TypeError, ValueError) as error:
+                message = f"{variable(group, name)}: {error}"
+                raise KamikiError(message) from None
         if contract.required:
             raise KamikiError(
                 f"{where}: expected a value in conf.py, got none"
@@ -875,6 +1113,8 @@ def resolve(
     try:
         return contract.check(value)
     except (TypeError, ValueError) as error:
+        if entry and isinstance(error, ItemError) and error.key in entry.keys:
+            place = (entry.file, entry.keys[error.key][1])
         raise KamikiError(f"{where}: {error}", *place) from None
 
 

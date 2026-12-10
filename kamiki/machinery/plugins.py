@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -40,6 +40,7 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import suggestion
 from kamiki.machinery.events import MACHINERY
+from kamiki.machinery.events import place_of
 
 if t.TYPE_CHECKING:
     import types
@@ -181,7 +182,13 @@ def listed(app: Sphinx, name: str) -> Listed:
     entry = config.entries.get(("plugins", name))
     override = app.config.overrides.get(flat)
     names = config.resolve(
-        Plugins.spec.values[name], "plugins", name, entry, None, override
+        Plugins.spec.values[name],
+        "plugins",
+        name,
+        entry,
+        None,
+        override,
+        None,
     )
     if override is not None:
         return Listed(names, f"-D {flat}", ())
@@ -227,21 +234,24 @@ def load_module(
     :param point: Its entry point, which names a module.
     :return: The name and the module.
     :raises KamikiError: For an entry point that names an object, or a
-        module that fails at import.
+        module that fails at import. The error tells how to turn the
+        plugin off.
     """
     if point.attr:
         raise KamikiError(
             f"plugin {name!r}: expected a module in the entry point, got"
             f" {point.value!r}"
         )
+    off = f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
     try:
         return name, importlib.import_module(point.module)
-    except KamikiError:
-        raise
+    except KamikiError as error:
+        raise KamikiError(
+            f"{error.message}; {off}", error.file, error.line
+        ) from None
     except Exception as error:
         raise KamikiError(
-            f"plugin {name!r} failed at import: {error}; turn it off with"
-            f" kamiki.conf.plugins.disabled = [{name!r}]"
+            f"plugin {name!r} failed at import: {error}; {off}"
         ) from error
 
 
@@ -395,10 +405,3 @@ def setup_of(
         }
 
     return setup
-
-
-def place_of(function: t.Any) -> tuple[str, int] | tuple[()]:
-    """Return the file and the first line of a function, if known."""
-    if code := getattr(function, "__code__", None):
-        return code.co_filename, code.co_firstlineno
-    return ()

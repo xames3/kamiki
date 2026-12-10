@@ -16,6 +16,7 @@ Kamiki form.
 
 import typing as t
 
+from kamiki.machinery import bundles
 from kamiki.machinery import config
 from kamiki.machinery import errors
 from kamiki.machinery import events
@@ -47,6 +48,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     """
     templates.add_theme(app)
     safe = plugins.load(app)
+    bundles.collect()
     config.add_config_values(app)
     metadata.add_fields()
     events.connect(app)

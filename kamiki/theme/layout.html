@@ -17,6 +17,11 @@ The shell of each page.
             <meta name="viewport"
                   content="width=device-width, initial-scale=1" />
         {%- endif %}
+        {%- for km_script in kamiki.head %}
+            <script>
+                {{ km_script }}
+            </script>
+        {%- endfor %}
         {{ metatags }}
         {# djlint:off H023 #}
         {%- block htmltitle %}

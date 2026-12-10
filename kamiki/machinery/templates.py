@@ -56,9 +56,7 @@ the empty ones::
     <div class="{{ [bem(align), classes]|km_classes }}">
 """
 
-import contextlib
 import logging
-import os
 import os.path as p
 import re
 import types
@@ -108,12 +106,6 @@ NAME: t.Final[str] = "kamiki"
 PACKAGE: t.Final[str] = p.dirname(p.dirname(__file__))
 THEME: t.Final[str] = p.join(PACKAGE, "theme")
 LOCALE: t.Final[str] = p.join(PACKAGE, "locale")
-BASIC_FILES: t.Final[tuple[str, ...]] = (
-    "basic.css",
-    "file.png",
-    "minus.png",
-    "plus.png",
-)
 WORDS: t.Final[str] = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
     rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
@@ -286,8 +278,11 @@ class Namespace:
     :param doctree: The page, or `None` for a page without a doctree.
     :param uses: The values of one use of a directive or a role, as
         `directive` or `role`, for its template.
+    :cvar head: The text of each head script, in its order. The
+        machinery sets it one time for each build.
     """
 
+    head: tuple[str, ...] = ()
     _pagename: str
     _doctree: nodes.document | None
 
@@ -459,20 +454,6 @@ def joined(names: Iterable[t.Any]) -> str:
         elif each:
             found.append(str(each))
     return " ".join(each for each in found if each)
-
-
-@events.on("build-finished", html=True)
-def remove_basic_files(app: Sphinx, exception: Exception | None) -> None:
-    """Remove the files of the basic theme that Kamiki does not use.
-
-    :param app: The Sphinx application.
-    :param exception: What stopped the build, or `None`.
-    """
-    if exception:
-        return
-    for name in BASIC_FILES:
-        with contextlib.suppress(FileNotFoundError):
-            os.remove(p.join(app.outdir, "_static", name))
 
 
 def bridged(builder: Builder) -> BuiltinTemplateLoader:

@@ -45,6 +45,7 @@ from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
+from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
@@ -62,6 +63,7 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
 )
 NEAR: t.Final[float] = 0.8
+MEMBERS: t.Final[frozenset[str]] = frozenset(("head",))
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
     property,
@@ -116,6 +118,7 @@ class Spec(types.SimpleNamespace):
     icons: types.MappingProxyType[str, str]
     blank: tuple[str, ...]
     free: types.MappingProxyType[str, str]
+    head_order: int | None
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
@@ -200,6 +203,8 @@ class Config:
     :cvar blank: The keys of the parts that a site can give no icon.
     :cvar free: The Font Awesome Free icon of each Pro name in `icons`,
         for a site without a kit.
+    :cvar head_order: The place of the `head.js` of the plugin in the
+        head of each page, from 0 to 99.
     """
 
     load = Attribute(Switch(default=True))
@@ -207,6 +212,7 @@ class Config:
     icons = Attribute(Mapping(Text(), Icon(), default={}))
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
+    head_order = Attribute(Number(int, min=0, max=99))
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,
@@ -225,7 +231,8 @@ class Config:
             its values and its handlers.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a declaration that is not correct, or
-            `load = False` on a class of the machinery.
+            `load = False` on a class of the machinery, or a group
+            that is a member of the `kamiki` namespace.
         """
         super().__init_subclass__(**keywords)
         if abstract:
@@ -236,6 +243,12 @@ class Config:
             group = group_of(cls)
         else:
             group = parent.spec.group
+        if group in MEMBERS:
+            raise KamikiError(
+                f"{cls.__name__}: expected another class name, got the group"
+                f" {group!r}; kamiki.{group} is a member of the namespace",
+                *place,
+            )
         values = values_of(cls, parent)
         try:
             cls.spec = Spec(
@@ -703,7 +716,8 @@ class Group:
         frame = sys._getframe(1)
         raise KamikiError(
             f"kamiki.conf.{self._name}.{name}: expected a value that"
-            " conf.py set above, got none",
+            " conf.py set above, got none; set it with = before you read"
+            " it or use |= on it (a group has no methods)",
             frame.f_code.co_filename,
             frame.f_lineno,
         )

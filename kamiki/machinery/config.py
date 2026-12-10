@@ -812,6 +812,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     entries.clear()
     refuse_flat_names(raw, config.overrides, conf_py)
     refuse_index(config, raw, conf_py)
+    refuse_theme(config, raw, conf_py)
     for (group, name), entry in sorted(
         given.items(), key=lambda item: item[1].line
     ):
@@ -980,6 +981,33 @@ def refuse_index(
             line_of(conf_py, name),
         )
     config[name] = False
+
+
+def refuse_theme(
+    config: SphinxConfig, raw: dict[str, t.Any], conf_py: str
+) -> None:
+    """Stop the build for another theme than the theme of Kamiki.
+
+    :param config: The Sphinx configuration.
+    :param raw: The names that conf.py set.
+    :param conf_py: The path of conf.py.
+    :raises KamikiError: For `html_theme` that is not `kamiki`, from
+        conf.py, from a `-D` or from the Sphinx default.
+    """
+    name, theme = "html_theme", config.html_theme
+    if theme == "kamiki":
+        return
+    if name in config.overrides:
+        raise KamikiError(
+            f"-D {name}: expected 'kamiki', got {theme!r}; the extension"
+            " needs its theme"
+        )
+    got = repr(theme) if name in raw else "none"
+    raise KamikiError(
+        f"{name}: expected 'kamiki', got {got}; the extension needs its theme",
+        conf_py,
+        line_of(conf_py, name),
+    )
 
 
 def is_dotted(value: t.Any) -> bool:

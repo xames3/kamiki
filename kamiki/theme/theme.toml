@@ -1,0 +1,4 @@
+[theme]
+inherit = "basic"
+stylesheets = []
+pygments_style = { default = "monokai" }

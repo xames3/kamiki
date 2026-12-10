@@ -58,6 +58,9 @@ Issues = "https://github.com/xames3/kamiki/issues"
 Changelog = "https://xa.mes3.dev/changelog/"
 Funding = "https://github.com/sponsors/xames3"
 
+[project.entry-points."sphinx.html_themes"]
+kamiki = "kamiki"
+
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]
 ruff = ["ruff==0.17.6"]
@@ -69,6 +72,8 @@ typecheck = [
     "markupsafe",
     "sphinx",
 ]
+djlint = ["djlint==1.54.2"]
+translations = ["babel==2.19.0", "jinja2==3.1.6"]
 package = [
     "build==1.6.1",
     "check-wheel-contents==0.6.3",
@@ -80,7 +85,14 @@ package = [
 include = ["kamiki*"]
 
 [tool.setuptools.package-data]
-kamiki = ["py.typed", "machinery/MIT-fontawesome.txt"]
+kamiki = [
+    "py.typed",
+    "machinery/MIT-fontawesome.txt",
+    "theme/theme.toml",
+    "theme/**/*.html",
+    "locale/*.pot",
+    "locale/*/LC_MESSAGES/sphinx.*",
+]
 
 [tool.setuptools.dynamic]
 version = { attr = "kamiki.__version__" }
@@ -90,6 +102,14 @@ version = { attr = "kamiki.__version__" }
 # they cover and as licence files.
 # https://peps.python.org/pep-0639/#add-license-file-field
 ignore = ["W002"]
+
+[tool.djlint]
+profile = "jinja"
+indent = 4
+format_js = true
+max_attribute_length = 1
+max_line_length = 80
+ignore = "H031,H021"
 
 [tool.ruff]
 line-length = 79
@@ -193,7 +213,14 @@ warn_unreachable = true
 
 [tool.tox]
 requires = ["tox>=4.65.4"]
-env_list = ["sphinxlint", "lint", "format", "typecheck"]
+env_list = [
+    "sphinxlint",
+    "lint",
+    "format",
+    "typecheck",
+    "templates-check",
+    "translations-check",
+]
 
 [tool.tox.env.sphinxlint]
 description = "Lint the reStructuredText files with sphinx-lint"
@@ -236,11 +263,128 @@ skip_install = true
 dependency_groups = ["typecheck"]
 commands = [["mypy", { replace = "posargs", extend = true }]]
 
-[tool.tox.env.reformat]
-description = "Fix lint and reformat the Python"
+[tool.tox.env.templates-check]
+description = "Check and lint the templates with djlint and change nothing"
 skip_install = true
-dependency_groups = ["ruff"]
+dependency_groups = ["djlint"]
 commands = [
+    ["djlint", "kamiki", "-e", "html", "--check"],
+    ["djlint", "kamiki", "-e", "html", "--lint"],
+]
+
+[tool.tox.env.translations]
+description = "Extract the texts, then update and compile the catalogues"
+skip_install = true
+dependency_groups = ["translations"]
+allowlist_externals = ["sh"]
+commands = [
+    [
+        "sh",
+        "-c",
+        '''
+        pybabel extract -F babel.cfg -o "$1" --no-location \
+            --project=Kamiki \
+            --version="$(sed -n 's/^__version__.*"\(.*\)"$/\1/p' \
+                kamiki/__init__.py)" \
+            --copyright-holder="Akshay Mestry" \
+            --msgid-bugs-address=xa@mes3.dev \
+            --header-comment="# Translations template for Kamiki.
+# Copyright (C) 2025-2026 Akshay Mestry
+# This file is distributed under the same licence as the Kamiki project.
+# Akshay Mestry <xa@mes3.dev>, 2026.
+#" \
+            kamiki
+        ''',
+        "sh",
+        "{env_tmp_dir}/sphinx.pot",
+    ],
+    [
+        "python",
+        "-c",
+        '''
+import re
+import sys
+from pathlib import Path
+
+new, pot = map(Path, sys.argv[1:])
+date = re.compile(r'^"POT-Creation-Date:.*\n', re.MULTILINE)
+version = re.compile(r'^"Project-Id-Version:.*$', re.MULTILINE)
+text = new.read_text()
+if not pot.exists() or date.sub("", text) != date.sub("", pot.read_text()):
+    pot.write_text(text)
+line = version.search(text)[0]
+for po in pot.parent.glob("*/LC_MESSAGES/sphinx.po"):
+    old = po.read_text()
+    if (changed := version.sub(lambda _: line, old)) != old:
+        po.write_text(changed)
+''',
+        "{env_tmp_dir}/sphinx.pot",
+        "kamiki/locale/sphinx.pot",
+    ],
+    [
+        "pybabel",
+        "update",
+        "--ignore-obsolete",
+        "--ignore-pot-creation-date",
+        "--update-header-comment",
+        "-i",
+        "kamiki/locale/sphinx.pot",
+        "-d",
+        "kamiki/locale",
+        "-D",
+        "sphinx",
+    ],
+    ["pybabel", "compile", "-d", "kamiki/locale", "-D", "sphinx"],
+]
+
+[tool.tox.env.translations-check]
+description = "Fail when the catalogues are behind the texts, write nothing"
+skip_install = true
+dependency_groups = ["translations"]
+allowlist_externals = ["sh"]
+commands = [
+    [
+        "sh",
+        "-c",
+        '''
+        pybabel extract -F babel.cfg -o "$1" --no-location \
+            --project=Kamiki \
+            --version="$(sed -n 's/^__version__.*"\(.*\)"$/\1/p' \
+                kamiki/__init__.py)" \
+            --copyright-holder="Akshay Mestry" \
+            --msgid-bugs-address=xa@mes3.dev \
+            --header-comment="# Translations template for Kamiki.
+# Copyright (C) 2025-2026 Akshay Mestry
+# This file is distributed under the same licence as the Kamiki project.
+# Akshay Mestry <xa@mes3.dev>, 2026.
+#" \
+            kamiki
+        ''',
+        "sh",
+        "{env_tmp_dir}/sphinx.pot",
+    ],
+    [
+        "pybabel",
+        "update",
+        "--check",
+        "--ignore-obsolete",
+        "--ignore-pot-creation-date",
+        "--update-header-comment",
+        "-i",
+        "{env_tmp_dir}/sphinx.pot",
+        "-d",
+        "kamiki/locale",
+        "-D",
+        "sphinx",
+    ],
+]
+
+[tool.tox.env.reformat]
+description = "Fix lint and reformat the Python and the templates"
+skip_install = true
+dependency_groups = ["djlint", "ruff"]
+commands = [
+    ["djlint", "kamiki", "-e", "html", "--reformat"],
     ["ruff", "check", ".", "--fix", "--exit-zero"],
     ["ruff", "format", "."],
 ]

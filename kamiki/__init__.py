@@ -22,6 +22,7 @@ from kamiki.machinery import events
 from kamiki.machinery import icons  # noqa: F401
 from kamiki.machinery import metadata
 from kamiki.machinery import plugins
+from kamiki.machinery import templates
 from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
 
@@ -44,6 +45,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
         The flags are false when a class of the site is not parallel
         safe.
     """
+    templates.add_theme(app)
     safe = plugins.load(app)
     config.add_config_values(app)
     metadata.add_fields()

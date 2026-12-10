@@ -42,9 +42,24 @@ All other names keep the form of docutils.
 
 docutils writes a mistake in rST as a message in the page and
 continues. The machinery stops the build at the first error.
+
+A text in a template is translated with `_` and `ngettext`. A text
+with keywords is formatted, and each value is escaped in a `.jinja`
+template. `ngettext` always gives `num`::
+
+    {{ _("By %(name)s", name=kamiki.directive.author) }}
+    {{ ngettext("%(num)d min read", "%(num)d mins read", minutes) }}
+
+The filter `km_classes` joins class names with one space and drops
+the empty ones::
+
+    <div class="{{ [bem(align), classes]|km_classes }}">
 """
 
+import contextlib
 import logging
+import os
+import os.path as p
 import re
 import types
 import typing as t
@@ -58,6 +73,7 @@ from docutils.parsers.rst import roles
 from docutils.transforms import Transform
 from docutils.utils import Reporter
 from sphinx.jinja2glue import BuiltinTemplateLoader
+from sphinx.locale import get_translator
 
 from kamiki.machinery import config
 from kamiki.machinery import events
@@ -67,6 +83,7 @@ from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
 from kamiki.machinery.config import disabled_note
 from kamiki.machinery.config import groups
+from kamiki.machinery.config import line_of
 from kamiki.machinery.config import off_groups
 from kamiki.machinery.config import page_of
 from kamiki.machinery.config import parent_of
@@ -77,7 +94,9 @@ from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Iterable
 
+    from jinja2.runtime import Context
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
     from sphinx.config import Config as SphinxConfig
@@ -86,6 +105,15 @@ if t.TYPE_CHECKING:
 
 SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
+PACKAGE: t.Final[str] = p.dirname(p.dirname(__file__))
+THEME: t.Final[str] = p.join(PACKAGE, "theme")
+LOCALE: t.Final[str] = p.join(PACKAGE, "locale")
+BASIC_FILES: t.Final[tuple[str, ...]] = (
+    "basic.css",
+    "file.png",
+    "minus.png",
+    "plus.png",
+)
 WORDS: t.Final[str] = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
     rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
@@ -200,9 +228,13 @@ class BEM:
         return found
 
     def __call__(self, *modifiers: str) -> str:
-        """Return the name and the name with each modifier."""
+        """Return the name and the name with each modifier.
+
+        An empty modifier adds nothing, so `bem(self.align)` is
+        `km-byline` when `align` is empty.
+        """
         return " ".join(
-            (str(self), *(f"{self}--{each}" for each in modifiers))
+            (str(self), *(f"{self}--{each}" for each in modifiers if each))
         )
 
     def __str__(self) -> str:
@@ -319,9 +351,39 @@ def add_namespace(
     context[NAME] = Namespace(pagename, doctree)
 
 
+def add_theme(app: Sphinx) -> None:
+    """Give Sphinx the theme of Kamiki and its catalogue.
+
+    The theme and the extension work only together, so conf.py sets
+    both::
+
+        extensions = ["kamiki"]
+        html_theme = "kamiki"
+
+    Sphinx loads the extension for `html_theme = "kamiki"` alone, so
+    this stops that site with a clear error.
+
+    :param app: The Sphinx application.
+    :raises KamikiError: For the theme without the extension.
+    """
+    if NAME not in app.config.extensions:
+        conf_py = p.join(app.confdir, "conf.py")
+        raise KamikiError(
+            f"extensions: expected {NAME!r} in it, got"
+            f" {app.config.extensions!r}; the theme needs the extension",
+            conf_py,
+            line_of(conf_py, "extensions"),
+        )
+    app.add_html_theme(NAME, THEME)
+    app.add_message_catalog("sphinx", LOCALE)
+
+
 @events.on("builder-inited", html=True)
 def bridge(app: Sphinx) -> None:
-    """Add the template folder of each active plugin to Sphinx.
+    """Make the template bridge of Sphinx ready for Kamiki.
+
+    It adds the template folder of each active plugin, the escape by
+    name, the translations of Kamiki and the filter `km_classes`.
 
     :param app: The Sphinx application. The folders come after the
         site `templates_path`, so a site template replaces a plugin
@@ -338,7 +400,79 @@ def bridge(app: Sphinx) -> None:
     )
     loaders = t.cast("list[jinja2.BaseLoader]", templates.loaders)
     loaders.insert(templates.templatepathlen, loader)
-    templates.environment.autoescape = escapes
+    environment = templates.environment
+    environment.autoescape = escapes
+    translator = get_translator()
+    environment.install_gettext_callables(  # type: ignore[attr-defined]
+        gettext,
+        ngettext,
+        newstyle=False,
+        pgettext=translator.pgettext,
+        npgettext=translator.npgettext,
+    )
+    environment.filters["km_classes"] = joined
+
+
+def formatted(context: Context, text: str, values: dict[str, t.Any]) -> str:
+    """Return a translated text, formatted when it has values.
+
+    :param context: The context of the template. In a `.jinja`
+        template, each value is escaped.
+    :param text: The translated text.
+    :param values: The keywords of the call.
+    :return: The text with the values, or the text as it is when there
+        are none, so `_("100% sure")` stays correct.
+    """
+    if not values:
+        return text
+    if context.eval_ctx.autoescape:
+        return markupsafe.Markup(text) % values  # noqa: S704
+    return text % values
+
+
+@jinja2.pass_context
+def gettext(context: Context, text: str, **values: t.Any) -> str:
+    """Translate a text, and format it with its keywords."""
+    return formatted(context, get_translator().gettext(text), values)
+
+
+@jinja2.pass_context
+def ngettext(
+    context: Context, one: str, more: str, num: int, **values: t.Any
+) -> str:
+    """Translate a text for a number, and format it with `num`."""
+    text = get_translator().ngettext(one, more, num)
+    return formatted(context, text, {"num": num, **values})
+
+
+def joined(names: Iterable[t.Any]) -> str:
+    """Join class names with one space, and drop the empty ones.
+
+    :param names: Names, and lists of names, for example
+        `[bem("center"), classes]`.
+    :return: For example `km-byline km-byline--center km-text--lead`.
+    """
+    found: list[str] = []
+    for each in names:
+        if isinstance(each, list | tuple):
+            found += map(str, each)
+        elif each:
+            found.append(str(each))
+    return " ".join(each for each in found if each)
+
+
+@events.on("build-finished", html=True)
+def remove_basic_files(app: Sphinx, exception: Exception | None) -> None:
+    """Remove the files of the basic theme that Kamiki does not use.
+
+    :param app: The Sphinx application.
+    :param exception: What stopped the build, or `None`.
+    """
+    if exception:
+        return
+    for name in BASIC_FILES:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p.join(app.outdir, "_static", name))
 
 
 def bridged(builder: Builder) -> BuiltinTemplateLoader:

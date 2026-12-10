@@ -65,6 +65,9 @@ Funding = "https://github.com/sponsors/xames3"
 [project.entry-points."sphinx.html_themes"]
 kamiki = "kamiki"
 
+[project.entry-points."kamiki.plugins"]
+open_graph = "kamiki.plugins.open_graph"
+
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]
 ruff = ["ruff==0.17.6"]
@@ -98,6 +101,7 @@ kamiki = [
     "theme/*.txt",
     "theme/**/*.html",
     "theme/static/fonts/*",
+    "plugins/*/*.jinja",
     "locale/*.pot",
     "locale/*/LC_MESSAGES/sphinx.*",
 ]
@@ -279,6 +283,8 @@ dependency_groups = ["djlint"]
 commands = [
     ["djlint", "kamiki", "-e", "html", "--check"],
     ["djlint", "kamiki", "-e", "html", "--lint"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--check"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--lint"],
 ]
 
 [tool.tox.env.bundles-check]
@@ -497,6 +503,7 @@ commands = [
         "commands",
     ], extend = true },
     ["djlint", "kamiki", "-e", "html", "--reformat"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--reformat"],
     ["ruff", "check", ".", "--fix", "--exit-zero"],
     ["ruff", "format", "."],
 ]

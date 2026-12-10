@@ -23,6 +23,22 @@ The shell of each page.
             </script>
         {%- endfor %}
         {{ metatags }}
+        {%- if kamiki.page.summary and 'name="description"' not in metatags %}
+            <meta name="description"
+                  content="{{ kamiki.page.summary|e }}" />
+        {%- endif %}
+        {%- set km_author = kamiki.page.author or kamiki.site.project.author %}
+        {%- if km_author %}
+            <meta name="author"
+                  content="{{ km_author|e }}" />
+        {%- endif %}
+        {%- if kamiki.page.robots and 'name="robots"' not in metatags %}
+            <meta name="robots"
+                  content="{{ kamiki.page.robots|join(', ')|e }}" />
+        {%- endif %}
+        {%- for km_part in kamiki.parts.head %}
+            {%- include km_part %}
+        {%- endfor %}
         {# djlint:off H023 #}
         {%- block htmltitle %}
             <title>
@@ -39,6 +55,52 @@ The shell of each page.
                   crossorigin />
         {%- endfor %}
         {%- for css in css_files %}{{ css_tag(css) }}{%- endfor %}
+        {%- set km_icons = kamiki.site.favicons %}
+        {%- if km_icons.png %}
+            <link rel="icon"
+                  type="image/png"
+                  href="{{ pathto('_static/' + km_icons.png, 1)|e }}"
+                  sizes="96x96" />
+        {%- endif %}
+        {%- if km_icons.svg %}
+            <link rel="icon"
+                  type="image/svg+xml"
+                  href="{{ pathto('_static/' + km_icons.svg, 1)|e }}" />
+        {%- endif %}
+        {%- if km_icons.ico %}
+            <link rel="shortcut icon"
+                  href="{{ pathto('_static/' + km_icons.ico, 1)|e }}" />
+        {%- elif favicon_url %}
+            <link rel="shortcut icon"
+                  href="{{ favicon_url|e }}" />
+        {%- endif %}
+        {%- if km_icons.touch %}
+            <link rel="apple-touch-icon"
+                  sizes="180x180"
+                  href="{{ pathto('_static/' + km_icons.touch, 1)|e }}" />
+            <meta name="apple-mobile-web-app-title"
+                  content="{{ (docstitle or title)|striptags|e }}" />
+        {%- endif %}
+        {%- if km_icons.manifest %}
+            <link rel="manifest"
+                  href="{{ pathto('_static/' + km_icons.manifest, 1)|e }}" />
+        {%- endif %}
+        {%- block linktags %}
+            {%- if pageurl %}
+                <link rel="canonical"
+                      href="{{ pageurl|e }}" />
+            {%- endif %}
+            {%- if next %}
+                <link rel="next"
+                      title="{{ next.title|striptags|e }}"
+                      href="{{ next.link|e }}" />
+            {%- endif %}
+            {%- if prev %}
+                <link rel="prev"
+                      title="{{ prev.title|striptags|e }}"
+                      href="{{ prev.link|e }}" />
+            {%- endif %}
+        {%- endblock linktags %}
         {%- block extrahead %}
         {%- endblock extrahead %}
     </head>

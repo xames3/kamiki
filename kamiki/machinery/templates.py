@@ -31,6 +31,11 @@ The template of a directive also reads `kamiki.directive.<name>`. The
 object cannot change, and an unknown name stops the build with the
 closest name.
 
+A plugin adds a part to the head of each page with a template
+`head.html.jinja` next to its module. The layout includes the part of
+each active plugin, from `kamiki.parts.head`. A site replaces the part
+of the open_graph plugin with `_templates/open_graph/head.html.jinja`.
+
 docutils changes each class name in rST into the form of an id, so
 `km-byline__title` becomes `km-byline-title`. The machinery keeps each
 Kamiki BEM name as it is written, in each `:class:` option, in
@@ -345,9 +350,13 @@ class Namespace:
         `directive` or `role`, for its template.
     :cvar head: The text of each head script, in its order. The
         machinery sets it one time for each build.
+    :cvar parts: The template parts of the active plugins, by the place
+        in the page, for example `parts.head`. The machinery sets them
+        one time for each build.
     """
 
     head: tuple[str, ...] = ()
+    parts: Values = Values(f"{NAME}.parts", {"head": ()})
     _pagename: str
     _doctree: nodes.document | None
 

@@ -25,6 +25,7 @@ value, so a read of a value is a plain attribute lookup.
 """
 
 import math
+import os.path as p
 import re
 import sys
 import types
@@ -128,6 +129,9 @@ MODIFIERS: t.Final[re.Pattern[str]] = re.compile(
 )
 ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
     r"(?:fa-)?[a-z0-9]+(?:-[a-z0-9]+)*"
+)
+FILE: t.Final[re.Pattern[str]] = re.compile(
+    r"(?!(?:.*/)?\.\.(?:/|$))[\w.+-][\w./+-]*"
 )
 
 
@@ -235,7 +239,7 @@ class Contract:
                 "expected config, option or metadata, got none instead"
             )
         for name in ("metadata", "environ"):
-            if getattr(self, name) and type(self).parse is Contract.parse:
+            if getattr(self, name) and not self.textual:
                 raise TypeError(
                     f"expected a contract with a text form for {name}=True,"
                     f" got {type(self).__name__} instead"
@@ -245,6 +249,11 @@ class Contract:
                 self.default = self.check(self.default)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"default: {error}") from None
+
+    @property
+    def textual(self) -> bool:
+        """Return whether the contract reads a value from text."""
+        return type(self).parse is not Contract.parse
 
     def __set_name__(self, owner: type, name: str) -> None:
         """Keep the name of the value and check it.
@@ -547,8 +556,8 @@ class Choice(Contract):
 class List(Contract):
     """A list of values. Each one follows the inner contract.
 
-    Each value can be in the list one time only. A `-D` gives the
-    values between commas::
+    Each value can be in the list one time only. rST and a `-D` give
+    the values between commas::
 
         class Plugins(Config):
             disabled = List(Text(), default=())
@@ -571,6 +580,11 @@ class List(Contract):
             raise TypeError(f"expected a contract, got {self.inner!r} instead")
         super().verify()
 
+    @property
+    def textual(self) -> bool:
+        """Return whether the inner contract reads text."""
+        return self.inner.textual
+
     def check(self, value: t.Any, form: Form = repr) -> tuple[t.Any, ...]:
         """Read the list as a tuple, with each value once."""
         if not isinstance(value, list | tuple):
@@ -587,6 +601,20 @@ class List(Contract):
                 )
             items.append(item)
         return tuple(items)
+
+    def parse(self, text: str | None) -> tuple[t.Any, ...]:
+        """Read the values between commas, for example `a, b`."""
+        items: list[t.Any] = []
+        for index, each in enumerate((text or "").split(","), 1):
+            if not each.strip():
+                raise ValueError(
+                    f"item {index}: expected a value, got none instead"
+                )
+            try:
+                items.append(self.inner.parse(each.strip()))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"item {index}: {error}") from None
+        return self.check(items, str)
 
     def override(self, text: str) -> tuple[t.Any, ...]:
         """Read the values between commas, as Sphinx reads a list."""
@@ -738,18 +766,19 @@ class Mapping(Contract):
 class Url(Contract):
     """A full address, with a scheme from `schemes` and a host.
 
-    The address cannot have spaces, a backslash, `"`, `<` or `>`::
+    The address cannot have spaces, a backslash, `"`, `<` or `>`. With
+    `paths=True`, a path from the root of the site is correct too::
 
-        class Kit(Url):
-            def __init__(self, **keywords):
-                super().__init__(schemes=("https",), **keywords)
+        class OpenGraph(Config):
+            image = Url(paths=True, metadata=True)
 
-
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5.js"
-        # stops: expected a kit such as ..., got ... instead
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5"
+        kamiki.conf.open_graph.image = (
+            "https://avatars.githubusercontent.com/u/90549089?v=4"
+        )
+        :km-open-graph-image: _static/card.png
 
     :param schemes: The schemes that the address can start with.
+    :param paths: Whether a path with no scheme and no host is correct.
     :param keywords: The rules of all contracts.
     """
 
@@ -757,10 +786,12 @@ class Url(Contract):
         self,
         *,
         schemes: tuple[str, ...] = ("https", "http"),
+        paths: bool = False,
         **keywords: t.Any,
     ) -> None:
-        """Keep the schemes."""
+        """Keep the schemes, and whether a path is correct."""
         self.schemes = schemes
+        self.paths = paths
         super().__init__(**keywords)
 
     def verify(self) -> None:
@@ -791,17 +822,73 @@ class Url(Contract):
                 f" {form(value)} instead"
             )
         parts = urlsplit(address)
+        if self.paths and is_path(address):
+            return address
         if parts.scheme not in self.schemes or not parts.hostname:
             starts = listed((f"{each}://" for each in self.schemes), str)
+            path = f", or a path such as {form('_static/card.png')}"
             raise ValueError(
-                f"expected an address that starts with {starts} and a host,"
-                f" got {form(value)} instead"
+                f"expected an address that starts with {starts} and a host"
+                f"{path if self.paths else ''}, got {form(value)} instead"
             )
         return address
 
     def parse(self, text: str | None) -> str:
         """Read the address."""
         return self.check(text or "", str)
+
+
+def is_path(address: str) -> bool:
+    """Return whether an address is a path: no scheme and no host."""
+    parts = urlsplit(address)
+    return not (parts.scheme or parts.netloc or address.startswith("//"))
+
+
+class Path(Contract):
+    """The name of a file, below the folder of its kind.
+
+    The name cannot leave the folder, so it has no `..` part. With
+    `static=True`, the file must be in a folder of `html_static_path`::
+
+        class Site(Config):
+            favicons = Mapping(svg=Path(static=True))
+
+
+        kamiki.conf.site.favicons = {"svg": "favicons/favicon.svg"}
+
+    :param static: Whether the file must be in `html_static_path`.
+    :param keywords: The rules of all contracts.
+    :cvar folders: The folders of `html_static_path`, from the folder
+        of conf.py. The machinery sets them one time for each build.
+    """
+
+    folders: t.ClassVar[tuple[str, ...]] = ()
+
+    def __init__(self, *, static: bool = False, **keywords: t.Any) -> None:
+        """Keep whether the file must be in `html_static_path`."""
+        self.static = static
+        super().__init__(**keywords)
+
+    def check(self, value: t.Any, form: Form = repr) -> str:
+        """Read the name, and find the file when it is static."""
+        if not isinstance(value, str) or not FILE.fullmatch(name := value):
+            raise ValueError(
+                f"expected a file name such as {form('favicons/favicon.svg')},"
+                " got"
+                f" {form(value)} instead"
+            )
+        if self.static and not any(
+            p.isfile(p.join(folder, name)) for folder in self.folders
+        ):
+            raise ValueError(
+                f"expected a file in html_static_path, got {form(value)}"
+                " instead"
+            )
+        return name
+
+    def parse(self, text: str | None) -> str:
+        """Read the name."""
+        return self.check((text or "").strip(), str)
 
 
 class Icon(Contract):

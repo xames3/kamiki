@@ -46,6 +46,7 @@ from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Number
+from kamiki.machinery.contracts import Path
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import located
@@ -64,7 +65,9 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
 )
 NEAR: t.Final[float] = 0.8
-MEMBERS: t.Final[frozenset[str]] = frozenset(("directive", "head", "role"))
+MEMBERS: t.Final[frozenset[str]] = frozenset(
+    ("directive", "head", "parts", "role")
+)
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
     property,
@@ -819,7 +822,8 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     """Check each value from conf.py and `-D`, and keep it.
 
     Kamiki has no page for the general index, so `html_use_index` goes
-    off here, before the builder reads it.
+    off here, before the builder reads it. `Path` gets the folders of
+    `html_static_path` before the values are checked.
 
     :param app: The Sphinx application.
     :param config: The Sphinx configuration. Sphinx has no public way
@@ -835,6 +839,9 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     conf_py = p.join(app.confdir, "conf.py")
     given = dict(entries)
     entries.clear()
+    Path.folders = tuple(
+        p.join(app.confdir, folder) for folder in config.html_static_path
+    )
     refuse_flat_names(raw, config.overrides, conf_py)
     refuse_index(config, raw, conf_py)
     refuse_theme(config, raw, conf_py)

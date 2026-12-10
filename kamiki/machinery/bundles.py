@@ -25,8 +25,10 @@ the head of each page, at the place that `head_order` gives::
     class CodeExplain(Directive):
         head_order = 40
 
-Templates read the head scripts as `kamiki.head`. A plugin that is off
-adds no CSS, no JS and no head script.
+Templates read the head scripts as `kamiki.head`. A template
+`head.html.jinja` next to the module goes in the head of each page
+too, and templates read the parts as `kamiki.parts.head`. A plugin
+that is off adds no CSS, no JS and no head part.
 """
 
 import contextlib
@@ -48,6 +50,7 @@ from kamiki.machinery.errors import listed
 from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import THEME
 from kamiki.machinery.templates import Namespace
+from kamiki.machinery.templates import Values
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -55,6 +58,7 @@ if t.TYPE_CHECKING:
 
 STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = "head.js"
+HEAD_PART: t.Final[str] = "head.html.jinja"
 SUFFIXES: t.Final[tuple[str, ...]] = (".css", ".js")
 BROWSERS: t.Final[tuple[str, ...]] = (
     "chrome >= 120",
@@ -84,10 +88,11 @@ parts: t.Final[dict[str, list[tuple[str, str]]]] = {}
 
 
 def collect() -> None:
-    """Find the CSS, the JS and the head script of each active plugin.
+    """Find the CSS, the JS and the head parts of each active plugin.
 
     The loader calls it after the plugins load. It reads each head
-    script one time, so `kamiki.head` is ready for each page.
+    script one time, so `kamiki.head` is ready for each page, and it
+    lists each `head.html.jinja` in `kamiki.parts.head`.
 
     :raises KamikiError: For a `head.js` without `head_order`,
         `head_order` without a `head.js`, two plugins with one
@@ -99,11 +104,14 @@ def collect() -> None:
         if p.isfile(file := p.join(THEME, NAME + suffix)):
             parts[suffix] = [("", file)]
     scripts: dict[int, str] = {}
+    heads: list[str] = []
     for name in sorted({*plugins.folders, *orders}):
         folder = plugins.folders.get(name, "")
         for suffix in SUFFIXES:
             if folder and p.isfile(file := p.join(folder, name + suffix)):
                 parts.setdefault(suffix, []).append((name, file))
+        if folder and p.isfile(p.join(folder, HEAD_PART)):
+            heads.append(f"{name}/{HEAD_PART}")
         head = p.join(folder, HEAD) if folder else ""
         order, cls = orders.get(name, (None, None))
         if cls is None:
@@ -122,6 +130,7 @@ def collect() -> None:
             )
         scripts[t.cast("int", order)] = inline(head)
     Namespace.head = tuple(scripts[order] for order in sorted(scripts))
+    Namespace.parts = Values(f"{NAME}.parts", {"head": tuple(heads)})
 
 
 def head_orders() -> dict[str, tuple[int, type[Config]]]:

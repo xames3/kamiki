@@ -1,0 +1,25 @@
+{#
+Kamiki Open Graph
+=================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 10 December 2026
+
+The card of the page in a link preview.
+#}
+<meta property="og:title"
+      content="{{ kamiki.page.title or title|striptags }}" />
+{%- if pageurl %}
+    <meta property="og:url"
+          content="{{ pageurl }}" />
+{%- endif %}
+{%- if kamiki.page.summary %}
+    <meta property="og:description"
+          content="{{ kamiki.page.summary }}" />
+{%- endif %}
+{%- for km_name, km_content in kamiki.open_graph.tags.items() %}
+    {%- set km_kind = "name" if km_name.startswith("twitter:") else "property" %}
+    <meta {{ km_kind }}="{{ km_name }}"
+          content="{{ km_content }}" />
+{%- endfor %}

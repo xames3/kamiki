@@ -9,7 +9,7 @@ Last updated on: 10 December 2026
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
 
-    kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d.js"
+    kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5.js"
     kamiki.conf.icons.style = "duotone"
 
 A site without a kit draws each icon from Font Awesome Free 7.3.1,
@@ -46,7 +46,7 @@ import typing as t
 from urllib.parse import urlsplit
 
 from kamiki.machinery.config import Config
-from kamiki.machinery.config import disabled_note
+from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import off_groups
@@ -63,7 +63,9 @@ from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import on
 from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import Values
@@ -71,6 +73,8 @@ from kamiki.machinery.templates import Values
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
+
+    from kamiki.machinery.errors import Form
 
 STYLES: t.Final[tuple[str, ...]] = (
     *CLASSIC,
@@ -646,16 +650,16 @@ class Kit(Url):
 
     The address is `https://kit.fontawesome.com/`, the name of the kit
     and `.js`, for example
-    `https://kit.fontawesome.com/8bcdaaff4d.js`.
+    `https://kit.fontawesome.com/a1b2c3d4e5.js`.
     """
 
     def __init__(self, **keywords: t.Any) -> None:
         """Take only https addresses."""
         super().__init__(schemes=("https",), **keywords)
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the address of the kit."""
-        address = super().check(value)
+        address = super().check(value, form)
         parts = urlsplit(address)
         if (
             parts.netloc != "kit.fontawesome.com"
@@ -664,8 +668,9 @@ class Kit(Url):
             or not KIT.fullmatch(parts.path)
         ):
             raise ValueError(
-                "expected a kit like https://kit.fontawesome.com/"
-                f"8bcdaaff4d.js, got {value!r}"
+                "expected a kit such as"
+                f" {form('https://kit.fontawesome.com/a1b2c3d4e5.js')}, got"
+                f" {form(value)} instead"
             )
         return address
 
@@ -673,23 +678,23 @@ class Kit(Url):
 class Free(Icon):
     """An icon that Font Awesome Free draws, as a fallback is."""
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the icon and check that Free has it."""
-        icon = super().check(value)
+        icon = super().check(value, form)
         families, style, name, _ = split(icon)
         if style is None and only_brand(name):
             style = "brands"
         if free(nearest(families, style), name) is None:
-            raise ValueError(refusal(name))
+            raise ValueError(refusal(name, form))
         return icon
 
 
 class Part(Icon):
     """The icon that a site gives a part, or "" for no icon."""
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the icon. Only a key in `blank` can be empty."""
-        return "" if value == "" else super().check(value)
+        return "" if value == "" else super().check(value, form)
 
 
 class Icons(Config):
@@ -715,7 +720,7 @@ class Icons(Config):
         """Refuse a style of Pro without a kit."""
         if self.style in PRO and not self.kit:
             return (
-                f"expected a kit for {self.style!r}, got none; set"
+                f"expected a kit for {self.style!r}, got none instead; set"
                 f" kamiki.conf.icons.kit or {variable('icons', 'kit')}"
             )
         return None
@@ -737,14 +742,16 @@ class Icons(Config):
             if plugin := off_groups.get(group):
                 raise ItemError(
                     key,
-                    "expected a part of an active plugin, got one for plugin"
-                    f" {plugin!r}, which is off",
+                    "expected a part of an active plugin, got one of plugin"
+                    f" {plugin!r} instead, which is off",
                 )
             if key not in known:
                 raise ItemError(
                     key,
-                    "expected the icon of a part, as group.key, got an"
-                    f" unknown name{suggestion(key, known)}{disabled_note()}",
+                    unknown(
+                        "a part with an icon", key, known, fix=disabled_fix()
+                    ),
+                    unknown=True,
                 )
             if icon == "" and part not in known[key].spec.blank:
                 empty = [
@@ -752,9 +759,10 @@ class Icons(Config):
                     for group, cls in groups.items()
                     for part in cls.spec.blank
                 ]
-                only = ", ".join(map(repr, empty)) or "no part"
+                only = f"only {listed(empty)}" if empty else "no part"
                 raise ItemError(
-                    key, f"expected an icon, got ''; only {only} can be empty"
+                    key,
+                    f"expected an icon, got '' instead; {only} can be empty",
                 )
 
     @rule("names", "fallbacks", "kit")
@@ -835,12 +843,13 @@ class Icons(Config):
             )
             if fallback is None:
                 message = refusal(name)
-                then = " Set" if message.endswith("?") else "; set"
-                raise ValueError(
-                    f"{message}{then} kamiki.conf.icons.kit or"
-                    f" {variable('icons', 'kit')} for Pro icons, or add one"
-                    " to kamiki.conf.icons.fallbacks"
-                )
+                if not message.endswith("?"):
+                    message += (
+                        "; set kamiki.conf.icons.kit or"
+                        f" {variable('icons', 'kit')} for Pro icons, or add"
+                        " one to kamiki.conf.icons.fallbacks"
+                    )
+                raise ValueError(message)
             found = self.draw(fallback)
         return " ".join([found, *extras])
 
@@ -926,15 +935,17 @@ def only_brand(name: str) -> bool:
     )
 
 
-def refusal(name: str) -> str:
+def refusal(name: str, form: Form = repr) -> str:
     """Return why Font Awesome Free cannot draw an icon.
 
     :param name: The name of the icon without `fa-`.
+    :param form: How a name shows in the message.
     :return: The message, with the closest Free name if one is near.
     """
     names = [f"fa-{each}" for style in FREE.values() for each in style]
-    near = suggestion(f"fa-{name}", names)
-    return f"expected an icon of Font Awesome Free, got {f'fa-{name}'!r}{near}"
+    near = suggestion(f"fa-{name}", names, form)
+    got = form(f"fa-{name}")
+    return f"expected an icon of Font Awesome Free, got {got} instead{near}"
 
 
 def check_free(cls: type[Config]) -> None:
@@ -961,6 +972,6 @@ def check_free(cls: type[Config]) -> None:
         except ValueError:
             raise KamikiError(
                 f"{cls.__name__}: icons[{key!r}]: expected an icon of Font"
-                f" Awesome Free or one in free, got {icon!r}",
+                f" Awesome Free or one in free, got {icon!r} instead",
                 *spec.place,
             ) from None

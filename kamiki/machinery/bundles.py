@@ -1,0 +1,341 @@
+"""\
+Kamiki Bundles
+==============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 10 December 2026
+
+The machinery joins the CSS of the theme and of the active plugins
+into one `_static/kamiki.css`, and their JS into one
+`_static/kamiki.js`. The file of the theme comes first, then the files
+of the plugins by the name of the plugin. A plugin keeps its files
+next to its module, with the name of the plugin::
+
+    kamiki_code_explain/__init__.py
+    kamiki_code_explain/code_explain.css
+    kamiki_code_explain/code_explain.js
+
+The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
+block of each of its directives and roles. The CSS of the theme styles
+no block of a plugin. `font.css` of the theme is its own file, minified
+and linked before the CSS of the site. A file `head.js` goes in
+the head of each page, at the place that `head_order` gives::
+
+    class CodeExplain(Directive):
+        head_order = 40
+
+Templates read the head scripts as `kamiki.head`. A plugin that is off
+adds no CSS, no JS and no head script.
+"""
+
+import contextlib
+import os
+import os.path as p
+import re
+import typing as t
+
+import lightningcss
+from sphinx.util import logging
+
+from kamiki.machinery import config
+from kamiki.machinery import events
+from kamiki.machinery import plugins
+from kamiki.machinery.config import Config
+from kamiki.machinery.config import path
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
+from kamiki.machinery.templates import NAME
+from kamiki.machinery.templates import THEME
+from kamiki.machinery.templates import Namespace
+
+if t.TYPE_CHECKING:
+    from sphinx.application import Sphinx
+    from sphinx.builders import Builder
+
+STATIC: t.Final[str] = "_static"
+HEAD: t.Final[str] = "head.js"
+SUFFIXES: t.Final[tuple[str, ...]] = (".css", ".js")
+BROWSERS: t.Final[tuple[str, ...]] = (
+    "chrome >= 120",
+    "edge >= 120",
+    "firefox >= 121",
+    "ios_saf >= 17",
+    "opera >= 106",
+    "safari >= 17",
+    "samsung >= 25",
+)
+SHEETS: t.Final[dict[str, int]] = {"font.css": 400}
+BASIC_FILES: t.Final[tuple[str, ...]] = (
+    "basic.css",
+    "file.png",
+    "minus.png",
+    "plus.png",
+)
+NOTICE: t.Final[re.Pattern[str]] = re.compile(r"/\*!.*?\*/", re.DOTALL)
+COMMENT: t.Final[re.Pattern[str]] = re.compile(r"/\*.*?\*/", re.DOTALL)
+BLOCK: t.Final[re.Pattern[str]] = re.compile(
+    r"\.km-([a-z0-9]+(?:-[a-z0-9]+)*)"
+)
+CLOSE: t.Final[str] = "</script"
+
+logger = logging.getLogger(__name__)
+parts: t.Final[dict[str, list[tuple[str, str]]]] = {}
+
+
+def collect() -> None:
+    """Find the CSS, the JS and the head script of each active plugin.
+
+    The loader calls it after the plugins load. It reads each head
+    script one time, so `kamiki.head` is ready for each page.
+
+    :raises KamikiError: For a `head.js` without `head_order`,
+        `head_order` without a `head.js`, two plugins with one
+        `head_order`, or a head script that closes its element.
+    """
+    orders = head_orders()
+    parts.clear()
+    for suffix in SUFFIXES:
+        if p.isfile(file := p.join(THEME, NAME + suffix)):
+            parts[suffix] = [("", file)]
+    scripts: dict[int, str] = {}
+    for name in sorted({*plugins.folders, *orders}):
+        folder = plugins.folders.get(name, "")
+        for suffix in SUFFIXES:
+            if folder and p.isfile(file := p.join(folder, name + suffix)):
+                parts.setdefault(suffix, []).append((name, file))
+        head = p.join(folder, HEAD) if folder else ""
+        order, cls = orders.get(name, (None, None))
+        if cls is None:
+            if head and p.isfile(head):
+                raise KamikiError(
+                    f"plugin {name!r}: expected head_order on a class for"
+                    f" its {HEAD}, got none instead",
+                    head,
+                )
+            continue
+        if not (head and p.isfile(head)):
+            raise KamikiError(
+                f"{cls.__name__}: expected a {HEAD} next to plugin"
+                f" {name!r} for head_order, got none instead",
+                *cls.spec.place,
+            )
+        scripts[t.cast("int", order)] = inline(head)
+    Namespace.head = tuple(scripts[order] for order in sorted(scripts))
+
+
+def head_orders() -> dict[str, tuple[int, type[Config]]]:
+    """Return the `head_order` of each active plugin that sets one.
+
+    :return: The order and the first class that sets it, by plugin.
+    :raises KamikiError: For `head_order` on a class of the site, two
+        classes of one plugin that do not agree, or two plugins with
+        one `head_order`.
+    """
+    found: dict[str, tuple[int, type[Config]]] = {}
+    taken: dict[int, str] = {}
+    for group, cls in config.groups.items():
+        if (order := cls.spec.head_order) is None:
+            continue
+        if (plugin := plugins.plugin_names.get(group)) is None:
+            raise KamikiError(
+                f"{cls.__name__}: expected head_order on a class of a"
+                " plugin, got one on a class of the site instead",
+                *cls.spec.place,
+            )
+        first, owner = found.setdefault(plugin, (order, cls))
+        if order != first:
+            raise KamikiError(
+                f"{cls.__name__}: expected head_order = {first} as in"
+                f" {path(owner)}, got {order} instead",
+                *cls.spec.place,
+            )
+        if taken.setdefault(order, plugin) != plugin:
+            raise KamikiError(
+                f"{cls.__name__}: expected a head_order that no other"
+                f" plugin has, got {order} instead, which plugin"
+                f" {taken[order]!r} has",
+                *cls.spec.place,
+            )
+    return found
+
+
+def read(file: str) -> str:
+    """Return the text of a file of a plugin.
+
+    :param file: The file.
+    :return: The text, without the space at its end.
+    :raises KamikiError: For a file that is not UTF-8 text.
+    """
+    try:
+        with open(file, encoding="utf-8-sig") as f:
+            return f.read().rstrip()
+    except (OSError, UnicodeDecodeError) as error:
+        raise KamikiError(
+            f"expected UTF-8 text, got {error} instead", file
+        ) from None
+
+
+def inline(file: str) -> str:
+    """Return the text of a head script, which goes in `<script>`.
+
+    :param file: The `head.js` of a plugin.
+    :return: The text.
+    :raises KamikiError: For a text that closes the element, which
+        would end the script early.
+    """
+    text = read(file)
+    if (at := text.lower().find(CLOSE)) >= 0:
+        raise KamikiError(
+            f"{HEAD}: expected no {CLOSE} in it, got one instead",
+            file,
+            text.count("\n", 0, at) + 1,
+        )
+    return text
+
+
+@events.on("builder-inited", html=True)
+def link(app: Sphinx) -> None:
+    """Link the sheets of the theme, `kamiki.css` and `kamiki.js`.
+
+    :param app: The Sphinx application.
+    """
+    for name, priority in SHEETS.items():
+        app.add_css_file(name, priority=priority)
+    if ".css" in parts:
+        app.add_css_file(f"{NAME}.css", priority=700)
+    if ".js" in parts:
+        app.add_js_file(f"{NAME}.js", loading_method="defer")
+
+
+@events.on("write-started", html=True)
+def join(app: Sphinx, _builder: Builder) -> None:
+    """Write the sheets, `kamiki.css` and `kamiki.js` into `_static`.
+
+    Sphinx copies the static files after this event and makes the
+    `?v=` checksum of each page from the file in `_static`, so the
+    checksum is of the bytes that a browser gets. A file of the same
+    name in `html_static_path` replaces the file of Kamiki.
+
+    :param app: The Sphinx application.
+    :param _builder: The builder.
+    :raises KamikiError: For CSS of a plugin that styles a block that
+        is not its own, or CSS of the theme that styles a block of a
+        plugin.
+    """
+    folder = p.join(app.outdir, STATIC)
+    os.makedirs(folder, exist_ok=True)
+    for name in SHEETS:
+        text = minified(read(p.join(THEME, name)) + "\n", name)
+        with open(p.join(folder, name), "w", encoding="utf-8") as f:
+            f.write(text)
+    for suffix, found in parts.items():
+        texts = []
+        for plugin, file in found:
+            text = read(file)
+            if suffix == ".css":
+                check_blocks(plugin, file, text)
+            texts.append(text)
+        joined = "\n".join(texts) + "\n"
+        if suffix == ".css":
+            joined = minified(joined, NAME + suffix)
+        with open(p.join(folder, NAME + suffix), "w", encoding="utf-8") as f:
+            f.write(joined)
+
+
+def blocks_of(plugin: str) -> set[str]:
+    """Return the BEM blocks of a plugin, without `km-`.
+
+    :param plugin: The name of the plugin, for example `code_explain`.
+    :return: The block of the plugin name and the block of each of its
+        directives and roles, for example `code-explain`.
+    """
+    return {plugin.replace("_", "-")} | {
+        cls.spec.bem.block
+        for group, cls in config.groups.items()
+        if plugins.plugin_names.get(group) == plugin
+        and hasattr(cls.spec, "bem")
+    }
+
+
+def check_blocks(plugin: str, file: str, text: str) -> None:
+    """Check that CSS styles only the blocks of its owner.
+
+    :param plugin: The name of the plugin, or nothing for the theme.
+    :param file: The CSS file.
+    :param text: The text of the file.
+    :raises KamikiError: For a block that is not a block of the plugin,
+        or a block of a plugin in the theme, at its line.
+    """
+    own = blocks_of(plugin) if plugin else set()
+    taken: dict[str, str] = {}
+    if not plugin:
+        taken = {
+            block: other
+            for other in plugins.folders
+            for block in blocks_of(other)
+        }
+    plain = COMMENT.sub(lambda found: "\n" * found[0].count("\n"), text)
+    for number, line in enumerate(plain.splitlines(), 1):
+        for block in BLOCK.findall(line):
+            if block in taken:
+                raise KamikiError(
+                    f"{NAME}.css: expected a block of the theme, got"
+                    f" km-{block} instead, which plugin {taken[block]!r}"
+                    " has",
+                    file,
+                    number,
+                )
+            if plugin and block not in own:
+                names = listed((f"km-{each}" for each in sorted(own)), str)
+                raise KamikiError(
+                    f"plugin {plugin!r}: expected its own block {names}, got"
+                    f" km-{block} instead",
+                    file,
+                    number,
+                )
+
+
+def minified(text: str, name: str) -> str:
+    """Return the CSS minified for the browsers of Kamiki.
+
+    :param text: The CSS.
+    :param name: The name of its file in `_static`, for the messages.
+    :return: The minified CSS. Each `/*! */` notice stays at the top.
+        When lightningcss refuses the CSS, a warning tells the user and
+        the text stays as it is.
+    """
+    try:
+        css = lightningcss.process_stylesheet(
+            text,
+            filename=name,
+            browsers_list=list(BROWSERS),
+            minify=True,
+        )
+    except ValueError as error:
+        logger.warning(
+            "%s stays unminified: %s",
+            name,
+            error,
+            type="kamiki",
+            subtype="css",
+        )
+        return text
+    notices = "".join(
+        f"{notice}\n" for notice in NOTICE.findall(text) if notice not in css
+    )
+    return notices + css
+
+
+@events.on("build-finished", html=True)
+def remove_basic_files(app: Sphinx, exception: Exception | None) -> None:
+    """Remove the files of the basic theme that Kamiki does not use.
+
+    :param app: The Sphinx application.
+    :param exception: What stopped the build, or `None`.
+    """
+    if exception:
+        return
+    for name in BASIC_FILES:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(p.join(app.outdir, STATIC, name))

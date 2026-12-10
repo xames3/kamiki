@@ -16,12 +16,14 @@ Kamiki form.
 
 import typing as t
 
+from kamiki.machinery import bundles
 from kamiki.machinery import config
 from kamiki.machinery import errors
 from kamiki.machinery import events
 from kamiki.machinery import icons  # noqa: F401
 from kamiki.machinery import metadata
 from kamiki.machinery import plugins
+from kamiki.machinery import templates
 from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
 
@@ -44,7 +46,9 @@ def setup(app: Sphinx) -> ExtensionMetadata:
         The flags are false when a class of the site is not parallel
         safe.
     """
+    templates.add_theme(app)
     safe = plugins.load(app)
+    bundles.collect()
     config.add_config_values(app)
     metadata.add_fields()
     events.connect(app)

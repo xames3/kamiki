@@ -1,0 +1,639 @@
+/*
+Kamiki Theme
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 10 December 2026
+
+The CSS of the theme. The machinery puts it first in _static/kamiki.css,
+before the CSS of the active plugins. It has these sections: tokens, light,
+motion, reset and base. A site and a plugin read the tokens in their own CSS::
+
+    .my-note {
+        padding: var(--km-space-4);
+        color: hsl(var(--km-colour-secondary));
+    }
+
+A token of one part comes with that part, in the CSS of its plugin.
+*/
+
+/*!
+ * The reset in @layer km-reset comes from tailwindcss v3.4.14 (preflight).
+ * MIT License, Copyright (c) Tailwind Labs, Inc. https://tailwindcss.com
+ * The licence text is in MIT-tailwindcss.txt, next to this file.
+ */
+
+/* Tokens. A colour is an HSL triple, so a rule can add an alpha. */
+:root {
+    --km-colour-black: 0 0% 0%;
+    --km-colour-white: 0 0% 100%;
+    --km-colour-surface-baseline: 0 0% 0%;
+    --km-colour-surface-up-1: 0 0% 4%;
+    --km-colour-surface-up-2: 0 0% 7%;
+    --km-colour-surface-up-3: 0 0% 11%;
+    --km-colour-surface-up-4: 0 0% 19%;
+    --km-colour-surface-up-5: 0 0% 23%;
+    --km-colour-text-down-4: 0 0% 48%;
+    --km-colour-text-down-3: 0 0% 60%;
+    --km-colour-text-down-2: 0 0% 63%;
+    --km-colour-text-down-1: 0 0% 72%;
+    --km-colour-text-baseline: 0 0% 93%;
+    --km-colour-text-up-1: 0 0% 100%;
+    --km-colour-green: 131.25 41.03% 45.88%;
+    --km-colour-blue: 205.88 100% 50%;
+    --km-colour-orange: 22 100% 52%;
+    --km-colour-red: 357.87 68.98% 57%;
+    --km-colour-yellow: 38.9 100% 57.06%;
+    --km-colour-highlight: 211.25 97.96% 19.22%;
+    --km-colour-code-bg: var(--km-colour-surface-up-2);
+    --km-colour-menuselection-bg: var(--km-colour-surface-up-3);
+    --km-colour-border: var(--km-colour-surface-up-4);
+    --km-colour-focus: 0 0% 9%;
+    --km-colour-link: var(--km-colour-text-baseline);
+    --km-colour-title: var(--km-colour-text-baseline);
+    --km-colour-secondary: var(--km-colour-text-down-2);
+    --km-colour-meta: var(--km-colour-text-down-4);
+    --km-colour-diff-added-bg: 142.1 70.6% 45.3% / 0.3;
+    --km-colour-diff-added-fg: 141 78.9% 85.1%;
+    --km-colour-diff-removed-bg: 0 84.2% 60.2% / 0.3;
+    --km-colour-diff-removed-fg: 0 96.3% 89.8%;
+    --km-colour-version-added: 142.1 70.6% 45.3%;
+    --km-colour-version-changed: 45.4 93.4% 47.5%;
+    --km-colour-version-deprecated: 0 90.6% 70.8%;
+    --km-radius-round: 500px;
+    --km-radius-normal: 1.15rem;
+    --km-radius-tiny: 0.5rem;
+    --km-layout-sidebar: 250px;
+    --km-layout-container: 675px;
+    --km-layout-shell: 1080px;
+    --km-layout-header-height: 4rem;
+    --km-layout-anchor-offset: 0.75rem;
+    --km-header-height: var(--km-layout-header-height);
+    --km-code-pad: var(--km-space-4);
+    --km-space-0-5: 0.125rem;
+    --km-space-1: 0.25rem;
+    --km-space-1-5: 0.375rem;
+    --km-space-2: 0.5rem;
+    --km-space-2-5: 0.625rem;
+    --km-space-3: 0.75rem;
+    --km-space-3-5: 0.875rem;
+    --km-space-4: 1rem;
+    --km-space-5: 1.25rem;
+    --km-space-6: 1.5rem;
+    --km-space-7: 1.75rem;
+    --km-space-8: 2rem;
+    --km-space-9: 2.25rem;
+    --km-space-10: 2.5rem;
+    --km-space-11: 2.75rem;
+    --km-space-12: 3rem;
+    --km-space-14: 3.5rem;
+    --km-space-16: 4rem;
+    --km-space-18: 4.5rem;
+    --km-space-20: 5rem;
+    --km-space-24: 6rem;
+    --km-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+    --km-font-mono: "Geist Mono", ui-monospace, monospace;
+    --km-font-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    --km-font-quote: serif;
+    --km-font-size-down-3: 0.75rem;
+    --km-font-size-down-2: 0.85rem;
+    --km-font-size-nav: 0.875rem;
+    --km-font-size-down-1: 0.95rem;
+    --km-font-size-baseline: 1rem;
+    --km-font-size-up-1: 1.125rem;
+    --km-font-size-up-2: 1.25rem;
+    --km-font-size-up-3: 1.5rem;
+    --km-font-size-up-4: 2rem;
+    --km-font-size-up-5: 2.5rem;
+    --km-weight-h1: 478;
+    --km-weight-h2: 515;
+    --km-weight-h3: 496;
+    --km-weight-medium: 490;
+    --km-weight-button: 490;
+    --km-weight-lead: 450;
+    --km-weight-nav: 500;
+    --km-weight-body: 419;
+    --km-tracking-h1: var(--km-tracking-h2);
+    --km-tracking-h2: -0.035em;
+    --km-tracking-h3: -0.017em;
+    --km-tracking-brand: -0.05em;
+    --km-tracking-lead: -0.014em;
+    --km-tracking-body: -0.011em;
+    --km-tracking-strong: -0.014em;
+    --km-tracking-small: -0.003em;
+    --km-layer-scrolltop: 10;
+    --km-layer-header: 40;
+    --km-layer-skip-link: 100;
+    --km-layer-backdrop: 1000;
+    --km-layer-sidebar: 1100;
+    --km-layer-dropdown: 2000;
+    --km-layer-enlarge: 3000;
+}
+
+@media (width >= 1024px) {
+    :root {
+        --km-layout-header-height: 5rem;
+    }
+}
+
+/*
+Light. Dark is the value of each token, so it has no block. The light values
+are here two times: for data-km-mode="light" and for "system" on a device that
+is light. Keep the two blocks the same.
+*/
+:root[data-km-mode="dark"] {
+    color-scheme: dark;
+}
+
+:root[data-km-mode="light"] {
+    color-scheme: only light;
+    --km-colour-surface-baseline: 0 0% 100%;
+    --km-colour-surface-up-1: 0 0% 97%;
+    --km-colour-surface-up-2: 0 0% 94%;
+    --km-colour-surface-up-3: 0 0% 90%;
+    --km-colour-surface-up-4: 0 0% 86%;
+    --km-colour-surface-up-5: 0 0% 82%;
+    --km-colour-text-up-1: 0 0% 0%;
+    --km-colour-text-baseline: 0 0% 11%;
+    --km-colour-text-down-1: 0 0% 20%;
+    --km-colour-text-down-2: 0 0% 28%;
+    --km-colour-text-down-3: 0 0% 34%;
+    --km-colour-text-down-4: 0 0% 40%;
+    --km-colour-focus: 0 0% 92%;
+    --km-colour-highlight: 211.25 97.96% 90%;
+    --km-colour-diff-added-bg: 142 71% 45% / 0.2;
+    --km-colour-diff-added-fg: 142 80% 17%;
+    --km-colour-diff-removed-bg: 0 84% 60% / 0.18;
+    --km-colour-diff-removed-fg: 0 80% 26%;
+    --km-colour-version-added: 142 70% 31%;
+    --km-colour-version-changed: 40 90% 32%;
+    --km-colour-version-deprecated: 0 70% 45%;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] {
+        color-scheme: light dark;
+        --km-colour-surface-baseline: 0 0% 100%;
+        --km-colour-surface-up-1: 0 0% 97%;
+        --km-colour-surface-up-2: 0 0% 94%;
+        --km-colour-surface-up-3: 0 0% 90%;
+        --km-colour-surface-up-4: 0 0% 86%;
+        --km-colour-surface-up-5: 0 0% 82%;
+        --km-colour-text-up-1: 0 0% 0%;
+        --km-colour-text-baseline: 0 0% 11%;
+        --km-colour-text-down-1: 0 0% 20%;
+        --km-colour-text-down-2: 0 0% 28%;
+        --km-colour-text-down-3: 0 0% 34%;
+        --km-colour-text-down-4: 0 0% 40%;
+        --km-colour-focus: 0 0% 92%;
+        --km-colour-highlight: 211.25 97.96% 90%;
+        --km-colour-diff-added-bg: 142 71% 45% / 0.2;
+        --km-colour-diff-added-fg: 142 80% 17%;
+        --km-colour-diff-removed-bg: 0 84% 60% / 0.18;
+        --km-colour-diff-removed-fg: 0 80% 26%;
+        --km-colour-version-added: 142 70% 31%;
+        --km-colour-version-changed: 40 90% 32%;
+        --km-colour-version-deprecated: 0 70% 45%;
+    }
+}
+
+/*
+Motion. Each time is a calc() of --km-motion-speed. The speed is 1, so 2 is two
+times as quick and 0.5 is half as quick. A reader who asks for less motion gets
+short or no transitions.
+*/
+:root {
+    --km-motion-speed: 1;
+    --km-site-speed: var(--km-motion-speed);
+    --km-motion-press: calc(200ms / var(--km-motion-speed));
+    --km-motion-surface: calc(340ms / var(--km-motion-speed));
+    --km-motion-state: calc(450ms / var(--km-motion-speed));
+    --km-motion-content: calc(450ms / var(--km-motion-speed));
+    --km-motion-fade: calc(250ms / var(--km-motion-speed));
+    --km-motion-enter: calc(700ms / var(--km-motion-speed));
+    --km-motion-focus: calc(800ms / var(--km-motion-speed));
+    --km-motion-unfocus: calc(450ms / var(--km-motion-speed));
+    --km-motion-stagger: calc(60ms / var(--km-motion-speed));
+    --km-motion-swap: calc(600ms / var(--km-motion-speed));
+    --km-motion-hover: calc(150ms / var(--km-motion-speed));
+    --km-motion-menu: calc(150ms / var(--km-motion-speed));
+    --km-motion-drop: -0.5rem;
+    --km-motion-shrink: 0.95;
+    --km-motion-rise-small: 0.375rem;
+    --km-ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+    --km-ease-unfocus: cubic-bezier(0.38, 0, 0.78, 0.58);
+    --km-ease-hover: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@supports (transition-timing-function: linear(0, 1)) {
+    :root {
+        --km-ease-smooth:
+            linear(0, 0.0088, 0.0322, 0.0663, 0.1078, 0.1544, 0.204, 0.2551,
+            0.3064, 0.357, 0.4063, 0.4538, 0.4991, 0.542, 0.5823, 0.62,
+            0.6551, 0.6876, 0.7177, 0.7454, 0.7708, 0.794, 0.8153, 0.8346,
+            0.8522, 0.8682, 0.8827, 0.8958, 0.9077, 0.9184, 0.928, 0.9367,
+            0.9445, 0.9515, 0.9578, 0.9635, 0.9685, 0.9731, 0.9771, 0.9807,
+            0.984, 0.9869, 0.9895, 0.9918, 0.9938, 0.9956, 0.9973, 0.9987, 1);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    :root {
+        --km-motion-press: 150ms;
+        --km-motion-surface: 0.01ms;
+        --km-motion-state: 0.01ms;
+        --km-motion-content: 0.01ms;
+        --km-motion-fade: 150ms;
+        --km-motion-enter: 0.01ms;
+        --km-motion-focus: 0.01ms;
+        --km-motion-unfocus: 0.01ms;
+        --km-motion-stagger: 0.01ms;
+        --km-motion-swap: 0.01ms;
+        --km-motion-drop: 0px;
+        --km-motion-shrink: 1;
+    }
+}
+
+/* Reset. */
+@layer km-reset {
+    *,
+    :where([class*="km-"], [class*="fa-"])::after,
+    :where([class*="km-"], [class*="fa-"])::before {
+        border: 0 solid hsl(var(--km-colour-border));
+        box-sizing: border-box;
+    }
+
+    html {
+        line-height: 1.625;
+        -webkit-text-size-adjust: 100%;
+        font-family:
+            ui-sans-serif, system-ui, sans-serif, Apple Color Emoji,
+            Segoe UI Emoji, Segoe UI Symbol, Noto Color Emoji;
+        tab-size: 4;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        margin: 0;
+    }
+
+    hr {
+        color: inherit;
+        height: 0;
+    }
+
+    abbr:where([title]) {
+        text-decoration: underline dotted;
+    }
+
+    a {
+        color: inherit;
+        text-decoration: inherit;
+    }
+
+    small {
+        font-size: 80%;
+    }
+
+    sub,
+    sup {
+        font-size: 75%;
+        line-height: 0;
+        position: relative;
+        vertical-align: initial;
+    }
+
+    sub {
+        bottom: -0.25em;
+    }
+
+    sup {
+        top: -0.5em;
+    }
+
+    table {
+        border-collapse: collapse;
+        margin: var(--km-space-8) 0;
+        width: 100%;
+    }
+
+    button,
+    input,
+    optgroup,
+    select,
+    textarea {
+        color: inherit;
+        font-family: inherit;
+        font-size: 100%;
+        line-height: inherit;
+        padding: 0;
+    }
+
+    button,
+    input:where([type="button"]),
+    input:where([type="reset"]),
+    input:where([type="submit"]) {
+        appearance: auto;
+        background-color: initial;
+    }
+
+    :-moz-focusring {
+        outline: auto;
+    }
+
+    :-moz-ui-invalid {
+        box-shadow: none;
+    }
+
+    progress {
+        vertical-align: initial;
+    }
+
+    ::-webkit-inner-spin-button,
+    ::-webkit-outer-spin-button {
+        height: auto;
+    }
+
+    [type="search"] {
+        appearance: textfield;
+        outline-offset: -2px;
+    }
+
+    ::-webkit-search-decoration {
+        -webkit-appearance: none;
+    }
+
+    ::file-selector-button {
+        appearance: auto;
+        font: inherit;
+    }
+
+    blockquote,
+    dd,
+    dl,
+    figure,
+    h1,
+    h2,
+    h3,
+    h4,
+    h5,
+    h6,
+    hr,
+    p,
+    pre {
+        margin: 0;
+    }
+
+    fieldset {
+        margin: 0;
+    }
+
+    fieldset,
+    legend {
+        padding: 0;
+    }
+
+    menu,
+    ol,
+    ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    dialog {
+        padding: 0;
+    }
+
+    textarea {
+        resize: vertical;
+    }
+
+    input::placeholder,
+    textarea::placeholder {
+        color: hsl(var(--km-colour-secondary));
+        opacity: 1;
+    }
+
+    [role="button"],
+    button {
+        cursor: pointer;
+    }
+
+    :disabled {
+        cursor: default;
+    }
+
+    img,
+    video {
+        max-width: 100%;
+    }
+}
+
+/* Base. The rules of each page and of the HTML that Sphinx writes. */
+*,
+:where([class*="km-"], [class*="fa-"])::before,
+:where([class*="km-"], [class*="fa-"])::after {
+    scrollbar-width: none;
+    letter-spacing: var(--km-tracking, normal);
+
+    &::-webkit-scrollbar {
+        width: 0;
+        height: 0;
+    }
+}
+
+html {
+    font-size: var(--km-font-size-baseline);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+}
+
+.km-body {
+    min-height: 100dvh;
+    overflow-wrap: break-word;
+    font-family: var(--km-font-sans);
+    font-weight: var(--km-weight-body);
+    --km-tracking: var(--km-tracking-body);
+    background-color: hsl(var(--km-colour-surface-baseline));
+    color: hsl(var(--km-colour-text-baseline));
+}
+
+b,
+strong {
+    font-weight: var(--km-weight-medium);
+    --km-tracking: var(--km-tracking-strong);
+    color: hsl(var(--km-colour-text-up-1));
+}
+
+code,
+kbd,
+pre,
+samp {
+    font-family: var(--km-font-mono);
+    --km-tracking: normal;
+}
+
+table caption {
+    color: hsl(var(--km-colour-secondary));
+}
+
+table thead,
+table tbody tr {
+    border-bottom-width: 1px;
+    border-color: hsl(var(--km-colour-border));
+}
+
+table th {
+    font-weight: var(--km-weight-medium);
+    padding: var(--km-space-2);
+    text-align: left;
+}
+
+table th:first-child {
+    padding-left: 0;
+}
+
+table tbody td {
+    padding: 0.5rem;
+}
+
+table tbody td:first-child {
+    padding-left: 0;
+}
+
+.footnote > .label {
+    float: left;
+    padding-right: 0.5rem;
+}
+
+.footnote > :not(.label) {
+    margin-bottom: var(--km-space-6);
+    margin-left: var(--km-space-8);
+    margin-top: 1.5rem;
+}
+
+.admonition-title {
+    font-weight: var(--km-weight-medium);
+    margin-bottom: var(--km-space-2);
+}
+
+div.versionadded,
+div.versionchanged,
+div.deprecated {
+    margin-top: var(--km-space-4);
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.25rem;
+    padding: 0.25rem 1rem;
+}
+
+div.versionadded .versionmodified {
+    font-weight: var(--km-weight-medium);
+    color: hsl(var(--km-colour-version-added));
+}
+
+div.versionchanged .versionmodified {
+    font-weight: var(--km-weight-medium);
+    color: hsl(var(--km-colour-version-changed));
+}
+
+div.deprecated .versionmodified {
+    font-weight: var(--km-weight-medium);
+    color: hsl(var(--km-colour-version-deprecated));
+}
+
+div.highlight {
+    background-color: initial;
+    position: relative;
+}
+
+.highlight .gp,
+.highlight-pycon .go,
+.highlight-python .go {
+    user-select: none;
+}
+
+.literal-block-wrapper pre {
+    margin-top: 0;
+    border-radius: 0 0 var(--km-radius-normal) var(--km-radius-normal);
+}
+
+code .ge,
+code em {
+    font-weight: 700;
+}
+
+pre.literal-block {
+    padding-left: var(--km-code-pad);
+    padding-right: var(--km-code-pad);
+}
+
+code.highlight {
+    background-color: hsl(var(--km-colour-code-bg));
+    background-clip: padding-box;
+    border: 1px solid hsl(var(--km-colour-text-down-2) / 0.3);
+    border-radius: 0.25rem;
+    padding: var(--km-space-0-5) var(--km-space-1);
+    box-decoration-break: clone;
+}
+
+pre code {
+    background-color: initial;
+    padding: 0;
+    white-space: pre;
+}
+
+pre span.linenos {
+    padding-right: var(--km-space-4);
+    color: hsl(var(--km-colour-secondary));
+    user-select: none;
+}
+
+.highlight :is(.gi, .gd) {
+    display: inline-block;
+    margin-inline: calc(-1 * var(--km-code-pad));
+    min-width:
+        calc(max(100%, var(--km-code-width, 0px)) + 2 * var(--km-code-pad));
+    padding-inline: var(--km-code-pad);
+}
+
+.highlight .gi {
+    background-color: hsl(var(--km-colour-diff-added-bg));
+    color: hsl(var(--km-colour-diff-added-fg));
+}
+
+.highlight .gd {
+    background-color: hsl(var(--km-colour-diff-removed-bg));
+    color: hsl(var(--km-colour-diff-removed-fg));
+}
+
+.highlight span.linenos:has(+ .gi) {
+    background-image:
+        linear-gradient(
+            hsl(var(--km-colour-diff-added-bg)),
+            hsl(var(--km-colour-diff-added-bg))
+        );
+}
+
+.highlight span.linenos:has(+ .gd) {
+    background-image:
+        linear-gradient(
+            hsl(var(--km-colour-diff-removed-bg)),
+            hsl(var(--km-colour-diff-removed-bg))
+        );
+}
+
+.guilabel,
+.menuselection {
+    background-color: hsl(var(--km-colour-menuselection-bg));
+    border-radius: calc(var(--km-radius-normal) - 4px);
+    font-weight: var(--km-weight-medium);
+    padding: 1px 0.5rem;
+}

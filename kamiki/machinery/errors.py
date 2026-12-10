@@ -4,13 +4,17 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 08 December 2026
+Last updated on: 10 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
 text of that line and the message. Sphinx keeps its handler of
 uncaught errors in a private module, so `install_handler` replaces it
 only when this Sphinx has it.
+
+Each message has one form: `<where>: expected <what>, got <what>`. A
+value shows as the site wrote it, as its `repr` from conf.py and bare
+from rST. A fix, for example the closest name, comes after `; `.
 """
 
 import difflib
@@ -26,9 +30,16 @@ from sphinx.errors import SphinxParallelError
 from sphinx.util import logging
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+    from collections.abc import Iterator
+
     from sphinx._cli.util.errors import SupportsWrite
 
+    Form = Callable[[t.Any], str]
+
 logger = logging.getLogger(__name__)
+SHOWN: t.Final[int] = 4
+CUTOFF: t.Final[float] = 0.6
 PARALLEL: t.Final[re.Pattern[str]] = re.compile(
     r'KamikiError: (?:File "(?P<file>.+?)"(?:, line (?P<line>[0-9]+))?: )?'
     r"(?P<message>.*)"
@@ -45,30 +56,165 @@ def place(file: str, line: int) -> str:
     return f'File "{file}"' + (f", line {line}" if line else "")
 
 
-def one_of(names: t.Iterable[str], got: object) -> str:
-    """Return the message for a name that is not one of some names.
+def option(name: str) -> str:
+    """Return an option as rST writes it, for example `:width:`."""
+    return f":{name}:"
 
-    :param names: The names that are correct.
+
+def below(file: str, line: int) -> Iterator[tuple[int, str]]:
+    """Give each line of the options and arguments of a directive.
+
+    :param file: The file of the directive.
+    :param line: The line of the directive.
+    :return: The number and the text of each line below it, up to the
+        first blank line or a line that is not indented more.
+    """
+    head = linecache.getline(file, line)
+    indent = len(head) - len(head.lstrip())
+    number = line + 1
+    while (text := linecache.getline(file, number)).strip():
+        if len(text) - len(text.lstrip()) <= indent:
+            return
+        yield number, text.rstrip("\n")
+        number += 1
+
+
+def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
+    """Return the line of an option below its directive.
+
+    :param file: The file of the directive.
+    :param line: The line of the directive.
+    :param name: The option, for example `width`.
+    :param last: Whether to find the last line of the option, for an
+        option that is given twice.
+    :return: The line of the option, else `line`.
+    """
+    found = line
+    for number, text in below(file, line):
+        if text.lstrip().startswith(option(name)):
+            found = number
+            if not last:
+                break
+    return found
+
+
+def listed(
+    names: t.Iterable[t.Any], form: Form = repr, got: object = None
+) -> str:
+    """Return names as one list, for example `'a', 'b' or 'c'`.
+
+    A list of more than `SHOWN` names shows that many and the number
+    of the others, for example `a, b, c, d and 6 more`.
+
+    :param names: The names, in the order of the list.
+    :param form: How each name is written: `repr` for conf.py, `str`
+        for rST and `option` for the options of a directive.
+    :param got: The name that was given. A long list then shows the
+        names that are closest to it.
+    """
+    names = list(names)
+    if len(names) > SHOWN:
+        if isinstance(got, str):
+            names.sort(
+                key=lambda name: (
+                    -difflib.SequenceMatcher(None, got, str(name)).ratio()
+                )
+            )
+        more = len(names) - SHOWN
+        return f"{', '.join(map(form, names[:SHOWN]))} and {more} more"
+    *first, last = map(form, names)
+    return f"{', '.join(first)} or {last}" if first else last
+
+
+def either(names: list[t.Any], form: Form = repr, got: object = None) -> str:
+    """Return names for the expected part of a message.
+
+    :param names: The names that are correct, in the order of the
+        list.
+    :param form: How each name is written, as in `listed`.
+    :param got: The name that was given, as in `listed`.
+    :return: For example `either 'a', 'b' or 'c'`, or a long list as
+        `listed` gives it.
+    """
+    text = listed(names, form, got)
+    return f"either {text}" if 1 < len(names) <= SHOWN else text
+
+
+def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
+    """Return the message for a value that is not one of some values.
+
+    :param names: The values that are correct, in the order of the
+        list.
+    :param got: The value that was given.
+    :param form: How each value is written, as in `listed`.
+    :return: The message, with the closest value if one is near, for
+        example `expected either 'a' or 'b', got 'bb' instead; did you
+        mean 'b'?`.
+    """
+    names = list(names)
+    return (
+        f"expected {either(names, form, got)}, got {form(got)} instead"
+        f"{suggestion(got, names, form)}"
+    )
+
+
+def unknown(
+    kind: str,
+    got: str,
+    names: t.Iterable[str],
+    form: Form = repr,
+    fix: str | None = None,
+    cutoff: float = CUTOFF,
+) -> str:
+    """Return the message for a name that a container does not have.
+
+    Up to `SHOWN` names go in the expected part. For more names, the
+    message names the kind, and the closest names follow when no name
+    is near.
+
+    :param kind: What the container takes, for example `a valid
+        value`.
     :param got: The name that was given.
-    :return: The message, with the closest name if one is near, for
-        example `expected one of 'a', 'b', got 'c'; did you mean 'b'?`.
+    :param names: The names of the container.
+    :param form: How each name is written, as in `listed`.
+    :param fix: What follows when no name is near. `None` lists the
+        names of one container. A large set gives a fix or nothing.
+    :param cutoff: How near a name must be for a suggestion, as in
+        `suggestion`.
+    :return: For example `expected a valid value, got algn instead;
+        did you mean align?`.
     """
     names = sorted(names)
-    listed = ", ".join(map(repr, names))
-    return f"expected one of {listed}, got {got!r}{suggestion(got, names)}"
+    hint = suggestion(got, names, form, cutoff)
+    if 0 < len(names) <= SHOWN:
+        kind = either(names, form, got)
+        hint = hint or fix or ""
+    elif not hint and fix is not None:
+        hint = fix
+    elif not hint and names:
+        hint = f"; it takes {listed(names, form, got)}"
+    return f"expected {kind}, got {form(got)} instead{hint}"
 
 
-def suggestion(got: object, names: t.Iterable[str]) -> str:
+def suggestion(
+    got: object,
+    names: t.Iterable[str],
+    form: Form = repr,
+    cutoff: float = CUTOFF,
+) -> str:
     """Return the closest name as a question, or nothing.
 
     :param got: The name that was given.
     :param names: The names that are correct.
+    :param form: How the name is written, as in `listed`.
+    :param cutoff: How near a name must be, from 0 to 1, as `difflib`
+        measures it.
     :return: For example `; did you mean 'b'?`, or an empty text.
     """
     if isinstance(got, str) and (
-        near := difflib.get_close_matches(got, list(names), 1)
+        near := difflib.get_close_matches(got, list(names), 1, cutoff)
     ):
-        return f"; did you mean {near[0]!r}?"
+        return f"; did you mean {form(near[0])}?"
     return ""
 
 

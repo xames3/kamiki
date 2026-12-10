@@ -38,7 +38,7 @@ from kamiki.machinery.config import path
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import MACHINERY
 from kamiki.machinery.events import place_of
 
@@ -96,7 +96,9 @@ def env_version(version: str) -> int:
         number.
     """
     if not (found := VERSION.match(version)):
-        raise KamikiError(f"expected a version with numbers, got {version!r}")
+        raise KamikiError(
+            f"expected a version with numbers, got {version!r} instead"
+        )
     major, minor, patch = (int(part or 0) for part in found.groups())
     return major * 1_000_000 + minor * 1_000 + patch
 
@@ -133,7 +135,7 @@ def load(app: Sphinx) -> bool:
         if loads.get(name, True):
             raise KamikiError(
                 f"{enabled.where}: expected a plugin that is off by default,"
-                f" got {name!r}",
+                f" got {name!r} instead",
                 *enabled.place,
             )
     active = {
@@ -212,15 +214,15 @@ def check_lists(
         for name in each.names:
             if name not in installed:
                 raise KamikiError(
-                    f"{each.where}: expected an installed plugin, got"
-                    f" {name!r}{suggestion(name, installed)}",
+                    f"{each.where}: "
+                    + unknown("an installed plugin", name, installed, fix=""),
                     *each.place,
                 )
     for name in enabled.names:
         if name in disabled.names:
             raise KamikiError(
-                f"{enabled.where}: expected {name!r} in one list, got it in"
-                f" {disabled.where} too",
+                f"{enabled.where}: expected {name!r} in one list, got both"
+                " lists instead",
                 *enabled.place,
             )
 
@@ -240,7 +242,7 @@ def load_module(
     if point.attr:
         raise KamikiError(
             f"plugin {name!r}: expected a module in the entry point, got"
-            f" {point.value!r}"
+            f" {point.value!r} instead"
         )
     off = f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
     try:
@@ -251,7 +253,8 @@ def load_module(
         ) from None
     except Exception as error:
         raise KamikiError(
-            f"plugin {name!r} failed at import: {error}; {off}"
+            f"plugin {name!r}: expected an import with no error, got"
+            f" {type(error).__name__}: {error} instead; {off}"
         ) from error
 
 
@@ -305,8 +308,8 @@ def agreed(owners: dict[str, str | None]) -> dict[str, bool]:
             if plugin is None:
                 if not cls.spec.load and not is_machinery(cls):
                     raise KamikiError(
-                        f"{cls.__name__}: expected load = True, got"
-                        " load = False; only a plugin can start off",
+                        f"{cls.__name__}: expected load = True on a class of"
+                        " the site, got load = False instead",
                         *cls.spec.place,
                     )
                 continue
@@ -314,8 +317,7 @@ def agreed(owners: dict[str, str | None]) -> dict[str, bool]:
             if cls.spec.load != first.spec.load:
                 raise KamikiError(
                     f"{cls.__name__}: expected load = {first.spec.load} as"
-                    f" in {path(first)}, got load = {cls.spec.load}; all"
-                    f" classes of the plugin {plugin} must agree",
+                    f" in {path(first)}, got load = {cls.spec.load} instead",
                     *cls.spec.place,
                 )
     return {plugin: cls.spec.load for plugin, cls in loads.items()}
@@ -340,12 +342,12 @@ def refuse_subclass(
         plugin.
     """
     bases = chain(cls)
-    for parent, child in itertools.pairwise(bases):
+    for _parent, child in itertools.pairwise(bases):
         if plugin_of(child, installed) != plugin:
             raise KamikiError(
                 f"{child.__name__}: expected a subclass of a class of an"
-                f" active plugin, got {path(parent)}; plugin {plugin!r} is"
-                " off",
+                f" active plugin, got one of plugin {plugin!r} instead, which"
+                " is off",
                 *child.spec.place,
             )
 
@@ -381,8 +383,7 @@ def setup_of(
     """
     if (own := vars(module).get("setup")) and own.__module__ != __name__:
         raise KamikiError(
-            f"plugin {point.name!r}: expected no setup(), got one; the"
-            " machinery makes it from the classes",
+            f"plugin {point.name!r}: expected no setup(), got one instead",
             *place_of(own),
         )
     version = t.cast("importlib.metadata.Distribution", point.dist).version

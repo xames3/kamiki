@@ -1,0 +1,54 @@
+{#
+Kamiki Layout
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 10 December 2026
+
+The shell of each page.
+#}
+<!DOCTYPE html>
+<html lang="{{ (language or 'en')|replace('_', '-') }}"
+      data-content_root="{{ content_root }}">
+    <head>
+        <meta charset="utf-8" />
+        {%- if 'name="viewport"' not in metatags %}
+            <meta name="viewport"
+                  content="width=device-width, initial-scale=1" />
+        {%- endif %}
+        {%- for km_script in kamiki.head %}
+            <script>
+                {{ km_script }}
+            </script>
+        {%- endfor %}
+        {{ metatags }}
+        {# djlint:off H023 #}
+        {%- block htmltitle %}
+            <title>
+                {{- title|striptags|e if title }}
+                {{- titlesuffix -}}
+            </title>
+        {%- endblock htmltitle %}
+        {# djlint:on #}
+        {%- for km_font in ["inter-opsz", "geist-mono"] %}
+            <link rel="preload"
+                  href="{{ pathto('_static/fonts/' + km_font + '.woff2', 1)|e }}"
+                  as="font"
+                  type="font/woff2"
+                  crossorigin />
+        {%- endfor %}
+        {%- for css in css_files %}{{ css_tag(css) }}{%- endfor %}
+        {%- block extrahead %}
+        {%- endblock extrahead %}
+    </head>
+    <body class="km-body">
+        <a href="#km-content"
+           class="km-shell__skip-link">{{ _("Skip to content") }}</a>
+        {%- block body %}
+        {%- endblock body %}
+        {%- block scripts %}
+            {%- for js in script_files %}{{ js_tag(js) }}{%- endfor %}
+        {%- endblock scripts %}
+    </body>
+</html>

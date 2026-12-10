@@ -42,15 +42,32 @@ All other names keep the form of docutils.
 
 docutils writes a mistake in rST as a message in the page and
 continues. The machinery stops the build at the first error.
+
+A text in a template is translated with `_` and `ngettext`. A text
+with keywords is formatted, and each value is escaped in a `.jinja`
+template. `ngettext` always gives `num`::
+
+    {{ _("By %(name)s", name=kamiki.directive.author) }}
+    {{ ngettext("%(num)d min read", "%(num)d mins read", minutes) }}
+
+The filter `km_classes` joins class names with one space and drops
+the empty ones::
+
+    <div class="{{ [bem(align), classes]|km_classes }}">
 """
 
+import ast
+import difflib
 import logging
+import os.path as p
 import re
 import types
 import typing as t
+from encodings.aliases import aliases
 
 import jinja2
 import markupsafe
+from docutils import languages
 from docutils import nodes
 from docutils.parsers.rst import Directive as DocutilsDirective
 from docutils.parsers.rst import directives
@@ -58,26 +75,36 @@ from docutils.parsers.rst import roles
 from docutils.transforms import Transform
 from docutils.utils import Reporter
 from sphinx.jinja2glue import BuiltinTemplateLoader
+from sphinx.locale import get_translator
 
 from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import plugins
+from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
-from kamiki.machinery.config import disabled_note
+from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
+from kamiki.machinery.config import line_of
 from kamiki.machinery.config import off_groups
 from kamiki.machinery.config import page_of
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.errors import suggestion
+from kamiki.machinery.errors import below
+from kamiki.machinery.errors import either
+from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import option
+from kamiki.machinery.errors import option_line
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Iterable
 
+    from jinja2.runtime import Context
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
     from sphinx.config import Config as SphinxConfig
@@ -86,6 +113,9 @@ if t.TYPE_CHECKING:
 
 SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
+PACKAGE: t.Final[str] = p.dirname(p.dirname(__file__))
+THEME: t.Final[str] = p.join(PACKAGE, "theme")
+LOCALE: t.Final[str] = p.join(PACKAGE, "locale")
 WORDS: t.Final[str] = r"[a-z0-9]+(?:-[a-z0-9]+)*"
 BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
     rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
@@ -96,6 +126,62 @@ UNKNOWN: t.Final[re.Pattern[str]] = re.compile(
     r"Unknown (?P<kind>directive|interpreted text role)(?: type)?"
     r' "(?P<name>.+)"\.'
 )
+ERROR_IN: t.Final[re.Pattern[str]] = re.compile(
+    r'Error in "(?P<name>[^"]+)" directive: (?P<why>.*)'
+)
+OPTION_VALUE: t.Final[re.Pattern[str]] = re.compile(
+    r'invalid option value: \(option: "(?P<option>[^"]+)"; value:'
+    r" (?P<value>None|'(?:[^'\\]|\\.)*'|\"(?:[^\"\\]|\\.)*\")\)"
+    r" (?P<why>.*)"
+)
+UNKNOWN_OPTION: t.Final[re.Pattern[str]] = re.compile(
+    r'unknown option: "(?P<option>[^"]+)"'
+)
+DUPLICATE: t.Final[re.Pattern[str]] = re.compile(
+    r'invalid option data: duplicate option "(?P<option>[^"]+)"'
+)
+CONTENT: t.Final[re.Pattern[str]] = re.compile(
+    r'Content block expected for the "(?P<name>[^"]+)" directive; none'
+    r" found\."
+)
+COUNTS: t.Final[tuple[tuple[re.Pattern[str], str], ...]] = (
+    (re.compile(r"([0-9]+) argument\(s\) required, ([0-9]+) supplied"), ""),
+    (
+        re.compile(
+            r"maximum ([0-9]+) argument\(s\) allowed, ([0-9]+) supplied"
+        ),
+        "at most ",
+    ),
+)
+CHOICES: t.Final[re.Pattern[str]] = re.compile(r"choose from (?P<values>.*)")
+QUOTED: t.Final[re.Pattern[str]] = re.compile(r'"([^"]*)"')
+ENCODING: t.Final[str] = "a known encoding"
+LENGTH: t.Final[str] = "a length such as"
+DOCUTILS: t.Final[str] = "docutils.parsers.rst.directives."
+CONVERTERS: t.Final[dict[str, str]] = {
+    f"{DOCUTILS}flag": "no value",
+    f"{DOCUTILS}unchanged_required": "a value",
+    f"{DOCUTILS}path": "a value",
+    f"{DOCUTILS}uri": "a value",
+    f"{DOCUTILS}nonnegative_int": "0 or more",
+    "sphinx.directives.optional_int": "0 or more",
+    f"{DOCUTILS}positive_int": "1 or more",
+    f"{DOCUTILS}positive_int_list": "whole numbers of 1 or more such as 1 3",
+    f"{DOCUTILS}percentage": "a percentage such as 50 or 50%",
+    f"{DOCUTILS}length_or_unitless": f"{LENGTH} 200 or 10em",
+    f"{DOCUTILS}length_or_percentage_or_unitless": f"{LENGTH} 300px or 50%",
+    f"{DOCUTILS}class_option": "a class name such as wide-image",
+    f"{__name__}.classes": "a class name such as wide-image",
+    f"{DOCUTILS}encoding": ENCODING,
+    f"{DOCUTILS}single_char_or_unicode": (
+        "a character or a Unicode code such as * or U+2022"
+    ),
+    f"{DOCUTILS}single_char_or_whitespace_or_unicode": (
+        "a character or a Unicode code such as * or U+2022"
+    ),
+    "builtins.int": "a whole number such as 1 or 10",
+    "builtins.float": "a number such as 0.5 or 2",
+}
 LISTED: t.Final[re.Pattern[str]] = re.compile(
     r"^\s*- `([\w-]+)`:", re.MULTILINE
 )
@@ -191,7 +277,7 @@ class BEM:
         if self.element:
             raise KamikiError(
                 f"{self}.{name}: expected an element of a block, got an"
-                " element of an element"
+                " element of an element instead"
             )
         if (found := self._elements.get(name)) is None:
             found = self._elements[name] = BEM(
@@ -200,9 +286,13 @@ class BEM:
         return found
 
     def __call__(self, *modifiers: str) -> str:
-        """Return the name and the name with each modifier."""
+        """Return the name and the name with each modifier.
+
+        An empty modifier adds nothing, so `bem(self.align)` is
+        `km-byline` when `align` is empty.
+        """
         return " ".join(
-            (str(self), *(f"{self}--{each}" for each in modifiers))
+            (str(self), *(f"{self}--{each}" for each in modifiers if each))
         )
 
     def __str__(self) -> str:
@@ -235,8 +325,7 @@ class Values(types.SimpleNamespace):
             raise AttributeError(name)
         names = [each for each in vars(self) if not each.startswith("_")]
         raise KamikiError(
-            f"{self._path}.{name}: expected a Kamiki value, got an unknown"
-            f" name{suggestion(name, names)}"
+            f"{self._path}: {unknown('a valid value', name, names, str)}"
         )
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
@@ -254,8 +343,11 @@ class Namespace:
     :param doctree: The page, or `None` for a page without a doctree.
     :param uses: The values of one use of a directive or a role, as
         `directive` or `role`, for its template.
+    :cvar head: The text of each head script, in its order. The
+        machinery sets it one time for each build.
     """
 
+    head: tuple[str, ...] = ()
     _pagename: str
     _doctree: nodes.document | None
 
@@ -276,12 +368,14 @@ class Namespace:
         if plugin := off_groups.get(name):
             raise KamikiError(
                 f"{NAME}.{name}: expected a group of an active plugin, got"
-                f" one for plugin {plugin!r}, which is off"
+                f" one of plugin {plugin!r} instead, which is off"
             )
         if (cls := groups.get(name)) is None:
             raise KamikiError(
-                f"{NAME}.{name}: expected a Kamiki group, got an unknown"
-                f" name{suggestion(name, groups)}{disabled_note()}"
+                f"{NAME}: "
+                + unknown(
+                    "a valid Kamiki group", name, groups, str, disabled_fix()
+                )
             )
         found = page_of(cls, self._pagename, self._doctree)
         names = [*cls.spec.values]
@@ -319,9 +413,39 @@ def add_namespace(
     context[NAME] = Namespace(pagename, doctree)
 
 
+def add_theme(app: Sphinx) -> None:
+    """Give Sphinx the theme of Kamiki and its catalogue.
+
+    The theme and the extension work only together, so conf.py sets
+    both::
+
+        extensions = ["kamiki"]
+        html_theme = "kamiki"
+
+    Sphinx loads the extension for `html_theme = "kamiki"` alone, so
+    this stops that site with a clear error.
+
+    :param app: The Sphinx application.
+    :raises KamikiError: For the theme without the extension.
+    """
+    if NAME not in app.config.extensions:
+        conf_py = p.join(app.confdir, "conf.py")
+        raise KamikiError(
+            f"extensions: expected {NAME!r} in it, got"
+            f" {app.config.extensions!r} instead",
+            conf_py,
+            line_of(conf_py, "extensions"),
+        )
+    app.add_html_theme(NAME, THEME)
+    app.add_message_catalog("sphinx", LOCALE)
+
+
 @events.on("builder-inited", html=True)
 def bridge(app: Sphinx) -> None:
-    """Add the template folder of each active plugin to Sphinx.
+    """Make the template bridge of Sphinx ready for Kamiki.
+
+    It adds the template folder of each active plugin, the escape by
+    name, the translations of Kamiki and the filter `km_classes`.
 
     :param app: The Sphinx application. The folders come after the
         site `templates_path`, so a site template replaces a plugin
@@ -338,7 +462,65 @@ def bridge(app: Sphinx) -> None:
     )
     loaders = t.cast("list[jinja2.BaseLoader]", templates.loaders)
     loaders.insert(templates.templatepathlen, loader)
-    templates.environment.autoescape = escapes
+    environment = templates.environment
+    environment.autoescape = escapes
+    translator = get_translator()
+    environment.install_gettext_callables(  # type: ignore[attr-defined]
+        gettext,
+        ngettext,
+        newstyle=False,
+        pgettext=translator.pgettext,
+        npgettext=translator.npgettext,
+    )
+    environment.filters["km_classes"] = joined
+
+
+def formatted(context: Context, text: str, values: dict[str, t.Any]) -> str:
+    """Return a translated text, formatted when it has values.
+
+    :param context: The context of the template. In a `.jinja`
+        template, each value is escaped.
+    :param text: The translated text.
+    :param values: The keywords of the call.
+    :return: The text with the values, or the text as it is when there
+        are none, so `_("100% sure")` stays correct.
+    """
+    if not values:
+        return text
+    if context.eval_ctx.autoescape:
+        return markupsafe.Markup(text) % values  # noqa: S704
+    return text % values
+
+
+@jinja2.pass_context
+def gettext(context: Context, text: str, **values: t.Any) -> str:
+    """Translate a text, and format it with its keywords."""
+    return formatted(context, get_translator().gettext(text), values)
+
+
+@jinja2.pass_context
+def ngettext(
+    context: Context, one: str, more: str, num: int, **values: t.Any
+) -> str:
+    """Translate a text for a number, and format it with `num`."""
+    text = get_translator().ngettext(one, more, num)
+    return formatted(context, text, {"num": num, **values})
+
+
+def joined(names: Iterable[t.Any]) -> str:
+    """Join class names with one space, and drop the empty ones.
+
+    :param names: Names, and lists of names, for example
+        `[bem("center"), classes]`.
+    :return: For example `km-byline km-byline--center km-text--lead`.
+    """
+    found: list[str] = []
+    for each in names:
+        if isinstance(each, list | tuple):
+            found += map(str, each)
+        elif each:
+            found.append(str(each))
+    return " ".join(each for each in found if each)
 
 
 def bridged(builder: Builder) -> BuiltinTemplateLoader:
@@ -351,9 +533,8 @@ def bridged(builder: Builder) -> BuiltinTemplateLoader:
     templates = getattr(builder, "templates", None)
     if not isinstance(templates, BuiltinTemplateLoader):
         raise KamikiError(
-            "expected the template bridge of Sphinx, got"
-            f" {type(templates).__name__}; Kamiki renders its templates"
-            " through it"
+            "template_bridge: expected the template bridge of Sphinx, got"
+            f" {type(templates).__name__} instead"
         )
     return templates
 
@@ -458,7 +639,7 @@ class Markup(Config, abstract=True):
         if not NAMES.fullmatch(name):
             raise KamikiError(
                 f"{cls.__name__}: expected a {kind} name in lowercase words"
-                f" between hyphens, got {name!r}",
+                f" between hyphens, got {name!r} instead",
                 *spec.place,
             )
         parent = parent_of(cls)
@@ -493,39 +674,42 @@ class Markup(Config, abstract=True):
         """Return the Sphinx configuration, also when Sphinx writes."""
         return self._app.config
 
-    def fail(self, message: str) -> t.NoReturn:
-        """Stop the build at the line of the use.
+    def fail(self, message: str, at: str = "") -> t.NoReturn:
+        """Stop the build at the line of the use, or of its option.
 
         A directive stops the build for an input that it refuses::
 
             if self.scheme == "chevron" and self.fa_icon:
-                self.fail(":fa-icon: expected no icon with chevron")
+                self.fail(":fa-icon: expected no icon", "fa-icon")
 
         :param message: The message, without the name of the use.
+        :param at: The option that is wrong, if there is one. The error
+            then shows the line of the option.
         :raises KamikiError: Always.
         """
         source, line = self.get_source_info()
-        raise KamikiError(f"{self.name}: {message}", source or "", line or 0)
+        source, line = source or "", line or 0
+        if at and source:
+            line = option_line(source, line, at)
+        raise KamikiError(f"{self.name}: {message}", source, line)
 
-    def read(self, option: str, text: str | None) -> t.Any:
+    def read(self, name: str, text: str | None) -> t.Any:
         """Read the text of an option with the contract of its value.
 
-        :param option: The name of the option, for example `max-tries`.
+        :param name: The name of the option, for example `max-tries`.
         :param text: The text of the option.
         :return: The checked value.
         :raises KamikiError: For an unknown option, or a value that its
             contract refuses.
         """
         known = self.spec.options
-        if option not in known:
-            self.fail(
-                f":{option}: expected an option of the {self._kind}, got an"
-                f" unknown name{suggestion(option, [*self._common, *known])}"
-            )
+        if name not in known:
+            names = [*self._common, *known]
+            self.fail(unknown("a valid option", name, names, option), name)
         try:
-            return self.spec.values[known[option]].parse(text)
+            return self.spec.values[known[name]].parse(text)
         except (TypeError, ValueError) as error:
-            self.fail(f":{option}: {error}")
+            self.fail(f"{option(name)} {error}", name)
 
 
 def documented(cls: type[Markup]) -> None:
@@ -538,13 +722,15 @@ def documented(cls: type[Markup]) -> None:
     """
     text = next((base.__doc__ for base in cls.__mro__ if base.__doc__), "")
     block = text.partition("Options::")[2].split("::\n", 1)[0]
-    listed = set(LISTED.findall(block))
-    if listed != set(expected := [*cls._common, *cls.spec.options]):
-        raise KamikiError(
-            f"{cls.__name__}: expected the docstring to list"
-            f" {sorted(expected)}, got {sorted(listed)}",
-            *cls.spec.place,
-        )
+    given = set(LISTED.findall(block))
+    expected = {*cls._common, *cls.spec.options}
+    if missing := sorted(expected - given):
+        message = f"expected {option(missing[0])} in it, got none instead"
+    elif extra := sorted(given - expected):
+        message = f"expected only its options, got {option(extra[0])} instead"
+    else:
+        return
+    raise KamikiError(f"{cls.__name__}: docstring: {message}", *cls.spec.place)
 
 
 class Registered(t.NamedTuple):
@@ -590,8 +776,9 @@ def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
         owner = f"a {kind} of {path(other.cls)}"
     if owner:
         raise KamikiError(
-            f"{cls.__name__}: {name!r} is already {owner} and can't be"
-            f' used; give the class another name or set {kind} = "..."',
+            f"{cls.__name__}: expected a {kind} name that is free, got"
+            f" {name!r} instead, which is {owner}; give the class another"
+            f' name or set {kind} = "..."',
             *cls.spec.place,
         )
     root = plugins.chain(cls)[0].spec.name
@@ -613,7 +800,7 @@ def check_templates(app: Sphinx) -> None:
             if renders and not has(app.builder, template):
                 raise KamikiError(
                     f"{cls.__name__}: expected the template {template!r},"
-                    " got none",
+                    " got none instead",
                     *cls.spec.place,
                 )
 
@@ -744,26 +931,93 @@ def stop_on_errors(doctree: nodes.document) -> None:
     ):
         if message["level"] >= Reporter.ERROR_LEVEL:
             stopped.stopped = True
-            raise KamikiError(
-                restated(message.children[0].astext()),
-                message.get("source") or doctree["source"],
-                message.get("line") or 0,
-            )
+            source = message.get("source") or doctree["source"]
+            text, line = restated(message, source, doctree)
+            raise KamikiError(text, source, line)
 
 
-def restated(text: str) -> str:
+def restated(
+    message: nodes.system_message, source: str, doctree: nodes.document
+) -> tuple[str, int]:
     """Return a message of docutils in the form of Kamiki.
 
-    :param text: The message, for example `Unknown directive type
+    An error in an option points to the line of the option::
+
+        figure: :align: expected either left, center or right, got
+        centre instead; did you mean center?
+
+    :param message: The message, for example `Unknown directive type
         "byline".`
-    :return: The message on one line. For the name of a directive or a
-        role of a plugin that is off, it names the plugin.
+    :param source: The file of the message.
+    :param doctree: The page.
+    :return: The message on one line and its line. A message that
+        Kamiki does not know keeps the words of docutils.
     """
-    if not (found := UNKNOWN.fullmatch(text.strip())):
-        flat = " ".join(text.split()).rstrip(".")
-        return flat[:1].lower() + flat[1:]
-    kind = "directive" if found["kind"] == "directive" else "role"
-    name = found["name"]
+    line = message.get("line") or 0
+    text = " ".join(message.children[0].astext().split())
+    if found := UNKNOWN.fullmatch(text):
+        return unknown_markup(found["kind"], found["name"]), line
+    if found := CONTENT.fullmatch(text):
+        return (
+            f"{found['name']}: expected content, got none instead; indent it"
+            " below the directive, after a blank line"
+        ), line
+    if not (found := ERROR_IN.fullmatch(text)):
+        return lowered(text), line
+    name, why = found["name"], found["why"].removesuffix(".")
+    if found := OPTION_VALUE.fullmatch(why):
+        spec = options_of(name, doctree)
+        given = found["option"]
+        return f"{name}: {option(given)} " + refused(
+            spec.get(given), given_value(found["value"]), found["why"]
+        ), option_line(source, line, given)
+    if found := UNKNOWN_OPTION.fullmatch(why):
+        given = found["option"]
+        names = options_of(name, doctree)
+        return f"{name}: " + unknown(
+            "a valid option", given, names, option
+        ), option_line(source, line, given)
+    if found := DUPLICATE.fullmatch(why):
+        given = found["option"]
+        return (
+            f"{name}: {option(given)} expected once, got twice instead",
+            option_line(source, line, given, last=True),
+        )
+    if why == "invalid option block" and (loose := not_options(source, line)):
+        return (
+            f'{name}: expected each option as ":name: value", got'
+            f' "{loose[0]}" instead'
+        ), loose[1]
+    if why == "no content permitted":
+        return (
+            f"{name}: expected no content, got something instead; remove"
+            " the indented text or change its indent"
+        ), line
+    for pattern, expected in COUNTS:
+        if found := pattern.fullmatch(why):
+            count, got = found.groups()
+            noun = "argument" if count == "1" else "arguments"
+            return (
+                f"{name}: expected {expected}{count} {noun}, got {got} instead"
+            ), line
+    return f"{name}: {lowered(why)}", line
+
+
+def lowered(text: str) -> str:
+    """Return a text without its final point and with a lower start."""
+    text = text.removesuffix(".")
+    return text[:1].lower() + text[1:]
+
+
+def unknown_markup(kind: str, name: str) -> str:
+    """Return the message for an unknown directive or role.
+
+    :param kind: `directive` or `interpreted text role`.
+    :param name: The name, as the page writes it.
+    :return: For a name of a plugin that is off, the message names the
+        plugin. Else it gives the closest known name.
+    """
+    kind = "directive" if kind == "directive" else "role"
     for group, plugin in off_groups.items():
         cls = config.classes[group]
         if issubclass(cls, Markup) and (cls._kind, cls.spec.name) == (
@@ -771,7 +1025,88 @@ def restated(text: str) -> str:
             name,
         ):
             return (
-                f"{name}: expected a {kind} of an active plugin, got one for"
-                f" plugin {plugin!r}, which is off"
+                f"{name}: expected a {kind} of an active plugin, got one of"
+                f" plugin {plugin!r} instead, which is off"
             )
-    return f"{name}: expected a {kind}, got an unknown name{disabled_note()}"
+    module = directives if kind == "directive" else roles
+    names = [
+        *getattr(module, f"_{kind}_registry", {}),
+        *getattr(module, f"_{kind}s", {}),
+    ]
+    form = str if kind == "directive" else option
+    return f"{kind}: " + unknown(
+        f"a known {kind}", name, set(names), form, disabled_fix(), NEAR
+    )
+
+
+def options_of(name: str, doctree: nodes.document) -> dict[str, t.Any]:
+    """Return the options of a directive, or none when it is unknown.
+
+    :param name: The name of the directive, as the page writes it.
+    :param doctree: The page.
+    """
+    english: t.Any = languages.get_language("en")
+    found, _ = directives.directive(name, english, doctree)
+    return dict(getattr(found, "option_spec", None) or {})
+
+
+def given_value(text: str) -> str:
+    """Return an option value of a docutils message as rST wrote it.
+
+    :param text: The value as docutils writes it, for example `'wide'`
+        or `None`.
+    :return: The value, or `none` for no value.
+    """
+    value = ast.literal_eval(text)
+    return (
+        value.strip() if isinstance(value, str) and value.strip() else ("none")
+    )
+
+
+def refused(converter: t.Any, got: str, why: str) -> str:
+    """Return what an option expected and what it got.
+
+    :param converter: The function of docutils that reads the option.
+    :param got: The value, as rST wrote it.
+    :param why: The words of docutils.
+    :return: For example `expected a length such as 300px or 50%, got
+        wide instead`.
+    """
+    if found := CHOICES.search(why):
+        values = QUOTED.findall(found["values"])
+        if got == "none":
+            return f"expected {either(values, str)}, got none instead"
+        return one_of(values, got, str)
+    name = f"{getattr(converter, '__module__', '')}." + getattr(
+        converter, "__qualname__", ""
+    )
+    if (expected := CONVERTERS.get(name)) is None:
+        return lowered(why)
+    hint = encoding(got) if expected == ENCODING else ""
+    return f"expected {expected}, got {got} instead{hint}"
+
+
+def encoding(got: str) -> str:
+    """Return the closest known encoding as a question, or nothing."""
+    names = {**{each: each for each in aliases.values()}, **aliases}
+    near = difflib.get_close_matches(got.lower(), list(names), 1)
+    if not near:
+        return ""
+    return f"; did you mean {names[near[0]].replace('_', '-')}?"
+
+
+def not_options(source: str, line: int) -> tuple[str, int] | None:
+    """Return the first line among the options that is not an option.
+
+    :param source: The file of the directive.
+    :param line: The line of the directive.
+    :return: The text and the line, or `None` when it is not found.
+    """
+    indent = None
+    for number, text in below(source, line):
+        size = len(text) - len(text.lstrip())
+        if text.lstrip().startswith(":"):
+            indent = size
+        elif indent is not None and size <= indent:
+            return text.strip(), number
+    return None

@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 09 December 2026
+Last updated on: 10 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, its docstring lists each option, and each
@@ -106,7 +106,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         if own is not None:
             raise KamikiError(
                 f"{cls.__name__}: expected the options as contracts, got an"
-                " option_spec",
+                " option_spec instead",
                 *cls.spec.place,
             )
         cls.option_spec = templates.Options(

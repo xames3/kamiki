@@ -18,6 +18,8 @@ import functools
 import typing as t
 
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
@@ -55,7 +57,7 @@ class Handler(t.NamedTuple):
         """
         if self.event not in app.events.events:
             raise KamikiError(
-                f"expected a Sphinx event, got {self.event!r}",
+                unknown("a valid Sphinx event", self.event, app.events.events),
                 *place_of(self.function),
             )
         if self.html:
@@ -89,8 +91,8 @@ def on[F: Callable[..., t.Any]](
     def declare(function: F) -> F:
         if html and event == "config-inited":
             raise KamikiError(
-                "expected no html=True on 'config-inited', got it; the"
-                " builder does not exist yet",
+                "expected html=True on an event after 'config-inited', got"
+                " html=True on 'config-inited' instead",
                 *place_of(function),
             )
         if not (
@@ -98,7 +100,7 @@ def on[F: Callable[..., t.Any]](
         ):
             raise KamikiError(
                 "expected @on on a method of a plugin class, got the"
-                f" function {function.__name__!r}",
+                f" function {function.__name__} instead",
                 *place_of(function),
             )
         handlers[function] = Handler(function, event, priority, html)
@@ -155,6 +157,5 @@ def refuse_builder(app: Sphinx) -> None:
     """
     if (name := app.builder.name) not in BUILDERS:
         raise KamikiError(
-            f"expected the {', '.join(BUILDERS[:-1])} or {BUILDERS[-1]}"
-            f" builder, got {name!r}; Kamiki writes web pages only"
+            f"builder: expected {listed(BUILDERS, str)}, got {name} instead"
         )

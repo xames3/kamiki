@@ -32,7 +32,12 @@ import typing as t
 from urllib.parse import urlsplit
 
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import unknown
+
+if t.TYPE_CHECKING:
+    from kamiki.machinery.errors import Form
 
 RESERVED: t.Final[frozenset[str]] = frozenset(
     (
@@ -127,18 +132,39 @@ ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
 
 
 class ItemError(ValueError):
-    """A wrong value of one key of a dict.
+    """A wrong key of a dict, or a wrong value of one key.
 
-    The machinery then shows the line of conf.py that set the key.
+    The machinery then shows the line of conf.py that set the key. The
+    path of a wrong value names its key::
+
+        kamiki.conf.site.license['url']: expected text, got 5 instead
 
     :param key: The key, as the site wrote it.
     :param message: What is wrong.
+    :param unknown: Whether the key itself is wrong, so the path does
+        not name it.
     """
 
-    def __init__(self, key: t.Any, message: object) -> None:
+    def __init__(
+        self, key: t.Any, message: object, *, unknown: bool = False
+    ) -> None:
         """Keep the key and the message."""
-        super().__init__(f"{key!r}: {message}")
+        super().__init__(str(message))
         self.key = key
+        self.unknown = unknown
+
+
+def located(where: str, error: object) -> str:
+    """Return a message with its path, and the key of an `ItemError`.
+
+    :param where: The path of the value, for example
+        `kamiki.conf.site.project`.
+    :param error: What is wrong.
+    :return: For example `kamiki.conf.site.project['author']: ...`.
+    """
+    if isinstance(error, ItemError) and not error.unknown:
+        where = f"{where}[{error.key!r}]"
+    return f"{where}: {error}"
 
 
 class Contract:
@@ -199,18 +225,20 @@ class Contract:
         :raises ValueError: For rules that are not correct together.
         """
         if self.required and self.default is not None:
-            raise ValueError("expected a default or required=True, got both")
+            raise ValueError(
+                "expected a default or required=True, got both instead"
+            )
         if self.inline and self.query:
-            raise ValueError("expected inline or query, got both")
+            raise ValueError("expected inline or query, got both instead")
         if self.config is self.option is self.metadata is False:
             raise ValueError(
-                "expected config, option or metadata, got none of them"
+                "expected config, option or metadata, got none instead"
             )
         for name in ("metadata", "environ"):
             if getattr(self, name) and type(self).parse is Contract.parse:
                 raise TypeError(
                     f"expected a contract with a text form for {name}=True,"
-                    f" got {type(self).__name__}"
+                    f" got {type(self).__name__} instead"
                 )
         if self.default is not None:
             try:
@@ -227,7 +255,8 @@ class Contract:
         """
         if name in RESERVED:
             raise KamikiError(
-                f"expected a name that Kamiki does not reserve, got {name!r}",
+                "expected a name that Kamiki does not reserve, got"
+                f" {name} instead",
                 *self.place,
             )
         self.name = name
@@ -236,10 +265,12 @@ class Contract:
         """Return the contract on its class, else the default."""
         return self if instance is None else self.default
 
-    def check(self, value: t.Any) -> t.Any:
+    def check(self, value: t.Any, form: Form = repr) -> t.Any:
         """Read a value from Python.
 
         :param value: The value, for example from conf.py.
+        :param form: How a value shows in a message: `repr` for
+            Python, `str` for text.
         :return: The value in its immutable form.
         """
         raise NotImplementedError
@@ -251,7 +282,7 @@ class Contract:
         :return: The value in its immutable form.
         :raises ValueError: For a contract that has no text form.
         """
-        raise ValueError(f"expected a value from conf.py, got {text!r}")
+        raise ValueError(f"expected a value from conf.py, got {text} instead")
 
     def override(self, text: str) -> t.Any:
         """Read a value from a `-D` on the command line.
@@ -275,10 +306,12 @@ class Switch(Contract):
         -D kamiki_code_explain_run=0             # command line
     """
 
-    def check(self, value: t.Any) -> bool:
+    def check(self, value: t.Any, form: Form = repr) -> bool:
         """Read True or False."""
         if type(value) is not bool:
-            raise TypeError(f"expected True or False, got {value!r}")
+            raise TypeError(
+                f"expected True or False, got {form(value)} instead"
+            )
         return value
 
     def parse(self, text: str | None) -> bool:
@@ -287,12 +320,12 @@ class Switch(Contract):
             return True
         if text == "false":
             return False
-        raise ValueError(f"expected true or false, got {text!r}")
+        raise ValueError(f"expected true or false, got {text} instead")
 
     def override(self, text: str) -> bool:
         """Read `0` or `1`, as Sphinx reads a switch from a `-D`."""
         if text not in ("0", "1"):
-            raise ValueError(f"expected 0 or 1, got {text!r}")
+            raise ValueError(f"expected 0 or 1, got {text} instead")
         return text == "1"
 
 
@@ -337,46 +370,71 @@ class Number(Contract):
     def verify(self) -> None:
         """Check the kind and the range."""
         if self.kind not in (int, float):
-            raise TypeError(f"expected int or float, got {self.kind!r}")
+            raise TypeError(
+                f"expected int or float, got {self.kind!r} instead"
+            )
         if (
             self.min is not None
             and self.max is not None
             and self.min > self.max
         ):
             raise ValueError(
-                f"expected min up to max, got min={self.min} max={self.max}"
+                f"expected min of max or less, got min={self.min}"
+                f" max={self.max} instead"
             )
         super().verify()
 
-    def check(self, value: t.Any) -> float:
+    def check(self, value: t.Any, form: Form = repr) -> float:
         """Read a number in the range."""
         if type(value) is not int and (
             self.kind is int or type(value) is not float
         ):
-            noun = "a whole number" if self.kind is int else "a number"
-            raise TypeError(f"expected {noun}, got {value!r}")
+            raise TypeError(self.refusal(form(value), form))
         if not math.isfinite(value):
-            raise ValueError(f"expected a finite number, got {value!r}")
-        if (self.min is not None and value < self.min) or (
-            self.max is not None and value > self.max
-        ):
+            raise ValueError(
+                f"expected a finite number, got {form(value)} instead"
+            )
+        if not self.fits(value):
             if self.max is None:
-                expected = f"at least {self.min}"
+                expected = f"{self.min} or more"
             elif self.min is None:
-                expected = f"at most {self.max}"
+                expected = f"{self.max} or less"
             else:
                 expected = f"{self.min} to {self.max}"
-            raise ValueError(f"expected {expected}, got {value!r}")
+            raise ValueError(f"expected {expected}, got {form(value)} instead")
         return self.kind(value)
 
     def parse(self, text: str | None) -> float:
         """Read digits, with a point for a float."""
         value = (text or "").strip()
-        form = INTEGER if self.kind is int else DECIMAL
-        if not form.fullmatch(value):
-            noun = "a whole number" if self.kind is int else "a number"
-            raise ValueError(f"expected {noun}, got {text!r}")
-        return self.check(self.kind(value))
+        pattern = INTEGER if self.kind is int else DECIMAL
+        if not pattern.fullmatch(value):
+            raise ValueError(self.refusal(text or "none", str))
+        return self.check(self.kind(value), str)
+
+    def fits(self, value: float) -> bool:
+        """Return whether a number is in the range."""
+        return (self.min is None or value >= self.min) and (
+            self.max is None or value <= self.max
+        )
+
+    def refusal(self, got: str, form: Form) -> str:
+        """Return the message for a value that is not a number.
+
+        :param got: The value, as the message shows it.
+        :param form: How the examples show.
+        :return: The message, with examples from `min` and `max`, for
+            example `expected a whole number such as 16 or 64, got x
+            instead`.
+        """
+        noun = "a whole number" if self.kind is int else "a number"
+        found = [each for each in (self.min, self.max) if each is not None]
+        for each in (1, 10) if self.kind is int else (0.5, 2):
+            if len(found) < 2 and each not in found and self.fits(each):
+                found.append(each)
+        return (
+            f"expected {noun} such as {listed(found, form)}, got {got} instead"
+        )
 
 
 class Text(Contract):
@@ -406,32 +464,36 @@ class Text(Contract):
     def verify(self) -> None:
         """Check the length."""
         if type(self.max) is not int or self.max < 1:
-            raise ValueError(f"expected max of 1 or more, got {self.max!r}")
+            raise ValueError(
+                f"expected max of 1 or more, got {self.max!r} instead"
+            )
         super().verify()
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the text without the spaces around it."""
         if not isinstance(value, str):
-            raise TypeError(f"expected text, got {value!r}")
+            raise TypeError(f"expected text, got {form(value)} instead")
         text = value.strip()
         if not text:
-            raise ValueError("expected some text, got none")
+            raise ValueError("expected some text, got none instead")
         if len(text) > self.max:
             raise ValueError(
                 f"expected at most {self.max} characters, got {len(text)}"
+                " instead"
             )
         if any(
             char != "\n" and (ord(char) < 32 or 127 <= ord(char) <= 159)
             for char in text
         ):
             raise ValueError(
-                f"expected text without control characters, got {value!r}"
+                "expected text without control characters, got"
+                f" {form(value)} instead"
             )
         return text
 
     def parse(self, text: str | None) -> str:
         """Read the text."""
-        return self.check(text or "")
+        return self.check(text or "", str)
 
 
 class Choice(Contract):
@@ -458,25 +520,28 @@ class Choice(Contract):
     def verify(self) -> None:
         """Check that the words are text and each one is there once."""
         if not self.choices:
-            raise ValueError("expected one or more choices, got none")
+            raise ValueError("expected one or more choices, got none instead")
         for choice in self.choices:
             if not isinstance(choice, str):
-                raise TypeError(f"expected choices of text, got {choice!r}")
-        if len(set(self.choices)) != len(self.choices):
-            raise ValueError(
-                f"expected each choice once, got {self.choices!r}"
-            )
+                raise TypeError(
+                    f"expected choices of text, got {choice!r} instead"
+                )
+        for choice in self.choices:
+            if self.choices.count(choice) > 1:
+                raise ValueError(
+                    f"expected each choice once, got {choice!r} twice instead"
+                )
         super().verify()
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read one of the words."""
         if value not in self.choices or not isinstance(value, str):
-            raise ValueError(one_of(self.choices, value))
+            raise ValueError(one_of(self.choices, value, form))
         return value
 
     def parse(self, text: str | None) -> str:
         """Read one of the words."""
-        return self.check(text)
+        return self.check(text, str)
 
 
 class List(Contract):
@@ -503,22 +568,22 @@ class List(Contract):
     def verify(self) -> None:
         """Check the inner contract."""
         if not isinstance(self.inner, Contract):
-            raise TypeError(f"expected a contract, got {self.inner!r}")
+            raise TypeError(f"expected a contract, got {self.inner!r} instead")
         super().verify()
 
-    def check(self, value: t.Any) -> tuple[t.Any, ...]:
+    def check(self, value: t.Any, form: Form = repr) -> tuple[t.Any, ...]:
         """Read the list as a tuple, with each value once."""
         if not isinstance(value, list | tuple):
-            raise TypeError(f"expected a list, got {value!r}")
+            raise TypeError(f"expected a list, got {form(value)} instead")
         items: list[t.Any] = []
         for index, each in enumerate(value, 1):
             try:
-                item = self.inner.check(each)
+                item = self.inner.check(each, form)
             except (TypeError, ValueError) as error:
                 raise ValueError(f"item {index}: {error}") from None
             if item in items:
                 raise ValueError(
-                    f"expected each item once, got {item!r} twice"
+                    f"expected each item once, got {form(item)} twice instead"
                 )
             items.append(item)
         return tuple(items)
@@ -580,6 +645,7 @@ class Mapping(Contract):
         if self.pair and self.fields:
             raise ValueError(
                 "expected a name and a value contract, or fields, got both"
+                " instead"
             )
         if not self.fields and (
             len(self.pair) != 2
@@ -588,33 +654,41 @@ class Mapping(Contract):
             count = len(self.pair)
             raise TypeError(
                 "expected two contracts (names and values) or fields, got"
-                f" {count} {'contract' if count == 1 else 'contracts'}"
+                f" {count} {'contract' if count == 1 else 'contracts'} instead"
             )
         if self.fields and self.default is None and not self.required:
             self.default = {}
         super().verify()
 
-    def check(self, value: t.Any) -> types.MappingProxyType[str, t.Any]:
+    def check(
+        self, value: t.Any, form: Form = repr
+    ) -> types.MappingProxyType[str, t.Any]:
         """Read the dict as a mapping that cannot change."""
         if not isinstance(value, dict | types.MappingProxyType):
-            raise TypeError(f"expected a dict, got {value!r}")
+            raise TypeError(f"expected a dict, got {form(value)} instead")
         if self.fields:
-            return types.MappingProxyType(self.read_fields(value))
+            return types.MappingProxyType(self.read_fields(value, form))
         names, values = self.pair
         read: dict[t.Any, t.Any] = {}
         for name, each in value.items():
             try:
-                key, item = names.check(name), values.check(each)
+                key, item = names.check(name, form), values.check(each, form)
             except (TypeError, ValueError) as error:
                 raise ItemError(name, error) from None
             if key in read:
-                raise ItemError(name, "expected each name once")
+                raise ItemError(
+                    name,
+                    f"expected each key once, got {form(key)} twice instead",
+                    unknown=True,
+                )
             read[key] = item
         return types.MappingProxyType(read)
 
     def override(self, text: str) -> t.Any:
         """Refuse a `-D` for the whole dict."""
-        raise ValueError(f"expected name.key=value for each key, got {text!r}")
+        raise ValueError(
+            f"expected name.key=value for each key, got {text} instead"
+        )
 
     def item(self, key: str) -> Contract:
         """Return the contract of the value of one key.
@@ -626,29 +700,36 @@ class Mapping(Contract):
         if not self.fields:
             return self.pair[1]
         if key not in self.fields:
-            raise ValueError(one_of(self.fields, key))
+            raise ValueError(unknown("a valid key", key, self.fields, str))
         return self.fields[key]
 
-    def read_fields(self, value: t.Mapping[t.Any, t.Any]) -> dict[str, t.Any]:
+    def read_fields(
+        self, value: t.Mapping[t.Any, t.Any], form: Form = repr
+    ) -> dict[str, t.Any]:
         """Read each field. A field that is not set gets its default.
 
         :param value: The dict from the site.
+        :param form: How a value shows in a message.
         :return: The value of each field.
         :raises ValueError: For an unknown field, a value that is not
             correct, or a required field that is not set.
         """
         for name in value:
             if name not in self.fields:
-                raise ItemError(name, one_of(self.fields, name))
+                raise ItemError(
+                    name,
+                    unknown("a valid key", name, self.fields, form),
+                    unknown=True,
+                )
         read: dict[str, t.Any] = {}
         for name, field in self.fields.items():
             if name not in value:
                 if field.required:
-                    raise ItemError(name, "expected a value, got none")
+                    raise ItemError(name, "expected a value, got none instead")
                 read[name] = field.default
                 continue
             try:
-                read[name] = field.check(value[name])
+                read[name] = field.check(value[name], form)
             except (TypeError, ValueError) as error:
                 raise ItemError(name, error) from None
         return read
@@ -664,9 +745,9 @@ class Url(Contract):
                 super().__init__(schemes=("https",), **keywords)
 
 
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d.js"
-        # stops: expected a kit like https://kit.fontawesome.com/...
-        kamiki.conf.icons.kit = "https://kit.fontawesome.com/8bcdaaff4d"
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5.js"
+        # stops: expected a kit such as ..., got ... instead
+        kamiki.conf.icons.kit = "https://kit.fontawesome.com/a1b2c3d4e5"
 
     :param schemes: The schemes that the address can start with.
     :param keywords: The rules of all contracts.
@@ -688,39 +769,39 @@ class Url(Contract):
             isinstance(each, str) and each.isalpha() for each in self.schemes
         ):
             raise ValueError(
-                f"expected schemes as words, got {self.schemes!r}"
+                f"expected schemes as words, got {self.schemes!r} instead"
             )
         super().verify()
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the address."""
         if not isinstance(value, str):
-            raise TypeError(f"expected an address, got {value!r}")
+            raise TypeError(f"expected an address, got {form(value)} instead")
         address = value.strip()
         if not address:
-            raise ValueError("expected an address, got none")
+            raise ValueError("expected an address, got none instead")
         if len(address) > URL_LENGTH:
             raise ValueError(
-                f"expected an address of {URL_LENGTH} characters at most,"
-                f" got {len(address)}"
+                f"expected an address of at most {URL_LENGTH} characters,"
+                f" got {len(address)} instead"
             )
         if re.search(r'[\s\\"<>]', address):
             raise ValueError(
                 'expected an address without spaces, \\, ", < or >, got'
-                f" {value!r}"
+                f" {form(value)} instead"
             )
         parts = urlsplit(address)
         if parts.scheme not in self.schemes or not parts.hostname:
-            starts = " or ".join(f"{each}://" for each in self.schemes)
+            starts = listed((f"{each}://" for each in self.schemes), str)
             raise ValueError(
                 f"expected an address that starts with {starts} and a host,"
-                f" got {value!r}"
+                f" got {form(value)} instead"
             )
         return address
 
     def parse(self, text: str | None) -> str:
         """Read the address."""
-        return self.check(text or "")
+        return self.check(text or "", str)
 
 
 class Icon(Contract):
@@ -740,18 +821,21 @@ class Icon(Contract):
     Awesome has the name depends on the kit of the site.
     """
 
-    def check(self, value: t.Any) -> str:
+    def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the icon."""
         if not isinstance(value, str) or not (parts := value.split()):
-            raise ValueError(f"expected an icon like fa-plus, got {value!r}")
+            raise ValueError(
+                f"expected an icon such as {form('fa-plus')}, got"
+                f" {form(value)} instead"
+            )
         if len(parts) > ICON_WORDS:
             raise ValueError(
-                f"expected an icon of {ICON_WORDS} words at most, got"
-                f" {value!r}"
+                f"expected an icon of at most {ICON_WORDS} words, got"
+                f" {form(value)} instead"
             )
         rest = parts
         if len(parts) > 1:
-            rest = self.after_style(parts, value)
+            rest = self.after_style(parts, value, form)
         if (
             not ICON_NAME.fullmatch(rest[0])
             or rest[0] in STYLE_NAMES
@@ -759,25 +843,29 @@ class Icon(Contract):
             or MODIFIERS.fullmatch(rest[0])
         ):
             raise ValueError(
-                f"expected an icon name like fa-plus, got {rest[0]!r}"
+                f"expected an icon name such as {form('fa-plus')}, got"
+                f" {form(rest[0])} instead"
             )
         for each in rest[1:]:
             if not MODIFIERS.fullmatch(each):
                 raise ValueError(
-                    f"expected a Font Awesome size or animation, got {each!r}"
+                    "expected a Font Awesome size or animation such as"
+                    f" {listed(('fa-lg', 'fa-spin'), form)}, got {form(each)}"
+                    " instead"
                 )
         return " ".join(parts)
 
     def parse(self, text: str | None) -> str:
         """Read the icon."""
-        return self.check(text or "")
+        return self.check(text or "", str)
 
     @staticmethod
-    def after_style(parts: list[str], value: str) -> list[str]:
+    def after_style(parts: list[str], value: str, form: Form) -> list[str]:
         """Check the family and the style before the name.
 
         :param parts: The words of the icon.
         :param value: The icon, for the messages.
+        :param form: How a value shows in a message.
         :return: The name and the words after it.
         :raises ValueError: For a style that is not of the family, or
             a name without a style or a family before it.
@@ -788,9 +876,9 @@ class Icon(Contract):
             styles = (fixed,) if fixed else FAMILY_STYLES[family]
             allowed = [f"fa-{each}" for each in styles]
             if f"fa-{STYLE_NAMES[rest[0]]}" not in allowed:
-                listed = " or ".join(allowed)
                 raise ValueError(
-                    f"expected {first} with {listed}, got {rest[0]!r}"
+                    f"expected {form(first)} with {listed(allowed, form)},"
+                    f" got {form(rest[0])} instead"
                 )
             rest = rest[1:]
         elif first in STYLE_NAMES:
@@ -802,16 +890,18 @@ class Icon(Contract):
                     if style in styles
                 )
                 raise ValueError(
-                    f"expected a family before {first}, as fa-{owner}, got"
-                    f" {value!r}"
+                    f"expected a family before {form(first)} such as"
+                    f" {form(f'fa-{owner}')}, got {form(value)} instead"
                 )
         elif first not in FAMILY_NAMES:
             raise ValueError(
-                "expected a style or a family before the name, as fa-solid"
-                f" or fa-jelly, got {value!r}"
+                "expected a style or a family before the name such as"
+                f" {listed(('fa-solid', 'fa-jelly'), form)}, got"
+                f" {form(value)} instead"
             )
         if not rest or not rest[0].startswith("fa-"):
             raise ValueError(
-                f"expected a name like fa-plus after the style, got {value!r}"
+                f"expected a name such as {form('fa-plus')} after the style,"
+                f" got {form(value)} instead"
             )
         return rest

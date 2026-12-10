@@ -80,6 +80,7 @@ from sphinx.locale import get_translator
 from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import plugins
+from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
@@ -1034,7 +1035,7 @@ def unknown_markup(kind: str, name: str) -> str:
     ]
     form = str if kind == "directive" else option
     return f"{kind}: " + unknown(
-        f"a known {kind}", name, set(names), form, disabled_fix()
+        f"a known {kind}", name, set(names), form, disabled_fix(), NEAR
     )
 
 

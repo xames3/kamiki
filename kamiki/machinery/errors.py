@@ -39,6 +39,7 @@ if t.TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 SHOWN: t.Final[int] = 4
+CUTOFF: t.Final[float] = 0.6
 PARALLEL: t.Final[re.Pattern[str]] = re.compile(
     r'KamikiError: (?:File "(?P<file>.+?)"(?:, line (?P<line>[0-9]+))?: )?'
     r"(?P<message>.*)"
@@ -163,6 +164,7 @@ def unknown(
     names: t.Iterable[str],
     form: Form = repr,
     fix: str | None = None,
+    cutoff: float = CUTOFF,
 ) -> str:
     """Return the message for a name that a container does not have.
 
@@ -177,11 +179,13 @@ def unknown(
     :param form: How each name is written, as in `listed`.
     :param fix: What follows when no name is near. `None` lists the
         names of one container. A large set gives a fix or nothing.
+    :param cutoff: How near a name must be for a suggestion, as in
+        `suggestion`.
     :return: For example `expected a valid value, got algn instead;
         did you mean align?`.
     """
     names = sorted(names)
-    hint = suggestion(got, names, form)
+    hint = suggestion(got, names, form, cutoff)
     if 0 < len(names) <= SHOWN:
         kind = either(names, form, got)
         hint = hint or fix or ""
@@ -192,16 +196,23 @@ def unknown(
     return f"expected {kind}, got {form(got)} instead{hint}"
 
 
-def suggestion(got: object, names: t.Iterable[str], form: Form = repr) -> str:
+def suggestion(
+    got: object,
+    names: t.Iterable[str],
+    form: Form = repr,
+    cutoff: float = CUTOFF,
+) -> str:
     """Return the closest name as a question, or nothing.
 
     :param got: The name that was given.
     :param names: The names that are correct.
     :param form: How the name is written, as in `listed`.
+    :param cutoff: How near a name must be, from 0 to 1, as `difflib`
+        measures it.
     :return: For example `; did you mean 'b'?`, or an empty text.
     """
     if isinstance(got, str) and (
-        near := difflib.get_close_matches(got, list(names), 1)
+        near := difflib.get_close_matches(got, list(names), 1, cutoff)
     ):
         return f"; did you mean {form(near[0])}?"
     return ""

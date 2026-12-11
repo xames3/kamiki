@@ -4,12 +4,12 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, shell and header. A site and a plugin read the tokens
-in their own CSS::
+motion, reset, base, focus, shell and header. A site and a plugin read the
+tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -54,7 +54,7 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-colour-button-dark-bg-active: var(--km-colour-surface-up-5);
     --km-colour-button-dark-fg: var(--km-colour-text-baseline);
     --km-colour-border: var(--km-colour-surface-up-4);
-    --km-colour-focus: 0 0% 9%;
+    --km-colour-focus: 0 0% 30%;
     --km-colour-link: var(--km-colour-text-baseline);
     --km-colour-title: var(--km-colour-text-baseline);
     --km-colour-secondary: var(--km-colour-text-down-2);
@@ -165,7 +165,7 @@ is light. Keep the two blocks the same.
     --km-colour-text-down-2: 0 0% 28%;
     --km-colour-text-down-3: 0 0% 34%;
     --km-colour-text-down-4: 0 0% 40%;
-    --km-colour-focus: 0 0% 92%;
+    --km-colour-focus: 0 0% 70%;
     --km-colour-highlight: 211.25 97.96% 90%;
     --km-colour-diff-added-bg: 142 71% 45% / 0.2;
     --km-colour-diff-added-fg: 142 80% 17%;
@@ -191,7 +191,7 @@ is light. Keep the two blocks the same.
         --km-colour-text-down-2: 0 0% 28%;
         --km-colour-text-down-3: 0 0% 34%;
         --km-colour-text-down-4: 0 0% 40%;
-        --km-colour-focus: 0 0% 92%;
+        --km-colour-focus: 0 0% 70%;
         --km-colour-highlight: 211.25 97.96% 90%;
         --km-colour-diff-added-bg: 142 71% 45% / 0.2;
         --km-colour-diff-added-fg: 142 80% 17%;
@@ -641,6 +641,20 @@ pre span.linenos {
     border-radius: calc(var(--km-radius-normal) - 4px);
     font-weight: var(--km-weight-medium);
     padding: 1px 0.5rem;
+}
+
+/* Focus. A ring shows the place of the keyboard on a link or a control. */
+:focus-visible {
+    outline: 2px solid hsl(var(--km-colour-focus));
+}
+
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--km-colour-focus));
+    outline-offset: 2px;
+}
+
+:where(a, button, summary, table, [tabindex]):focus-visible {
+    border-radius: 0.25rem;
 }
 
 /* Shell. The frame of each page: skip link, header and main part. */

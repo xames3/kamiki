@@ -147,6 +147,11 @@ UNKNOWN_OPTION: t.Final[re.Pattern[str]] = re.compile(
 DUPLICATE: t.Final[re.Pattern[str]] = re.compile(
     r'invalid option data: duplicate option "(?P<option>[^"]+)"'
 )
+NOT_VALID: t.Final[re.Pattern[str]] = re.compile(
+    r'"(?P<value>.*)" is not a valid value for the "(?P<option>[^"]+)"'
+    r" option(?: within a substitution definition)?\. Valid values for"
+    r' "[^"]+" are: (?P<values>.*)'
+)
 CONTENT: t.Final[re.Pattern[str]] = re.compile(
     r'Content block expected for the "(?P<name>[^"]+)" directive; none'
     r" found\."
@@ -994,6 +999,12 @@ def restated(
             f"{name}: {option(given)} expected once, got twice instead",
             option_line(source, line, given, last=True),
         )
+    if found := NOT_VALID.fullmatch(why):
+        given = found["option"]
+        values = QUOTED.findall(found["values"])
+        return f"{name}: {option(given)} " + one_of(
+            values, found["value"], str
+        ), option_line(source, line, given)
     if why == "invalid option block" and (loose := not_options(source, line)):
         return (
             f'{name}: expected each option as ":name: value", got'

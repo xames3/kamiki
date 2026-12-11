@@ -4,7 +4,7 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The shell of each page.
 #}
@@ -135,10 +135,10 @@ The shell of each page.
                     {%- endblock km_header_before %}
                     <div class="km-header__inner">
                         {%- block km_header_left %}
-                            <div class="km-header__primary">
+                            <div class="km-header__brand">
                                 {%- block km_website_logo %}
                                     <a href="{{ pathto(root_doc)|e }}"
-                                       class="km-header__logo">
+                                       class="km-header__home">
                                         {{- km_logo() -}}
                                         <span class="km-header__title">{{ km_title() }}</span>
                                     </a>
@@ -146,17 +146,17 @@ The shell of each page.
                             </div>
                         {%- endblock km_header_left %}
                         {%- block km_header_right %}
-                            <div class="km-header__utilities">
+                            <div class="km-header__actions">
                                 {%- block km_header_buttons %}
                                     {%- if kamiki.site.header_buttons %}
-                                        <nav class="km-header__icon-list"
+                                        <nav class="km-header__buttons"
                                              aria-label="{{ _('External links') }}">
                                             {%- for km_name, km_button in kamiki.site.header_buttons.items() %}
                                                 <a href="{{ km_button.url|e }}"
                                                    title="{{ km_name|e }}"
                                                    aria-label="{{ km_name|e }}"
                                                    {{ km_tab(km_button.new_tab) }}
-                                                   class="km-header__icon-link"
+                                                   class="km-header__button"
                                                    {{ km_button.extras or '' }}>
                                                     {%- if km_button.icon %}
                                                         {{ km_glyph(km_button.icon) }}

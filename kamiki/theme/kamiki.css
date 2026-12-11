@@ -731,7 +731,7 @@ pre span.linenos {
     margin-inline: auto;
 }
 
-.km-header__primary {
+.km-header__brand {
     display: flex;
     flex-shrink: 0;
     align-items: center;
@@ -739,7 +739,7 @@ pre span.linenos {
     max-width: 40%;
 }
 
-.km-header__logo {
+.km-header__home {
     display: inline-flex;
     align-items: center;
     min-width: 0;
@@ -758,14 +758,14 @@ pre span.linenos {
     margin-bottom: var(--km-space-2);
 }
 
-.km-header__utilities {
+.km-header__actions {
     display: flex;
     align-items: center;
     gap: var(--km-space-1);
     margin-left: auto;
 }
 
-.km-header__icon-link {
+.km-header__button {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -790,7 +790,7 @@ pre span.linenos {
     }
 }
 
-.km-header__icon-list {
+.km-header__buttons {
     display: flex;
     align-items: center;
     gap: var(--km-space-1);
@@ -801,24 +801,24 @@ pre span.linenos {
         margin-bottom: 0;
     }
 
-    .km-header__icon-list {
+    .km-header__buttons {
         display: none;
     }
 }
 
 @media (width < 640px) {
-    .km-header__utilities {
+    .km-header__actions {
         justify-content: flex-end;
     }
 }
 
 @media (pointer: coarse) {
-    .km-header__logo {
+    .km-header__home {
         padding: var(--km-space-1-5);
         margin: calc(var(--km-space-1-5) * -1);
     }
 
-    .km-header__icon-link {
+    .km-header__button {
         width: var(--km-space-11);
         height: var(--km-space-11);
         margin: calc((2rem - var(--km-space-11)) / 2);

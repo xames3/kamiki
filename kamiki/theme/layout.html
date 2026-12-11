@@ -48,6 +48,17 @@ The shell of each page.
             </title>
         {%- endblock htmltitle %}
         {# djlint:on #}
+        {%- set km_fa = kamiki.icons %}
+        {%- block km_thirdparty %}
+            <link rel="preconnect"
+                  href="{{ km_fa.stylesheet.split('/')[:3]|join('/')|e }}"
+                  crossorigin />
+            {%- if not km_fa.integrity %}
+                <link rel="stylesheet"
+                      href="{{ km_fa.stylesheet|e }}"
+                      crossorigin="anonymous" />
+            {%- endif %}
+        {%- endblock km_thirdparty %}
         {%- for km_font in ["inter-opsz", "geist-mono"] %}
             <link rel="preload"
                   href="{{ pathto('_static/fonts/' + km_font + '.woff2', 1)|e }}"
@@ -56,6 +67,14 @@ The shell of each page.
                   crossorigin />
         {%- endfor %}
         {%- for css in css_files %}{{ css_tag(css) }}{%- endfor %}
+        {%- block km_icons %}
+            {%- if km_fa.integrity %}
+                <link rel="stylesheet"
+                      href="{{ km_fa.stylesheet|e }}"
+                      integrity="{{ km_fa.integrity|e }}"
+                      crossorigin="anonymous" />
+            {%- endif %}
+        {%- endblock km_icons %}
         {%- set km_icons = kamiki.site.favicons %}
         {%- if km_icons.png %}
             <link rel="icon"

@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -808,7 +808,7 @@ class Icons(Config):
             for key in cls.spec.icons
         }
         for key, icon in self.names.items():
-            group, _, part = key.partition(".")
+            group, _, part = key.rpartition(".")
             if plugin := off_groups.get(group):
                 raise ItemError(
                     key,
@@ -844,7 +844,7 @@ class Icons(Config):
         for key, icon in self.names.items():
             if icon == "":
                 continue
-            cls = groups.get(key.partition(".")[0])
+            cls = groups.get(key.rpartition(".")[0])
             try:
                 self.draw(icon, cls.spec.free if cls else NONE)
             except ValueError as error:

@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -89,6 +89,7 @@ from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
+from kamiki.machinery.config import children
 from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
@@ -393,17 +394,30 @@ class Namespace:
                     "a valid Kamiki group", name, groups, str, disabled_fix()
                 )
             )
+        values = vars(self)[name] = self._values(name, cls)
+        return values
+
+    def _values(self, group: str, cls: type[Config]) -> Values:
+        """Return the values of a group for the page.
+
+        :param group: The group, for example `nav`.
+        :param cls: The class of the group.
+        :return: The values, the public properties, the drawn icons and
+            the values of each active group inside it, for example
+            `kamiki.nav.tagline`.
+        """
         found = page_of(cls, self._pagename, self._doctree)
         names = [*cls.spec.values]
         if not hasattr(cls.spec, "directive"):
             names += cls.spec.properties
         if cls.spec.icons:
             names.append("icons")
-        values = Values(
-            f"{NAME}.{name}", {each: getattr(found, each) for each in names}
-        )
-        vars(self)[name] = values
-        return values
+        values = {each: getattr(found, each) for each in names}
+        for child in children.get(group, ()):
+            values[child.rpartition(".")[2]] = self._values(
+                child, groups[child]
+            )
+        return Values(f"{NAME}.{group}", values)
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""

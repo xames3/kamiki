@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -191,6 +191,15 @@ def load(app: Sphinx) -> bool:
         else:
             refuse_subclass(config.classes[group], plugin, installed)
             config.off_groups[group] = plugin
+    for group in [*config.groups]:
+        holder = group.rpartition(".")[0]
+        if holder and holder not in config.groups:
+            del config.groups[group]
+            config.off_groups[group] = config.off_groups[holder]
+    config.children.clear()
+    for group in config.groups:
+        if holder := group.rpartition(".")[0]:
+            config.children[holder] = (*config.children.get(holder, ()), group)
     site = [cls for group, cls in config.groups.items() if not owners[group]]
     start(app, site)
     for name, module in imported:

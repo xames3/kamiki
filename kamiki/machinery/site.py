@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The values of the site and of each page, which the head and the header
 of each page read. They are groups of the machinery, so they are always
@@ -25,11 +25,13 @@ on::
         },
     }
     kamiki.conf.links.hosts = ["mes3.dev"]
+    kamiki.conf.nav.tagline.hide = True
 
 A page changes its own values in its metadata, above its title::
 
     :km-page-title: slowtorch.Tensor
     :km-page-robots: noindex, nofollow
+    :km-nav-tagline-hide: false
 """
 
 import functools
@@ -296,6 +298,28 @@ class Site(Config):
         self.project = types.MappingProxyType(
             {**self.project, "author": author}
         )
+
+
+class Nav(Config):
+    """The top nav of the header, with a dropdown for each section."""
+
+
+class Tagline(Config, within=Nav):
+    """The line below the title of a page in a dropdown of the nav.
+
+    A page gives its own line in its metadata::
+
+        :km-nav-tagline-text: Per-page control over preview, feedback,
+            pictures and layout
+
+    :cvar text: The line of the page, 120 characters at most.
+    :cvar hide: Whether a dropdown shows no line for the page. conf.py
+        sets it for each page, and a page changes it for itself with
+        `:km-nav-tagline-hide:`.
+    """
+
+    text = Text(max=120, config=False, metadata=True)
+    hide = Switch(default=False, metadata=True)
 
 
 class Page(Config):

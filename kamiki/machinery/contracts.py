@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -59,15 +59,14 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "options",
         "page",
         "pagename",
-        "rawtext",
         "reporter",
         "role",
         "spec",
         "state",
         "state_machine",
-        "text",
     )
 )
+RESERVED_ON_ROLES: t.Final[frozenset[str]] = frozenset(("rawtext", "text"))
 INTEGER: t.Final[re.Pattern[str]] = re.compile(r"-?(?:0|[1-9][0-9]*)")
 DECIMAL: t.Final[re.Pattern[str]] = re.compile(
     r"-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?"

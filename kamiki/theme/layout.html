@@ -148,10 +148,10 @@ The shell of each page.
                         {%- block km_header_right %}
                             <div class="km-header__actions">
                                 {%- block km_header_buttons %}
-                                    {%- if kamiki.site.header_buttons %}
+                                    {%- if kamiki.header.buttons %}
                                         <nav class="km-header__buttons"
                                              aria-label="{{ _('External links') }}">
-                                            {%- for km_name, km_button in kamiki.site.header_buttons.items() %}
+                                            {%- for km_name, km_button in kamiki.header.buttons.items() %}
                                                 <a href="{{ km_button.url|e }}"
                                                    title="{{ km_name|e }}"
                                                    aria-label="{{ km_name|e }}"

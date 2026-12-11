@@ -146,7 +146,7 @@ class ItemError(ValueError):
     dict::
 
         kamiki.conf.site.license['url']: expected text, got 5 instead
-        kamiki.conf.site.header_buttons['GitHub']['url']: ...
+        kamiki.conf.header.buttons['GitHub']['url']: ...
 
     :param key: The key, as the site wrote it.
     :param message: What is wrong, or the error of a key of the value.

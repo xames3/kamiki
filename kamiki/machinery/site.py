@@ -18,7 +18,7 @@ on::
         "light": "logos/light.svg",
         "dark": "logos/dark.svg",
     }
-    kamiki.conf.site.header_buttons = {
+    kamiki.conf.header.buttons = {
         "GitHub": {
             "url": "https://github.com/xames3",
             "icon": "fa-brands fa-github",
@@ -191,10 +191,6 @@ class Site(Config):
         and `dark`, each a file in `html_static_path`. A site with one
         logo sets `html_logo` instead.
     :cvar logo_size: The height of the logo in pixels.
-    :cvar header_buttons: The links on the right of the header, by
-        their name, which is the tooltip. Each has a `url`, an `icon`
-        and `extras`, the `data-` and `aria-` attributes of the link.
-        A button without an icon shows its name.
     """
 
     project = Mapping(author=Text())
@@ -210,17 +206,6 @@ class Site(Config):
         dark=Path(static=True, required=True),
     )
     logo_size = Number(int, min=8, max=64)
-    header_buttons = Mapping(
-        Text(),
-        Mapping(
-            url=Url(
-                schemes=("https", "http", "mailto"), paths=True, required=True
-            ),
-            icon=Icon(),
-            extras=Attributes(),
-        ),
-        default={},
-    )
 
     @rule("logos")
     def single(self) -> str | None:
@@ -241,49 +226,6 @@ class Site(Config):
             )
         return None
 
-    @rule("header_buttons")
-    def buttons(self) -> None:
-        """Check the url and the icon of each header button.
-
-        :raises ItemError: For a button without a url, or an icon that
-            the site cannot draw.
-        """
-        for name, button in self.header_buttons.items():
-            if not button["url"]:
-                raise ItemError(
-                    name,
-                    ItemError("url", "expected a value, got none instead"),
-                )
-            try:
-                if button["icon"]:
-                    Icons.current.draw(button["icon"])
-            except ValueError as error:
-                raise ItemError(name, ItemError("icon", error)) from None
-
-    @on("config-inited", priority=120)
-    def draw_buttons(self, _app: Sphinx, _config: SphinxConfig) -> None:
-        """Draw the icon of each header button one time.
-
-        A template reads the classes of the icon, and `new_tab` for a
-        button that opens in a new tab.
-
-        :param _app: The Sphinx application.
-        :param _config: The Sphinx configuration.
-        """
-        icons, links = Icons.current, Links.current
-        self.header_buttons = types.MappingProxyType(
-            {
-                name: types.MappingProxyType(
-                    {
-                        **button,
-                        "icon": button["icon"] and icons.draw(button["icon"]),
-                        "new_tab": links.opens(button["url"]),
-                    }
-                )
-                for name, button in self.header_buttons.items()
-            }
-        )
-
     @on("config-inited", priority=120)
     def fill(self, _app: Sphinx, config: SphinxConfig) -> None:
         """Give the project the Sphinx `author` when it has no author.
@@ -297,6 +239,71 @@ class Site(Config):
             return
         self.project = types.MappingProxyType(
             {**self.project, "author": author}
+        )
+
+
+class Header(Config):
+    """The bar at the top of each page.
+
+    :cvar buttons: The links on the right of the header, by their name,
+        which is the tooltip. Each has a `url`, an `icon` and `extras`,
+        the `data-` and `aria-` attributes of the link. A button with
+        no icon shows its name.
+    """
+
+    buttons = Mapping(
+        Text(),
+        Mapping(
+            url=Url(
+                schemes=("https", "http", "mailto"), paths=True, required=True
+            ),
+            icon=Icon(),
+            extras=Attributes(),
+        ),
+        default={},
+    )
+
+    @rule("buttons")
+    def usable(self) -> None:
+        """Check the url and the icon of each button.
+
+        :raises ItemError: For a button without a url, or an icon that
+            the site cannot draw.
+        """
+        for name, button in self.buttons.items():
+            if not button["url"]:
+                raise ItemError(
+                    name,
+                    ItemError("url", "expected a value, got none instead"),
+                )
+            try:
+                if button["icon"]:
+                    Icons.current.draw(button["icon"])
+            except ValueError as error:
+                raise ItemError(name, ItemError("icon", error)) from None
+
+    @on("config-inited", priority=120)
+    def draw(self, _app: Sphinx, _config: SphinxConfig) -> None:
+        """Draw the icon of each button one time.
+
+        A template reads the classes of the icon, and `new_tab` for a
+        button that opens in a new tab.
+
+        :param _app: The Sphinx application.
+        :param _config: The Sphinx configuration.
+        """
+        icons, links = Icons.current, Links.current
+        self.buttons = types.MappingProxyType(
+            {
+                name: types.MappingProxyType(
+                    {
+                        **button,
+                        "icon": button["icon"] and icons.draw(button["icon"]),
+                        "new_tab": links.opens(button["url"]),
+                    }
+                )
+                for name, button in self.buttons.items()
+            }
         )
 
 

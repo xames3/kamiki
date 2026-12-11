@@ -101,6 +101,41 @@ class Attribute:
         return self.contract.default
 
 
+class Current:
+    """The active instance of a group, read on its class.
+
+    Python reads another group as its class gives it, with its type::
+
+        Icons.current.draw("fa-brands fa-github")
+        Site.current.project["author"]
+    """
+
+    def __get__[C](self, instance: object, owner: type[C]) -> C:
+        """Return the instance of the group of the class.
+
+        :raises KamikiError: For a group of a plugin that is off, or a
+            read before setup.
+        """
+        spec = vars(owner).get("spec")
+        found = instances.get(spec.group) if spec else None
+        if found is None:
+            where = f"{owner.__name__}.current"
+            frame = sys._getframe(1)
+            place = (frame.f_code.co_filename, frame.f_lineno)
+            if spec and (plugin := off_groups.get(spec.group)):
+                raise KamikiError(
+                    f"{where}: expected a group of an active plugin, got one"
+                    f" of plugin {plugin!r} instead, which is off",
+                    *place,
+                )
+            raise KamikiError(
+                f"{where}: expected a read after setup, got one before"
+                " instead",
+                *place,
+            )
+        return t.cast("C", found)
+
+
 class Spec(types.SimpleNamespace):
     """The options object of a class. It cannot change.
 
@@ -209,6 +244,8 @@ class Config:
         for a site without a kit.
     :cvar head_order: The place of the `head.js` of the plugin in the
         head of each page, from 0 to 99.
+    :cvar current: The active instance of the group, which other code
+        reads, for example `Icons.current.draw(icon)`.
     """
 
     load = Attribute(Switch(default=True))
@@ -217,6 +254,7 @@ class Config:
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
     head_order = Attribute(Number(int, min=0, max=99))
+    current = Current()
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,

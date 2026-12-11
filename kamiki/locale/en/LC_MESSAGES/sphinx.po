@@ -21,3 +21,6 @@ msgstr ""
 msgid "Skip to content"
 msgstr ""
 
+msgid "External links"
+msgstr ""
+

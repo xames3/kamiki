@@ -49,6 +49,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "config",
         "content",
         "content_offset",
+        "current",
         "directive",
         "doctree",
         "env",
@@ -130,6 +131,9 @@ MODIFIERS: t.Final[re.Pattern[str]] = re.compile(
 ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
     r"(?:fa-)?[a-z0-9]+(?:-[a-z0-9]+)*"
 )
+EMAIL: t.Final[re.Pattern[str]] = re.compile(
+    r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
+)
 FILE: t.Final[re.Pattern[str]] = re.compile(
     r"(?!(?:.*/)?\.\.(?:/|$))[\w.+-][\w./+-]*"
 )
@@ -139,12 +143,14 @@ class ItemError(ValueError):
     """A wrong key of a dict, or a wrong value of one key.
 
     The machinery then shows the line of conf.py that set the key. The
-    path of a wrong value names its key::
+    path of a wrong value names its key, and the keys of a dict in a
+    dict::
 
         kamiki.conf.site.license['url']: expected text, got 5 instead
+        kamiki.conf.site.header_buttons['GitHub']['url']: ...
 
     :param key: The key, as the site wrote it.
-    :param message: What is wrong.
+    :param message: What is wrong, or the error of a key of the value.
     :param unknown: Whether the key itself is wrong, so the path does
         not name it.
     """
@@ -152,10 +158,14 @@ class ItemError(ValueError):
     def __init__(
         self, key: t.Any, message: object, *, unknown: bool = False
     ) -> None:
-        """Keep the key and the message."""
+        """Keep the key, the keys below it and the message."""
         super().__init__(str(message))
         self.key = key
+        self.keys: tuple[t.Any, ...] = (key,)
         self.unknown = unknown
+        if isinstance(message, ItemError):
+            self.keys += message.keys
+            self.unknown = message.unknown
 
 
 def located(where: str, error: object) -> str:
@@ -166,8 +176,9 @@ def located(where: str, error: object) -> str:
     :param error: What is wrong.
     :return: For example `kamiki.conf.site.project['author']: ...`.
     """
-    if isinstance(error, ItemError) and not error.unknown:
-        where = f"{where}[{error.key!r}]"
+    if isinstance(error, ItemError):
+        keys = error.keys[:-1] if error.unknown else error.keys
+        where += "".join(f"[{key!r}]" for key in keys)
     return f"{where}: {error}"
 
 
@@ -769,8 +780,10 @@ class Mapping(Contract):
 class Url(Contract):
     """A full address, with a scheme from `schemes` and a host.
 
-    The address cannot have spaces, a backslash, `"`, `<` or `>`. With
-    `paths=True`, a path from the root of the site is correct too::
+    The address cannot have spaces, a backslash, `"`, `<` or `>`. A
+    `mailto` address in `schemes` has an email address and no host.
+    With `paths=True`, a path from the root of the site is correct
+    too::
 
         class OpenGraph(Config):
             image = Url(paths=True, metadata=True)
@@ -827,8 +840,21 @@ class Url(Contract):
         parts = urlsplit(address)
         if self.paths and is_path(address):
             return address
+        if parts.scheme == "mailto" and "mailto" in self.schemes:
+            if not EMAIL.fullmatch(parts.path):
+                raise ValueError(
+                    "expected an email address after mailto: such as"
+                    f" {form('mailto:xa@mes3.dev')}, got {form(value)} instead"
+                )
+            return address
         if parts.scheme not in self.schemes or not parts.hostname:
-            starts = listed((f"{each}://" for each in self.schemes), str)
+            starts = listed(
+                (
+                    f"{each}:" if each == "mailto" else f"{each}://"
+                    for each in self.schemes
+                ),
+                str,
+            )
             path = f", or a path such as {form('_static/card.png')}"
             raise ValueError(
                 f"expected an address that starts with {starts} and a host"

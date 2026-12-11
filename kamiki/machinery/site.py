@@ -18,6 +18,13 @@ on::
         "light": "logos/light.svg",
         "dark": "logos/dark.svg",
     }
+    kamiki.conf.site.header_buttons = {
+        "GitHub": {
+            "url": "https://github.com/xames3",
+            "icon": "fa-brands fa-github",
+        },
+    }
+    kamiki.conf.links.hosts = ["mes3.dev"]
 
 A page changes its own values in its metadata, above its title::
 
@@ -25,8 +32,11 @@ A page changes its own values in its metadata, above its title::
     :km-page-robots: noindex, nofollow
 """
 
+import functools
+import re
 import types
 import typing as t
+from urllib.parse import urlsplit
 
 from docutils import nodes
 from sphinx import addnodes
@@ -34,18 +44,25 @@ from sphinx import addnodes
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
+from kamiki.machinery.contracts import Icon
+from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Path
+from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.contracts import Url
 from kamiki.machinery.events import on
+from kamiki.machinery.icons import Icons
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
 
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
+
+    from kamiki.machinery.errors import Form
 
 ROBOTS: t.Final[tuple[str, ...]] = (
     "all",
@@ -65,6 +82,99 @@ SECTIONS: t.Final[tuple[type[nodes.Element], ...]] = (
     nodes.section,
     addnodes.only,
 )
+REL: t.Final[str] = "noopener noreferrer"
+SLASHES: t.Final[re.Pattern[str]] = re.compile(r"^/{2,}")
+HOST: t.Final[re.Pattern[str]] = re.compile(
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
+    r"(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*"
+)
+HOST_LENGTH: t.Final[int] = 253
+ATTRIBUTES: t.Final[re.Pattern[str]] = re.compile(
+    r"(?:(?:data|aria)-[a-z][\w:-]*=(?:\"[^\"<>]*\"|'[^'<>]*')\s*)+"
+)
+
+
+class Host(Text):
+    """A host name, for example `mes3.dev`, in lower case.
+
+    A host is only itself, with no wildcard, so a site lists each
+    subdomain.
+    """
+
+    def __init__(self, **keywords: t.Any) -> None:
+        """Take a host name of 253 characters at most."""
+        super().__init__(max=HOST_LENGTH, **keywords)
+
+    def check(self, value: t.Any, form: Form = repr) -> str:
+        """Read the host name."""
+        host = super().check(value, form).lower()
+        if not HOST.fullmatch(host):
+            raise ValueError(
+                f"expected a host name such as {form('mes3.dev')}, got"
+                f" {form(value)} instead"
+            )
+        return host
+
+
+class Attributes(Text):
+    """The `data-` and `aria-` attributes of a link, as HTML has them.
+
+    A booking widget, for example, reads `data-cal-link="you/30min"`.
+    Other attributes could change what the link does, so they stop
+    the build.
+    """
+
+    def check(self, value: t.Any, form: Form = repr) -> str:
+        """Read the attributes."""
+        text = super().check(value, form)
+        if not ATTRIBUTES.fullmatch(text):
+            example = form('data-cal-link="you/30min"')
+            raise ValueError(
+                f"expected data- or aria- attributes such as {example}, got"
+                f" {form(value)} instead"
+            )
+        return text
+
+
+class Links(Config):
+    """How the links of the site open.
+
+    A link to another host opens in a new tab. The host of
+    `html_baseurl` and the hosts in `hosts` are the site.
+
+    :cvar new_tab: Whether a link to another host opens in a new tab.
+    :cvar hosts: The other hosts of the site, for example `mes3.dev`.
+    """
+
+    new_tab = Switch(default=True)
+    hosts = List(Host(), default=())
+
+    @property
+    def rel(self) -> str:
+        """Return the `rel` of a link that opens in a new tab.
+
+        `noopener` stops the new tab from reaching back into this tab,
+        and `noreferrer` stops it from seeing the page that the reader
+        came from.
+        """
+        return REL
+
+    def opens(self, url: str) -> bool:
+        """Return whether a link opens in a new tab.
+
+        :param url: The link, as the site wrote it.
+        :return: Whether `new_tab` is on and the link goes to a host
+            that is not of the site.
+        """
+        return self.new_tab and elsewhere(url, self._own)
+
+    @functools.cached_property
+    def _own(self) -> frozenset[str]:
+        """Return the hosts of the site, without `www.`."""
+        base = urlsplit(self._app.config.html_baseurl).hostname or ""
+        return frozenset(
+            host.removeprefix("www.") for host in (base, *self.hosts) if host
+        )
 
 
 class Site(Config):
@@ -79,6 +189,10 @@ class Site(Config):
         and `dark`, each a file in `html_static_path`. A site with one
         logo sets `html_logo` instead.
     :cvar logo_size: The height of the logo in pixels.
+    :cvar header_buttons: The links on the right of the header, by
+        their name, which is the tooltip. Each has a `url`, an `icon`
+        and `extras`, the `data-` and `aria-` attributes of the link.
+        A button without an icon shows its name.
     """
 
     project = Mapping(author=Text())
@@ -94,6 +208,17 @@ class Site(Config):
         dark=Path(static=True, required=True),
     )
     logo_size = Number(int, min=8, max=64)
+    header_buttons = Mapping(
+        Text(),
+        Mapping(
+            url=Url(
+                schemes=("https", "http", "mailto"), paths=True, required=True
+            ),
+            icon=Icon(),
+            extras=Attributes(),
+        ),
+        default={},
+    )
 
     @rule("logos")
     def single(self) -> str | None:
@@ -113,6 +238,49 @@ class Site(Config):
                 " kamiki.conf.site.logos or html_logo"
             )
         return None
+
+    @rule("header_buttons")
+    def buttons(self) -> None:
+        """Check the url and the icon of each header button.
+
+        :raises ItemError: For a button without a url, or an icon that
+            the site cannot draw.
+        """
+        for name, button in self.header_buttons.items():
+            if not button["url"]:
+                raise ItemError(
+                    name,
+                    ItemError("url", "expected a value, got none instead"),
+                )
+            try:
+                if button["icon"]:
+                    Icons.current.draw(button["icon"])
+            except ValueError as error:
+                raise ItemError(name, ItemError("icon", error)) from None
+
+    @on("config-inited", priority=120)
+    def draw_buttons(self, _app: Sphinx, _config: SphinxConfig) -> None:
+        """Draw the icon of each header button one time.
+
+        A template reads the classes of the icon, and `new_tab` for a
+        button that opens in a new tab.
+
+        :param _app: The Sphinx application.
+        :param _config: The Sphinx configuration.
+        """
+        icons, links = Icons.current, Links.current
+        self.header_buttons = types.MappingProxyType(
+            {
+                name: types.MappingProxyType(
+                    {
+                        **button,
+                        "icon": button["icon"] and icons.draw(button["icon"]),
+                        "new_tab": links.opens(button["url"]),
+                    }
+                )
+                for name, button in self.header_buttons.items()
+            }
+        )
 
     @on("config-inited", priority=120)
     def fill(self, _app: Sphinx, config: SphinxConfig) -> None:
@@ -195,6 +363,25 @@ class Page(Config):
         found = app.env.metadata[app.env.docname]
         if HIDDEN & set(found.get(self.spec.fields["robots"], ())):
             found["nosearch"] = ""
+
+
+def elsewhere(url: str, own: frozenset[str]) -> bool:
+    """Return whether a link goes to a host that is not of the site.
+
+    :param url: The link, as the site wrote it. A browser reads a
+        backslash as a slash, so a link that starts with two of them
+        goes to another host, as with `//`.
+    :param own: The hosts of the site, without `www.`.
+    :return: Whether the link has a host, and that host without `www.`
+        is not in `own`. A link that urllib cannot read stays on the
+        site.
+    """
+    text = SLASHES.sub("//", url.strip().replace("\\", "/"))
+    try:
+        host = urlsplit(text).hostname
+    except ValueError:
+        return False
+    return host is not None and host.removeprefix("www.") not in own
 
 
 def tidy(text: str) -> str:

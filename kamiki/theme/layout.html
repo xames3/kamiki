@@ -8,6 +8,7 @@ Last updated on: 10 December 2026
 
 The shell of each page.
 #}
+{%- from "components/helpers.html.jinja" import km_glyph, km_tab with context %}
 {%- from "components/logo.html.jinja" import km_logo, km_title with context %}
 <!DOCTYPE html>
 <html lang="{{ (language or 'en')|replace('_', '-') }}"
@@ -144,6 +145,31 @@ The shell of each page.
                                 {%- endblock km_website_logo %}
                             </div>
                         {%- endblock km_header_left %}
+                        {%- block km_header_right %}
+                            <div class="km-header__utilities">
+                                {%- block km_header_buttons %}
+                                    {%- if kamiki.site.header_buttons %}
+                                        <nav class="km-header__icon-list"
+                                             aria-label="{{ _('External links') }}">
+                                            {%- for km_name, km_button in kamiki.site.header_buttons.items() %}
+                                                <a href="{{ km_button.url|e }}"
+                                                   title="{{ km_name|e }}"
+                                                   aria-label="{{ km_name|e }}"
+                                                   {{ km_tab(km_button.new_tab) }}
+                                                   class="km-header__icon-link"
+                                                   {{ km_button.extras or '' }}>
+                                                    {%- if km_button.icon %}
+                                                        {{ km_glyph(km_button.icon) }}
+                                                    {%- else %}
+                                                        <span>{{ km_name|e }}</span>
+                                                    {%- endif %}
+                                                </a>
+                                            {%- endfor %}
+                                        </nav>
+                                    {%- endif %}
+                                {%- endblock km_header_buttons %}
+                            </div>
+                        {%- endblock km_header_right %}
                     </div>
                     {%- block km_header_after %}
                     {%- endblock km_header_after %}

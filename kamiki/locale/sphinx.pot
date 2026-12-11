@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-10 10:07-0600\n"
+"POT-Creation-Date: 2026-12-10 23:45-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,5 +18,8 @@ msgstr ""
 "Generated-By: Babel 2.19.0\n"
 
 msgid "Skip to content"
+msgstr ""
+
+msgid "External links"
 msgstr ""
 

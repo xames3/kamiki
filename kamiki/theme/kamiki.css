@@ -49,6 +49,10 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-colour-highlight: 211.25 97.96% 19.22%;
     --km-colour-code-bg: var(--km-colour-surface-up-2);
     --km-colour-menuselection-bg: var(--km-colour-surface-up-3);
+    --km-colour-button-dark-bg: var(--km-colour-surface-up-3);
+    --km-colour-button-dark-bg-hover: var(--km-colour-surface-up-4);
+    --km-colour-button-dark-bg-active: var(--km-colour-surface-up-5);
+    --km-colour-button-dark-fg: var(--km-colour-text-baseline);
     --km-colour-border: var(--km-colour-surface-up-4);
     --km-colour-focus: 0 0% 9%;
     --km-colour-link: var(--km-colour-text-baseline);
@@ -740,9 +744,57 @@ pre span.linenos {
     margin-bottom: var(--km-space-2);
 }
 
+.km-header__utilities {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-1);
+    margin-left: auto;
+}
+
+.km-header__icon-link {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding-inline: var(--km-space-2);
+    color: hsl(var(--km-colour-button-dark-fg));
+    cursor: pointer;
+    height: 2rem;
+    width: 2rem;
+    border-radius: var(--km-radius-round);
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-colour-button-dark-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-colour-button-dark-bg-active));
+    }
+}
+
+.km-header__icon-list {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-1);
+}
+
 @media (width < 768px) {
     .km-header__title {
         margin-bottom: 0;
+    }
+
+    .km-header__icon-list {
+        display: none;
+    }
+}
+
+@media (width < 640px) {
+    .km-header__utilities {
+        justify-content: flex-end;
     }
 }
 
@@ -750,6 +802,12 @@ pre span.linenos {
     .km-header__logo {
         padding: var(--km-space-1-5);
         margin: calc(var(--km-space-1-5) * -1);
+    }
+
+    .km-header__icon-link {
+        width: var(--km-space-11);
+        height: var(--km-space-11);
+        margin: calc((2rem - var(--km-space-11)) / 2);
     }
 }
 

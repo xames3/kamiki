@@ -97,9 +97,11 @@ from kamiki.machinery.config import page_of
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import below
 from kamiki.machinery.errors import either
+from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import option_line
@@ -1083,9 +1085,14 @@ def refused(converter: t.Any, got: str, why: str) -> str:
     """
     if found := CHOICES.search(why):
         values = QUOTED.findall(found["values"])
-        if got == "none":
+        if got != "none":
+            return one_of(values, got, str)
+        if len(values) <= SHOWN:
             return f"expected {either(values, str)}, got none instead"
-        return one_of(values, got, str)
+        return (
+            "expected a valid value, got none instead; it takes"
+            f" {listed(values, str)}"
+        )
     name = f"{getattr(converter, '__module__', '')}." + getattr(
         converter, "__qualname__", ""
     )

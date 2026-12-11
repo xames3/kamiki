@@ -736,6 +736,9 @@ class Mapping(Contract):
     ) -> dict[str, t.Any]:
         """Read each field. A field that is not set gets its default.
 
+        A required field must be set when the dict has a field, so an
+        empty dict is correct and gives each default.
+
         :param value: The dict from the site.
         :param form: How a value shows in a message.
         :return: The value of each field.
@@ -752,7 +755,7 @@ class Mapping(Contract):
         read: dict[str, t.Any] = {}
         for name, field in self.fields.items():
             if name not in value:
-                if field.required:
+                if field.required and value:
                     raise ItemError(name, "expected a value, got none instead")
                 read[name] = field.default
                 continue

@@ -6,12 +6,17 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
 Last updated on: 10 December 2026
 
-The values of the site and of each page, which the head of each page
-reads. They are groups of the machinery, so they are always on::
+The values of the site and of each page, which the head and the header
+of each page read. They are groups of the machinery, so they are always
+on::
 
     kamiki.conf.site.favicons = {
         "ico": "favicons/favicon.ico",
         "svg": "favicons/favicon.svg",
+    }
+    kamiki.conf.site.logos = {
+        "light": "logos/light.svg",
+        "dark": "logos/dark.svg",
     }
 
 A page changes its own values in its metadata, above its title::
@@ -27,6 +32,7 @@ from docutils import nodes
 from sphinx import addnodes
 
 from kamiki.machinery.config import Config
+from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
@@ -69,6 +75,10 @@ class Site(Config):
     :cvar favicons: The icons of the site, by kind, each a file in
         `html_static_path`: `manifest` (the web manifest), `ico`, `png`
         (96x96), `svg` and `touch` (the Apple touch icon, 180x180).
+    :cvar logos: The logo of the header in each colour mode, `light`
+        and `dark`, each a file in `html_static_path`. A site with one
+        logo sets `html_logo` instead.
+    :cvar logo_size: The height of the logo in pixels.
     """
 
     project = Mapping(author=Text())
@@ -79,6 +89,30 @@ class Site(Config):
         svg=Path(static=True),
         touch=Path(static=True),
     )
+    logos = Mapping(
+        light=Path(static=True, required=True),
+        dark=Path(static=True, required=True),
+    )
+    logo_size = Number(int, min=8, max=64)
+
+    @rule("logos")
+    def single(self) -> str | None:
+        """Refuse a pair of logos together with `html_logo`."""
+        if self.logos["light"] and self._app.config.html_logo:
+            return "expected either logos or html_logo, got both instead"
+        return None
+
+    @rule("logo_size")
+    def sized(self) -> str | None:
+        """Refuse a size for a logo that the site does not have."""
+        if self.logo_size and not (
+            self.logos["light"] or self._app.config.html_logo
+        ):
+            return (
+                "expected a logo, got none instead; set"
+                " kamiki.conf.site.logos or html_logo"
+            )
+        return None
 
     @on("config-inited", priority=120)
     def fill(self, _app: Sphinx, config: SphinxConfig) -> None:

@@ -1153,7 +1153,7 @@ def resolve(
             raise KamikiError(f"-D {flat}={override}: {error}") from None
     value = entry.value if entry else contract.default
     if isinstance(contract, Mapping) and isinstance(dotted, dict):
-        value = dict(value or {})
+        value = dict(entry.value if entry else {})
         for key, text in dotted.items():
             try:
                 value[key] = read(contract.item(key), text)

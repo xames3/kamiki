@@ -70,6 +70,7 @@ HYPHENS: t.Final[dict[int, int]] = str.maketrans("_.", "--")
 MEMBERS: t.Final[frozenset[str]] = frozenset(
     ("directive", "head", "parts", "role")
 )
+REPLACEABLE: t.Final[frozenset[str]] = frozenset(("run",))
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
     property,
@@ -311,6 +312,7 @@ class Config:
         if within is not None:
             group = nested(cls, parent, within, group, place)
         values = values_of(cls, parent)
+        check_methods(cls, parent)
         for name in values:
             if f"{group}.{name}" in classes:
                 raise KamikiError(
@@ -714,6 +716,40 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
                 unknown("a valid class attribute", name, names, str)
             )
     return found
+
+
+def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
+    """Refuse a method that hides a method of a machinery base.
+
+    A handler named `page` hides `Config.page`, which the machinery
+    calls at write time. Only `run` can be replaced. A handler or a
+    rule of the machinery can be replaced, as in each group.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :raises KamikiError: For the first method that hides one.
+    """
+    kept = {
+        name
+        for base in cls.__mro__
+        if base.__module__.startswith(events.MACHINERY)
+        for name, value in vars(base).items()
+        if isinstance(value, types.FunctionType)
+        and not name.startswith("__")
+        and value not in events.handlers
+        and value not in rules
+    } - REPLACEABLE
+    for body in bodies(cls, parent):
+        if body.__module__.startswith(events.MACHINERY):
+            continue
+        for name, value in vars(body).items():
+            if name in kept and isinstance(value, types.FunctionType):
+                raise KamikiError(
+                    f"{body.__name__}.{name}: expected a name that the"
+                    f" machinery does not use, got {name} instead; give the"
+                    " method another name",
+                    *events.place_of(value),
+                )
 
 
 def check_parts(spec: Spec) -> None:

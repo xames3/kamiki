@@ -459,32 +459,42 @@ class Number(Contract):
 class Text(Contract):
     """Text that is not blank and has no control characters.
 
-    The spaces around the text go. `max` gives the largest length::
+    The spaces around the text go. `min` and `max` give the smallest
+    and the largest length::
 
         class Feedback(Config):
             button = Text(metadata=True)
 
         class Page(Config):
             title = Text(max=120, config=False, metadata=True)
+            description = Text(min=50, metadata=True)
 
         kamiki.conf.feedback.button = "Share feedback"   # conf.py
         :km-feedback-button: Tell me                     # one page
         :km-page-title: The byline directive             # one page
 
+    :param min: The smallest number of characters.
     :param max: The largest number of characters.
     :param keywords: The rules of all contracts.
     """
 
-    def __init__(self, *, max: int = TEXT_LENGTH, **keywords: t.Any) -> None:
-        """Keep the length of the text."""
+    def __init__(
+        self, *, min: int = 1, max: int = TEXT_LENGTH, **keywords: t.Any
+    ) -> None:
+        """Keep the lengths of the text."""
+        self.min = min
         self.max = max
         super().__init__(**keywords)
 
     def verify(self) -> None:
-        """Check the length."""
-        if type(self.max) is not int or self.max < 1:
+        """Check the lengths."""
+        if type(self.min) is not int or self.min < 1:
             raise ValueError(
-                f"expected max of 1 or more, got {self.max!r} instead"
+                f"expected min of 1 or more, got {self.min!r} instead"
+            )
+        if type(self.max) is not int or self.max < self.min:
+            raise ValueError(
+                f"expected max of {self.min} or more, got {self.max!r} instead"
             )
         super().verify()
 
@@ -495,6 +505,11 @@ class Text(Contract):
         text = value.strip()
         if not text:
             raise ValueError("expected some text, got none instead")
+        if self.min > 1 and not self.min <= len(text) <= self.max:
+            raise ValueError(
+                f"expected {self.min} to {self.max} characters, got"
+                f" {len(text)} instead"
+            )
         if len(text) > self.max:
             raise ValueError(
                 f"expected at most {self.max} characters, got {len(text)}"

@@ -59,8 +59,6 @@ from kamiki.machinery.events import on
 from kamiki.machinery.icons import Icons
 
 if t.TYPE_CHECKING:
-    from collections.abc import Callable
-
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
@@ -78,7 +76,7 @@ ROBOTS: t.Final[tuple[str, ...]] = (
 )
 HIDDEN: t.Final[frozenset[str]] = frozenset(("noindex", "none"))
 LEAD: t.Final[str] = "km-text--lead"
-LEAST: t.Final[int] = 40
+LONGEST: t.Final[int] = 300
 SECTIONS: t.Final[tuple[type[nodes.Element], ...]] = (
     nodes.document,
     nodes.section,
@@ -335,17 +333,15 @@ class Page(Config):
     :cvar title: The title of the page in a link preview, when it is
         not the title of the page.
     :cvar description: The description of the page in search results
-        and link previews. conf.py gives the description of the site.
-    :cvar description_length: The largest number of characters of a
-        description that Kamiki takes from the text of the page.
+        and link previews, 50 to 300 characters. conf.py gives the
+        description of the site.
     :cvar robots: What a search engine does with the page, for example
         `noindex, nofollow`. A page with `noindex` or `none` is not in
         the search of the site.
     """
 
     title = Text(max=120, config=False, metadata=True)
-    description = Text(metadata=True)
-    description_length = Number(int, min=50, max=300, default=200)
+    description = Text(min=50, metadata=True)
     robots = List(Choice(*ROBOTS), config=False, metadata=True)
 
     if t.TYPE_CHECKING:
@@ -357,12 +353,12 @@ class Page(Config):
         """Return the description of the page.
 
         It is the description of `.. meta::`, else
-        `:km-page-description:`, else the lead of the page, else the
-        description of conf.py, else the first paragraph of 40 or more
-        characters that is directly in a section. A text from the page
-        is clipped to `description_length`.
+        `:km-page-description:`, else `:km-nav-tagline-text:`, else the
+        lead of the page, else the description of conf.py, else
+        nothing. A tagline or a lead over 300 characters is cut to 297
+        characters and `...`. A short one stays as it is.
         """
-        doctree, limit = self.doctree, self.description_length
+        doctree = self.doctree
         if doctree is None:
             return self.description or ""
         for meta in doctree.findall(nodes.meta):
@@ -371,11 +367,8 @@ class Page(Config):
         found = self._app.env.metadata.get(self.pagename, {})
         if self.spec.fields["description"] in found:
             return tidy(self.description)
-        return (
-            opening(doctree, limit, lambda each: LEAD in each["classes"])
-            or tidy(self.description or "")
-            or opening(doctree, limit, lambda _: True, LEAST)
-        )
+        text = found.get(Tagline.spec.fields["text"]) or lead(doctree)
+        return clipped(tidy(text), LONGEST) or tidy(self.description or "")
 
     @property
     def author(self) -> str:
@@ -436,27 +429,19 @@ def clipped(text: str, limit: int) -> str:
     return cut.rstrip(",;:.") + "..."
 
 
-def opening(
-    doctree: nodes.document,
-    limit: int,
-    kept: Callable[[nodes.paragraph], bool],
-    least: int = 1,
-) -> str:
-    """Return the first paragraph of a page that a test keeps.
+def lead(doctree: nodes.document) -> str:
+    """Return the lead of a page, the paragraph below its title.
+
+    The author writes it with `.. rst-class:: km-text--lead`.
 
     :param doctree: The page.
-    :param limit: The largest number of characters.
-    :param kept: The test of a paragraph.
-    :param least: The smallest number of characters.
-    :return: The text on one line and clipped, or nothing. A paragraph
-        in a note, a table, a tab or a quote does not make sense alone,
-        so only a paragraph directly in a section counts.
+    :return: The text of the first lead directly in a section, or
+        nothing. A lead in a note, a table, a tab or a quote does not
+        make sense alone.
     """
     for paragraph in doctree.findall(nodes.paragraph):
-        if not kept(paragraph) or buried(paragraph):
-            continue
-        if len(text := tidy(paragraph.astext())) >= least:
-            return clipped(text, limit)
+        if LEAD in paragraph["classes"] and not buried(paragraph):
+            return paragraph.astext()
     return ""
 
 

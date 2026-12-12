@@ -216,6 +216,7 @@ class Site(Config):
         dark=Path(static=True, required=True),
     )
     logo_size = Number(int, min=8, max=64)
+    _title: str = ""
 
     @rule("logos")
     def single(self) -> str | None:
@@ -236,14 +237,27 @@ class Site(Config):
             )
         return None
 
+    @property
+    def title(self) -> str:
+        """Return the name of the site, which starts each title."""
+        return self._title
+
     @on("config-inited", priority=120)
     def fill(self, _app: Sphinx, config: SphinxConfig) -> None:
-        """Give the project the Sphinx `author` when it has no author.
+        """Take the author and the title of the site from Sphinx.
+
+        The project gets the Sphinx `author` when it has no author. The
+        title is `html_title`, else `project`.
 
         :param _app: The Sphinx application.
-        :param config: The Sphinx configuration. Its default author,
-            "Author name not set", is not an author.
+        :param config: The Sphinx configuration. Its defaults, the
+            author "Author name not set" and the title "<project>
+            <release> documentation", are not values of the site.
         """
+        title = config.html_title
+        if not title or title == config.values["html_title"].default(config):
+            title = config.project
+        self._title = title
         author = config.author
         if self.project["author"] or author == config.values["author"].default:
             return

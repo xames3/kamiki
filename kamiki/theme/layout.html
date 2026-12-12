@@ -46,8 +46,10 @@ The shell of each page.
         {# djlint:off H023 #}
         {%- block htmltitle %}
             <title>
-                {{- title|striptags|e if title }}
-                {{- titlesuffix -}}
+                {{- kamiki.site.title|e }}
+                {%- if title and pagename != root_doc %}
+                    {{- " &middot; "|safe ~ title|striptags|e }}
+                {%- endif -%}
             </title>
         {%- endblock htmltitle %}
         {# djlint:on #}

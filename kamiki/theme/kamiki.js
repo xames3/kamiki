@@ -52,6 +52,7 @@ plugin reads them in its own script::
     const DRAG_VELOCITY_WINDOW_MS = 90;
     const DRAG_COAST_MS = 120;
     const DRAG_FINISH_MIN_MS = 120;
+    const CALM_TIMEOUT_MS = 1500;
 
     /* Core. */
     function isModifiedClick(event) {
@@ -249,6 +250,55 @@ plugin reads them in its own script::
                 fn.apply(this, args);
             });
         };
+    }
+
+    function calm(task) {
+        if ('requestIdleCallback' in window) {
+            return window.requestIdleCallback(task, {
+                timeout: CALM_TIMEOUT_MS,
+            });
+        }
+        return window.setTimeout(task, 1);
+    }
+
+    const fades = [];
+    let fadeWatch = null;
+
+    function fadeSpan({ scroller, axis }) {
+        const across = axis === 'x';
+        const room = across
+            ? scroller.scrollWidth - scroller.clientWidth
+            : scroller.scrollHeight - scroller.clientHeight;
+        const at = Math.abs(across ? scroller.scrollLeft : scroller.scrollTop);
+        return { room, at };
+    }
+
+    function fadeMark({ host }, { room, at }) {
+        host.classList.toggle('km-fade--start', room > 1 && at > 1);
+        host.classList.toggle('km-fade--end', room > 1 && at < room - 1);
+    }
+
+    function updateFades() {
+        const spans = fades.map(fadeSpan);
+        fades.forEach((item, index) => fadeMark(item, spans[index]));
+    }
+
+    const soonFades = rafThrottle(updateFades);
+
+    function fade(scroller, axis, host = scroller) {
+        if (!scroller) return;
+        const item = { scroller, axis, host };
+        host.classList.add('km-fade', `km-fade--${axis}`);
+        fades.push(item);
+        fadeMark(item, fadeSpan(item));
+        if (!fadeWatch) {
+            fadeWatch = new ResizeObserver(soonFades);
+            window.addEventListener('resize', soonFades, { passive: true });
+            document.fonts.ready.then(soonFades);
+        }
+        fadeWatch.observe(scroller);
+        scroller.addEventListener('scroll', soonFades, { passive: true });
+        calm(() => host.classList.add('km-fade--live'));
     }
 
     function headerHeight() {
@@ -512,6 +562,7 @@ plugin reads them in its own script::
         const sidebar = document.getElementById('km-sidebar');
         const toggle = document.querySelector('button.km-header__menu');
         const backdrop = document.querySelector('.km-sidebar__backdrop');
+        if (sidebar) fade(sidebar.querySelector('.km-sidebar__content'), 'y');
         if (!sidebar || !toggle) return;
         let open = false;
         const stops = () => Array.from(sidebar.querySelectorAll(FOCUSABLE))
@@ -688,6 +739,7 @@ plugin reads them in its own script::
         ...window.Kamiki,
         FOCUSABLE,
         clamp,
+        fade,
         glideTo,
         headerHeight,
         isModifiedClick,

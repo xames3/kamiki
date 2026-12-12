@@ -8,8 +8,8 @@ Last updated on: 12 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, shell, header, nav, logo and sidebar. A site and a
-plugin read the tokens in their own CSS::
+motion, reset, base, focus, fade, shell, header, nav, logo and sidebar. A site
+and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -701,6 +701,57 @@ pre span.linenos {
 
 :where(a, button, summary, table, [tabindex]):focus-visible {
     border-radius: 0.25rem;
+}
+
+/*
+Fade. A part that scrolls fades at each edge with more to see. A part gets it
+with Kamiki.fade(element, axis) in its script.
+*/
+@property --km-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --km-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+.km-fade {
+    --km-fade-size: var(--km-space-8);
+}
+
+.km-fade--live {
+    transition:
+        --km-fade-start var(--km-motion-press) var(--km-ease-smooth),
+        --km-fade-end var(--km-motion-press) var(--km-ease-smooth),
+        mask-image 0s var(--km-motion-fade) allow-discrete;
+}
+
+.km-fade--start,
+.km-fade--end {
+    transition-delay: 0s;
+}
+
+.km-fade--start {
+    --km-fade-start: var(--km-fade-size);
+}
+
+.km-fade--end {
+    --km-fade-end: var(--km-fade-size);
+}
+
+.km-fade--y:is(.km-fade--start, .km-fade--end) {
+    mask-image:
+        linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--km-fade-start),
+            #000 calc(100% - var(--km-fade-end)),
+            transparent
+        );
 }
 
 /* Shell. The frame of each page: skip link, header and main part. */

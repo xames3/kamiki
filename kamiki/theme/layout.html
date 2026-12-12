@@ -104,7 +104,7 @@ The shell of each page.
                   sizes="180x180"
                   href="{{ pathto('_static/' + km_icons.touch, 1)|e }}" />
             <meta name="apple-mobile-web-app-title"
-                  content="{{ (docstitle or title)|striptags|e }}" />
+                  content="{{ kamiki.site.title|e }}" />
         {%- endif %}
         {%- if km_icons.manifest %}
             <link rel="manifest"

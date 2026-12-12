@@ -4,7 +4,7 @@ Kamiki Open Graph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 12 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -37,6 +37,7 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.contracts import is_path
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.site import Site
 
 if t.TYPE_CHECKING:
     from kamiki.machinery.errors import Form
@@ -99,7 +100,7 @@ class OpenGraph(Config):
     :cvar card: The size of the card on X. A card with no picture is
         always `summary`.
     :cvar locale: The language and the region, for example `en_GB`.
-    :cvar site: The name of the site, else `html_title`.
+    :cvar site: The name of the site, else the site title.
     :cvar twitter: The handle of the site on X, for example `@xames3`.
     """
 
@@ -157,7 +158,7 @@ class OpenGraph(Config):
             )
         tags = {
             "og:type": self.type,
-            "og:site_name": self.site or self._app.config.html_title,
+            "og:site_name": self.site or Site.current.title,
             "og:locale": self.locale,
             "og:image": image,
             "og:image:alt": alt if image else "",

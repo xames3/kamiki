@@ -4,7 +4,7 @@ Kamiki Logo
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 12 December 2026
 
 The logo and the title of the site. A pair of logos has one image for
 each colour mode. One logo from `html_logo` gets the class
@@ -32,5 +32,5 @@ each colour mode. One logo from `html_logo` gets the class
     {%- endif -%}
 {%- endmacro -%}
 {%- macro km_title() -%}
-    {{- docstitle or title -}}
+    {{- kamiki.site.title -}}
 {%- endmacro -%}

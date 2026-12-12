@@ -24,12 +24,14 @@ writes them into #search-results. Search engines do not list it.
     <script src="{{ pathto('_static/searchtools.js', 1) }}"></script>
     <script src="{{ pathto('_static/language_data.js', 1) }}"></script>
 {%- endblock scripts %}
-{%- block body %}
-    <main id="km-content"
-          class="km-search__page"
-          role="main">
-        <h1>{{ _("Search results") }}</h1>
-        <div id="search-results"
-             class="km-search__results"></div>
-    </main>
-{%- endblock body %}
+{%- block km_main %}
+    <div class="km-layout__content">
+        <main id="km-content"
+              class="km-search__page"
+              role="main">
+            <h1>{{ _("Search results") }}</h1>
+            <div id="search-results"
+                 class="km-search__results"></div>
+        </main>
+    </div>
+{%- endblock km_main %}

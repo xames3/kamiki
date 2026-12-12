@@ -215,10 +215,12 @@ The shell of each page.
                         {%- endfor %}
                     {%- endblock km_sidebar %}
                     {%- block km_main %}
-                        <div class="km-layout__content">
+                        <main id="km-content"
+                              class="km-layout__content"
+                              role="main">
                             {%- block body %}
                             {%- endblock body %}
-                        </div>
+                        </main>
                     {%- endblock km_main %}
                     {%- block km_aside %}
                     {%- endblock km_aside %}

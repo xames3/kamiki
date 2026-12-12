@@ -2,7 +2,7 @@
 Kamiki Search
 =============
 
-Author: Akshay Mestry
+Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
 Last updated on: 12 December 2026
 

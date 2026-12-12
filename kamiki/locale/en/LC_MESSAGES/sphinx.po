@@ -24,3 +24,6 @@ msgstr ""
 msgid "External links"
 msgstr ""
 
+msgid "Primary navigation"
+msgstr ""
+

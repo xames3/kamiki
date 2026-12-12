@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 11 December 2026
+Last updated on: 12 December 2026
 
 The values of the site and of each page, which the head and the header
 of each page read. They are groups of the machinery, so they are always
@@ -43,6 +43,7 @@ from urllib.parse import urlsplit
 from docutils import nodes
 from sphinx import addnodes
 
+from kamiki.machinery import toctree
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
@@ -60,7 +61,9 @@ from kamiki.machinery.icons import Icons
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
+    from sphinx.builders.html import StandaloneHTMLBuilder
     from sphinx.config import Config as SphinxConfig
+    from sphinx.environment import BuildEnvironment
 
     from kamiki.machinery.errors import Form
 
@@ -77,6 +80,8 @@ ROBOTS: t.Final[tuple[str, ...]] = (
 HIDDEN: t.Final[frozenset[str]] = frozenset(("noindex", "none"))
 LEAD: t.Final[str] = "km-text--lead"
 LONGEST: t.Final[int] = 300
+DROPDOWN: t.Final[int] = 90
+KEPT: t.Final[str] = "kamiki_nav"
 SECTIONS: t.Final[tuple[type[nodes.Element], ...]] = (
     nodes.document,
     nodes.section,
@@ -306,7 +311,73 @@ class Header(Config):
 
 
 class Nav(Config):
-    """The top nav of the header, with a dropdown for each section."""
+    """The top nav of the header, with a dropdown for each section.
+
+    The nav comes from the toctrees of the root page. A toctree with a
+    caption is a section with a dropdown of its pages. A toctree with
+    no caption gives a top link for each of its pages::
+
+        .. toctree::
+            :caption: Docs
+            :hidden:
+
+            docs/slowtorch/index
+            docs/xsnumpy/index
+
+    :cvar hide: Whether the page has no top nav. The nav is then only
+        in the sidebar. conf.py sets it for each page, and a page
+        changes it with `:km-nav-hide:`.
+    :cvar rows: The links in each column of a dropdown, before a new
+        column starts.
+    :cvar includehidden: Whether the nav lists the pages of a hidden
+        toctree.
+    :cvar maxdepth: The depth of the nav, or 0 for the depth of each
+        toctree.
+    :cvar titles_only: Whether the nav lists only the titles of the
+        pages, and not their headings.
+    """
+
+    hide = Switch(default=False, metadata=True)
+    rows = Number(int, min=1, default=3)
+    includehidden = Switch(default=True)
+    maxdepth = Number(int, min=0, max=4, default=0)
+    titles_only = Switch(default=True)
+    icons = {"arrow": "fa-solid fa-chevron-down"}
+
+    if t.TYPE_CHECKING:
+        pagename: str
+
+    _entries: tuple[toctree.Entry, ...] = ()
+
+    @property
+    def sections(self) -> tuple[toctree.Link, ...]:
+        """Return the sections of the nav, as the page shows them."""
+        builder = t.cast("StandaloneHTMLBuilder", self._app.builder)
+        return toctree.sections(self._entries, self.pagename, builder)
+
+    @on("env-updated", html=True)
+    def read(self, app: Sphinx, env: BuildEnvironment) -> list[str]:
+        """Read the nav one time for each build.
+
+        The nav of each page lists the title and the line of other
+        pages, so a change of one of them writes each page again.
+
+        :param app: The Sphinx application.
+        :param env: The build environment, with all pages read.
+        :return: Each page when the nav changed since the last build,
+            else nothing.
+        """
+        found = toctree.entries(
+            app,
+            includehidden=self.includehidden,
+            maxdepth=self.maxdepth,
+            titles_only=self.titles_only,
+        )
+        before = vars(env).get(KEPT)
+        vars(env)[KEPT] = self._entries = found
+        if before is None or before == found:
+            return []
+        return sorted(env.found_docs)
 
 
 class Tagline(Config, within=Nav):
@@ -325,6 +396,30 @@ class Tagline(Config, within=Nav):
 
     text = Text(max=120, config=False, metadata=True)
     hide = Switch(default=False, metadata=True)
+
+    @on("doctree-read", priority=320)
+    def keep(self, app: Sphinx, doctree: nodes.document) -> None:
+        """Keep the line of a page for the dropdowns of each page.
+
+        It is `:km-nav-tagline-text:`, else the lead, else
+        `:km-page-description:`, on one line and cut to 90 characters.
+        A page with `hide` has no line.
+
+        :param app: The Sphinx application.
+        :param doctree: The page, just read.
+        """
+        name = app.env.docname
+        page = self.page(name)
+        if page.hide:
+            return
+        found = app.env.metadata[name]
+        text = (
+            page.text
+            or lead(doctree)
+            or found.get(Page.spec.fields["description"], "")
+        )
+        if line := clipped(tidy(text), DROPDOWN):
+            found[toctree.LINE] = line
 
 
 class Page(Config):

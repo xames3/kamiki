@@ -1,0 +1,72 @@
+{#
+Kamiki Nav
+==========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 12 December 2026
+Last updated on: 12 December 2026
+
+The top nav of the header. A section is a caption with a dropdown, or a
+top link, with a dropdown when it has pages below it on this page.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- macro km_links(links) -%}
+    {%- for km_link in links %}
+        <li>
+            <a href="{{ km_link.url|e }}">
+                {{- km_link.title -}}
+                {%- if km_link.tagline -%}
+                    <span class="km-header__tagline">{{ km_link.tagline }}</span>
+                {%- endif -%}
+            </a>
+            {%- if km_link.links %}
+                <ul>
+                    {{ km_links(km_link.links) }}
+                </ul>
+            {%- endif %}
+        </li>
+    {%- endfor %}
+{%- endmacro -%}
+{%- set km_nav = kamiki.nav %}
+{%- set km_arrow = km_glyph(km_nav.icons.arrow + " km-header__arrow") %}
+<nav class="km-header__nav"
+     aria-label="{{ _('Primary navigation') }}">
+    <ul class="km-header__sections">
+        {%- for km_section in km_nav.sections %}
+            {%- set km_id = "km-dropdown-" ~ loop.index %}
+            {%- set km_count = km_section.links|length %}
+            <li class="km-header__section">
+                {%- if not km_section.url %}
+                    <button type="button"
+                            class="km-header__trigger"
+                            aria-controls="{{ km_id }}"
+                            aria-expanded="false">
+                        {{- km_section.title -}}
+                        {{- km_arrow -}}
+                    </button>
+                {%- elif km_count %}
+                    <a href="{{ km_section.url|e }}"
+                       class="km-header__trigger{{ ' km-header__trigger--current' if km_section.current }}"
+                       aria-controls="{{ km_id }}"
+                       aria-expanded="false">
+                        {{- km_section.title -}}
+                        {{- km_arrow -}}
+                    </a>
+                {%- else %}
+                    <a href="{{ km_section.url|e }}"
+                       class="km-header__trigger{{ ' km-header__trigger--current' if km_section.current }}">
+                        {{- km_section.title -}}
+                    </a>
+                {%- endif %}
+                {%- if km_count %}
+                    <ul class="km-header__dropdown"
+                        id="{{ km_id }}"
+                        style="--km-dropdown-rows: {{ [km_nav.rows, km_count]|min }};
+                               --km-dropdown-columns: {{ (km_count / km_nav.rows)|round(0, 'ceil')|int }}">
+                        {{ km_links(km_section.links) }}
+                    </ul>
+                {%- endif %}
+            </li>
+        {%- endfor %}
+    </ul>
+</nav>

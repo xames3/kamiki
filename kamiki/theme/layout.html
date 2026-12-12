@@ -228,6 +228,62 @@ The shell of each page.
                     {%- endblock km_aside %}
                 </div>
             </div>
+            {%- block footer %}
+                <footer class="km-footer km-container">
+                    {%- block km_footer_before %}
+                    {%- endblock km_footer_before %}
+                    <div class="km-footer__inner">
+                        <div class="km-footer__content">
+                            {%- if show_copyright and copyright|length %}
+                                <p class="km-footer__text">
+                                    {%- if hasdoc("copyright") -%}
+                                        {%- trans path=pathto("copyright"), copyright=copyright|e -%}
+                                        <a href="{{ path }}">Copyright</a> {{ copyright }}
+                                        {%- endtrans -%}
+                                    {%- else -%}
+                                        {{ copyright|e }}
+                                    {%- endif -%}
+                                </p>
+                            {%- endif %}
+                            {%- if last_updated %}
+                                <p class="km-footer__text">
+                                    {%- trans updated_on=last_updated|e -%}
+                                    Last updated on {{ updated_on }}
+                                    {%- endtrans -%}
+                                </p>
+                            {%- endif %}
+                            {%- if show_sphinx %}
+                                <p class="km-footer__text">
+                                    {%- trans trimmed -%}
+                                    Built with <a href="https://www.sphinx-doc.org"
+                                                  rel="noreferrer">Sphinx</a>.
+                                    {%- endtrans -%}
+                                </p>
+                            {%- endif %}
+                            {%- set km_license = kamiki.site.license %}
+                            {%- if km_license.name %}
+                                {%- set km_terms -%}
+                                    {%- if km_license.url -%}
+                                        <a href="{{ km_license.url|e }}"
+                                           {{ km_tab(km_license.new_tab) }}>
+                                            {{- km_license.name|e -}}
+                                        </a>
+                                    {%- else -%}
+                                        {{ km_license.name|e }}
+                                    {%- endif -%}
+                                {%- endset %}
+                                <p class="km-footer__text">
+                                    {%- trans km_license=km_terms -%}
+                                    Content licensed under {{ km_license }}.
+                                    {%- endtrans -%}
+                                </p>
+                            {%- endif %}
+                        </div>
+                    </div>
+                    {%- block km_footer_after %}
+                    {%- endblock km_footer_after %}
+                </footer>
+            {%- endblock footer %}
         </div>
         {%- block scripts %}
             {%- for js in script_files %}{{ js_tag(js) }}{%- endfor %}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-12 08:14-0600\n"
+"POT-Creation-Date: 2026-12-12 12:46-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -39,6 +39,23 @@ msgid "Open navigation menu"
 msgstr ""
 
 msgid "External links"
+msgstr ""
+
+#, python-format
+msgid "<a href=\"%(path)s\">Copyright</a> %(copyright)s"
+msgstr ""
+
+#, python-format
+msgid "Last updated on %(updated_on)s"
+msgstr ""
+
+msgid ""
+"Built with <a href=\"https://www.sphinx-doc.org\" "
+"rel=\"noreferrer\">Sphinx</a>."
+msgstr ""
+
+#, python-format
+msgid "Content licensed under %(km_license)s."
 msgstr ""
 
 msgid "Primary navigation"

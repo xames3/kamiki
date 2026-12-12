@@ -6,9 +6,9 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
 Last updated on: 12 December 2026
 
-The values of the site and of each page, which the head, the header
-and the sidebar of each page read. They are groups of the machinery,
-so they are always on::
+The values of the site and of each page, which the head, the header,
+the sidebar and the footer of each page read. They are groups of the
+machinery, so they are always on::
 
     kamiki.conf.site.favicons = {
         "ico": "favicons/favicon.ico",
@@ -17,6 +17,10 @@ so they are always on::
     kamiki.conf.site.logos = {
         "light": "logos/light.svg",
         "dark": "logos/dark.svg",
+    }
+    kamiki.conf.site.license = {
+        "name": "CC BY 4.0",
+        "url": "https://creativecommons.org/licenses/by/4.0/",
     }
     kamiki.conf.header.buttons = {
         "GitHub": {
@@ -201,6 +205,8 @@ class Site(Config):
         and `dark`, each a file in `html_static_path`. A site with one
         logo sets `html_logo` instead.
     :cvar logo_size: The height of the logo in pixels.
+    :cvar license: The licence of the content, in the footer: its
+        `name` and the `url` of its text.
     """
 
     project = Mapping(author=Text())
@@ -216,6 +222,7 @@ class Site(Config):
         dark=Path(static=True, required=True),
     )
     logo_size = Number(int, min=8, max=64)
+    license = Mapping(name=Text(), url=Url())
     _title: str = ""
 
     @rule("logos")
@@ -237,6 +244,13 @@ class Site(Config):
             )
         return None
 
+    @rule("license")
+    def credited(self) -> str | None:
+        """Refuse the url of a licence that has no name."""
+        if self.license["url"] and not self.license["name"]:
+            return "expected a name with the url, got none instead"
+        return None
+
     @property
     def title(self) -> str:
         """Return the name of the site, which starts each title."""
@@ -247,7 +261,8 @@ class Site(Config):
         """Take the author and the title of the site from Sphinx.
 
         The project gets the Sphinx `author` when it has no author. The
-        title is `html_title`, else `project`.
+        title is `html_title`, else `project`. The licence gets
+        `new_tab` for a url that opens in a new tab.
 
         :param _app: The Sphinx application.
         :param config: The Sphinx configuration. Its defaults, the
@@ -258,6 +273,12 @@ class Site(Config):
         if not title or title == config.values["html_title"].default(config):
             title = config.project
         self._title = title
+        self.license = types.MappingProxyType(
+            {
+                **self.license,
+                "new_tab": Links.current.opens(self.license["url"] or ""),
+            }
+        )
         author = config.author
         if self.project["author"] or author == config.values["author"].default:
             return

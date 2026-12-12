@@ -8,8 +8,8 @@ Last updated on: 12 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, fade, shell, header, nav, logo and sidebar. A site
-and a plugin read the tokens in their own CSS::
+motion, reset, base, focus, fade, shell, header, nav, logo, sidebar and
+footer. A site and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -1491,5 +1491,83 @@ html:not(.km-document--scripted) .km-sidebar:target {
     .km-sidebar__list,
     .km-sidebar__buttons {
         transition-property: none;
+    }
+}
+
+/*
+The footer ends each page with the copyright, the dates and the licence of the
+site. A link in it draws its line from right to left on hover.
+*/
+.km-footer {
+    padding: 0 var(--km-space-6) var(--km-space-6) var(--km-space-6);
+    margin-top: calc(var(--km-space-4) * -1);
+}
+
+.km-footer__inner {
+    max-width: var(--km-layout-container);
+    margin-inline: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--km-space-4);
+    min-height: 6rem;
+    font-size: var(--km-font-size-down-1);
+}
+
+.km-footer__content {
+    display: flex;
+    flex-direction: column;
+    max-width: 72ch;
+}
+
+.km-footer__text {
+    color: hsl(var(--km-colour-meta));
+
+    & a {
+        --km-link-hue: var(--km-colour-link);
+        --km-link-line: hsl(var(--km-link-hue));
+        color: hsl(var(--km-colour-text-baseline));
+        text-decoration-line: none;
+        background-image:
+            linear-gradient(var(--km-link-line), var(--km-link-line)),
+            linear-gradient(
+                hsl(var(--km-link-hue) / 0.35),
+                hsl(var(--km-link-hue) / 0.35)
+            );
+        background-repeat: no-repeat;
+        background-size: 0 1px, 100% 1px;
+        background-position: 100% 100%, 0 100%;
+        transition:
+            background-size calc(var(--km-motion-surface) * 0.6)
+                var(--km-ease-smooth);
+
+        @media (hover: hover) {
+            &:hover {
+                background-size: 100% 1px, 100% 1px;
+                background-position: 0 100%, 0 100%;
+            }
+        }
+
+        &:focus-visible {
+            background-size: 100% 1px, 100% 1px;
+            background-position: 0 100%, 0 100%;
+        }
+
+        &:active {
+            color: hsl(var(--km-colour-text-down-1));
+        }
+    }
+}
+
+@media (width >= 768px) {
+    .km-footer {
+        padding: 0 var(--km-space-8);
+    }
+
+    .km-footer__content {
+        flex-direction: row;
+        flex-wrap: wrap;
+        text-align: left;
+        gap: 0 var(--km-space-1);
     }
 }

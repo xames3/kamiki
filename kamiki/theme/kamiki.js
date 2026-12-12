@@ -1,0 +1,764 @@
+/*
+Kamiki Theme
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 12 December 2026
+
+The script of the theme. The machinery puts it first in _static/kamiki.js,
+before the scripts of the active plugins. It has these sections: core,
+header, nav and sidebar. The core helpers are shared on window.Kamiki, so a
+plugin reads them in its own script::
+
+    const { rafThrottle } = window.Kamiki;
+    window.addEventListener('resize', rafThrottle(fit), { passive: true });
+*/
+
+(() => {
+    'use strict';
+
+    const root = document.documentElement;
+    const DROPDOWN_OPEN_DELAY_MS = 40;
+    const DROPDOWN_CLOSE_DELAY_MS = 140;
+    const DROPDOWN_SWITCH_DELAY_MS = 90;
+    const DROPDOWN_AIM_WINDOW_MS = 120;
+    const DROPDOWN_AIM_STEP_MS = 60;
+    const DROPDOWN_AIM_MS = 450;
+    const DROPDOWN_PIN_MS = 300;
+    const DROPDOWN_EDGE_PX = 8;
+    const NAV_WIDE_PX = 960;
+    const NAV_WRAPPED = 'km-document--nav-wrapped';
+    const SIDEBAR_WIDE_PX = 768;
+    const FOCUSABLE = 'a[href], button, input, select, textarea, summary, '
+        + 'iframe, [tabindex]';
+    const SPRING_SETTLED = 0.01;
+    const SPRING_POINTS = 48;
+    const SPRING_LINEAR = CSS.supports(
+        'animation-timing-function',
+        'linear(0, 1)',
+    );
+    const GLIDE_BASE_MS = 380;
+    const GLIDE_PX_FACTOR = 0.12;
+    const GLIDE_MIN_MS = 520;
+    const GLIDE_MAX_MS = 1100;
+    const GLIDE_STOPS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const GLIDE_KEYS = new Set([
+        'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ',
+    ]);
+    const DRAG_START_PX = 10;
+    const DRAG_CLOSE_SHARE = 0.4;
+    const DRAG_FLICK_PX_PER_MS = 0.55;
+    const DRAG_VELOCITY_WINDOW_MS = 90;
+    const DRAG_COAST_MS = 120;
+    const DRAG_FINISH_MIN_MS = 120;
+    const CALM_TIMEOUT_MS = 1500;
+
+    /* Core. */
+    function isModifiedClick(event) {
+        return event.button !== 0
+            || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    }
+
+    function clamp(value, low, high) {
+        return Math.max(low, Math.min(high, value));
+    }
+
+    function prefersReducedMotion() {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    let timeProbe = null;
+
+    function durationMs(name) {
+        if (!timeProbe) {
+            timeProbe = document.createElement('div');
+            timeProbe.setAttribute('aria-hidden', 'true');
+            timeProbe.style.cssText = 'position: absolute; width: 0; '
+                + 'height: 0; visibility: hidden; pointer-events: none;';
+            root.append(timeProbe);
+        }
+        timeProbe.style.setProperty(
+            'transition-duration',
+            `var(${name}, 0ms)`,
+            'important',
+        );
+        const raw = getComputedStyle(timeProbe).transitionDuration;
+        return raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
+    }
+
+    function flatDecay(target) {
+        let low = 0;
+        let high = 30;
+        for (let i = 0; i < 40; i += 1) {
+            const middle = (low + high) / 2;
+            if ((1 + middle) * Math.exp(-middle) > target) low = middle;
+            else high = middle;
+        }
+        return high;
+    }
+
+    const SPRING_FLAT = flatDecay(SPRING_SETTLED);
+
+    function makeSpring(settleMs) {
+        return { settleMs, omega: SPRING_FLAT / settleMs };
+    }
+
+    function springAt(spring, time, from = 1, speed = 0) {
+        const { omega } = spring;
+        const gone = Math.exp(-omega * time);
+        const carry = speed + omega * from;
+        const wave = from + carry * time;
+        return { left: wave * gone, speed: (carry - omega * wave) * gone };
+    }
+
+    function springProgressAt(spring, time) {
+        return 1 - springAt(spring, time).left;
+    }
+
+    function springEasing(spring) {
+        if (!SPRING_LINEAR) {
+            return getComputedStyle(root)
+                .getPropertyValue('--km-ease-smooth').trim();
+        }
+        const settled = springProgressAt(spring, spring.settleMs);
+        const samples = [];
+        for (let i = 0; i <= SPRING_POINTS; i += 1) {
+            samples.push(springProgressAt(
+                spring,
+                (spring.settleMs * i) / SPRING_POINTS,
+            ) / settled);
+        }
+        samples[0] = 0;
+        samples[SPRING_POINTS] = 1;
+        return `linear(${samples.map((value) => (
+            Number(value.toFixed(4))
+        )).join(', ')})`;
+    }
+
+    function motionCurve(settleMs) {
+        const spring = makeSpring(Math.max(1, settleMs));
+        const settled = springProgressAt(spring, spring.settleMs);
+        return (share) => {
+            if (share <= 0) return 0;
+            if (share >= 1) return 1;
+            return springProgressAt(spring, share * spring.settleMs) / settled;
+        };
+    }
+
+    function motionEasing(settleMs) {
+        return springEasing(makeSpring(Math.max(1, settleMs)));
+    }
+
+    function motionMs(name) {
+        return durationMs(`--km-motion-${name}`);
+    }
+
+    function motionSpeed() {
+        const speed = getComputedStyle(root)
+            .getPropertyValue('--km-motion-speed');
+        return parseFloat(speed) || 1;
+    }
+
+    let stopGlide = null;
+
+    function everyFrame(step) {
+        stopGlide?.();
+        return new Promise((resolve) => {
+            let frame = 0;
+            const finish = (arrived) => {
+                cancelAnimationFrame(frame);
+                GLIDE_STOPS.forEach((type) => (
+                    window.removeEventListener(type, stop, true)
+                ));
+                stopGlide = null;
+                resolve(arrived);
+            };
+            const stop = (event) => {
+                if (event?.type === 'keydown'
+                    && !GLIDE_KEYS.has(event.key)) return;
+                if (event?.type === 'wheel'
+                    && !event.deltaX && !event.deltaY) return;
+                finish(false);
+            };
+            const tick = (now) => {
+                if (step(now)) finish(true);
+                else frame = requestAnimationFrame(tick);
+            };
+            stopGlide = stop;
+            GLIDE_STOPS.forEach((type) => window.addEventListener(
+                type,
+                stop,
+                { capture: true, passive: true },
+            ));
+            frame = requestAnimationFrame(tick);
+        });
+    }
+
+    function glideTo(targetY) {
+        const start = window.scrollY;
+        const end = clamp(
+            targetY,
+            0,
+            Math.max(0, root.scrollHeight - window.innerHeight),
+        );
+        if (Math.abs(end - start) < 1) return Promise.resolve(true);
+        if (prefersReducedMotion()) {
+            window.scrollTo({ top: end });
+            return Promise.resolve(true);
+        }
+        const duration = clamp(
+            GLIDE_BASE_MS + Math.abs(end - start) * GLIDE_PX_FACTOR,
+            GLIDE_MIN_MS,
+            GLIDE_MAX_MS,
+        ) / motionSpeed();
+        const spring = motionCurve(duration);
+        const began = performance.now();
+        return everyFrame((now) => {
+            const share = clamp(
+                spring(clamp((now - began) / duration, 0, 1)),
+                0,
+                1,
+            );
+            window.scrollTo({
+                top: start + (end - start) * share,
+                behavior: 'instant',
+            });
+            return share === 1;
+        });
+    }
+
+    function markLoadedIcons() {
+        const mark = () => {
+            const loaded = Array.from(document.fonts).some((face) => (
+                face.status === 'loaded' && /Font ?Awesome/.test(face.family)
+            ));
+            if (loaded) root.classList.add('km-document--icons-loaded');
+        };
+        const later = () => document.fonts.ready.then(mark);
+        later();
+        document.fonts.addEventListener('loading', later);
+    }
+
+    function rafThrottle(fn) {
+        let queued = false;
+        return function throttled(...args) {
+            if (queued) return;
+            queued = true;
+            requestAnimationFrame(() => {
+                queued = false;
+                fn.apply(this, args);
+            });
+        };
+    }
+
+    function calm(task) {
+        if ('requestIdleCallback' in window) {
+            return window.requestIdleCallback(task, {
+                timeout: CALM_TIMEOUT_MS,
+            });
+        }
+        return window.setTimeout(task, 1);
+    }
+
+    const fades = [];
+    let fadeWatch = null;
+
+    function fadeSpan({ scroller, axis }) {
+        const across = axis === 'x';
+        const room = across
+            ? scroller.scrollWidth - scroller.clientWidth
+            : scroller.scrollHeight - scroller.clientHeight;
+        const at = Math.abs(across ? scroller.scrollLeft : scroller.scrollTop);
+        return { room, at };
+    }
+
+    function fadeMark({ host }, { room, at }) {
+        host.classList.toggle('km-fade--start', room > 1 && at > 1);
+        host.classList.toggle('km-fade--end', room > 1 && at < room - 1);
+    }
+
+    function updateFades() {
+        const spans = fades.map(fadeSpan);
+        fades.forEach((item, index) => fadeMark(item, spans[index]));
+    }
+
+    const soonFades = rafThrottle(updateFades);
+
+    function fade(scroller, axis, host = scroller) {
+        if (!scroller) return;
+        const item = { scroller, axis, host };
+        host.classList.add('km-fade', `km-fade--${axis}`);
+        fades.push(item);
+        fadeMark(item, fadeSpan(item));
+        if (!fadeWatch) {
+            fadeWatch = new ResizeObserver(soonFades);
+            window.addEventListener('resize', soonFades, { passive: true });
+            document.fonts.ready.then(soonFades);
+        }
+        fadeWatch.observe(scroller);
+        scroller.addEventListener('scroll', soonFades, { passive: true });
+        calm(() => host.classList.add('km-fade--live'));
+    }
+
+    function headerHeight() {
+        const header = document.querySelector('.km-header');
+        return header ? Math.ceil(header.getBoundingClientRect().height) : 0;
+    }
+
+    /* Header. */
+    function initHeaderHeight() {
+        const header = document.querySelector('.km-header');
+        if (!header) return;
+        const fit = () => root.style.setProperty(
+            '--km-header-height',
+            `${headerHeight()}px`,
+        );
+        fit();
+        new ResizeObserver(rafThrottle(fit)).observe(header);
+    }
+
+    function initLogoInvert() {
+        const SOLID_RATIO = 0.98;
+        const tone = (image) => {
+            if (!image.naturalWidth) return '';
+            const scale = Math.min(
+                1,
+                64 / Math.max(image.naturalWidth, image.naturalHeight),
+            );
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+            canvas.height = Math.max(
+                1,
+                Math.round(image.naturalHeight * scale),
+            );
+            const context = canvas
+                .getContext('2d', { willReadFrequently: true });
+            context.drawImage(image, 0, 0, canvas.width, canvas.height);
+            const { data } = context
+                .getImageData(0, 0, canvas.width, canvas.height);
+            let opaque = 0;
+            let black = 0;
+            for (let i = 0; i < data.length; i += 4) {
+                if (data[i + 3] < 32) continue;
+                opaque += 1;
+                if (Math.max(data[i], data[i + 1], data[i + 2]) < 64) {
+                    black += 1;
+                }
+            }
+            return opaque && black / opaque >= SOLID_RATIO ? 'black' : '';
+        };
+
+        document.querySelectorAll('.km-logo--single').forEach((image) => {
+            const check = () => {
+                let verdict = '';
+                try {
+                    verdict = tone(image);
+                } catch {
+                    verdict = '';
+                }
+                image.classList.toggle('km-logo--invert', verdict === 'black');
+            };
+            if (image.complete) check();
+            else image.addEventListener('load', check, { once: true });
+        });
+    }
+
+    /* Nav. */
+    function initDropdowns() {
+        const nav = document.querySelector('.km-header__nav');
+        if (!nav) return;
+        const { onPage } = window.Kamiki;
+
+        let current = null;
+        let leave = null;
+        let timer = 0;
+        const trail = [];
+        const track = (event) => {
+            const now = performance.now();
+            trail.push({ x: event.clientX, y: event.clientY, time: now });
+            while (trail.length > 1
+                && now - trail[0].time > DROPDOWN_AIM_WINDOW_MS) trail.shift();
+        };
+        const aimed = () => {
+            const to = trail[trail.length - 1];
+            if (!current || !to
+                || performance.now() - to.time > DROPDOWN_AIM_WINDOW_MS) {
+                return false;
+            }
+            const box = current.list.getBoundingClientRect();
+            if (to.y >= box.top) return false;
+            if (trail.length < 2) return to.x >= box.left && to.x <= box.right;
+            const from = trail[0];
+            if (to.y <= from.y) return false;
+            const side = (a, b, c) => (
+                (a.x - c.x) * (b.y - c.y) - (b.x - c.x) * (a.y - c.y)
+            );
+            const left = { x: box.left, y: box.top };
+            const right = { x: box.right, y: box.top };
+            const signs = [
+                side(to, left, from),
+                side(to, right, left),
+                side(to, from, right),
+            ];
+            return signs.every((sign) => sign >= 0)
+                || signs.every((sign) => sign <= 0);
+        };
+
+        let hovered = 0;
+        const mouse = (event) => event.pointerType === 'mouse';
+        const outside = (event) => {
+            if (current && !current.section.contains(event.target)) hide();
+        };
+
+        const place = ({ section, trigger, list }) => {
+            section.style.setProperty('--km-dropdown-shift', '0px');
+            const start = section.getBoundingClientRect().left
+                + list.offsetLeft;
+            const room = document.documentElement.clientWidth
+                - DROPDOWN_EDGE_PX;
+            const left = Math.max(
+                DROPDOWN_EDGE_PX - start,
+                Math.min(0, room - start - list.offsetWidth),
+            );
+            section.style.setProperty('--km-dropdown-shift', `${left}px`);
+            section.style.setProperty(
+                '--km-dropdown-origin',
+                `${trigger.offsetLeft + trigger.offsetWidth / 2 - left}px`,
+            );
+        };
+        const step = (list) => {
+            list.addEventListener('keydown', (event) => {
+                const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+                if (!by) return;
+                const links = [...list.querySelectorAll('a[href]')];
+                const at = links.indexOf(document.activeElement);
+                if (at < 0) return;
+                event.preventDefault();
+                links[(at + by + links.length) % links.length].focus();
+            });
+        };
+        const hide = () => {
+            clearTimeout(timer);
+            if (!current) return;
+            current.section.classList.remove('km-header__section--open');
+            current.trigger.setAttribute('aria-expanded', 'false');
+            current = null;
+            document.removeEventListener('mousemove', track);
+            leave?.();
+            trail.length = 0;
+        };
+        const show = (menu, hover = false) => {
+            clearTimeout(timer);
+            if (current === menu) return;
+            hide();
+            menu.section.classList.add('km-header__section--open');
+            place(menu);
+            menu.trigger.setAttribute('aria-expanded', 'true');
+            current = menu;
+            hovered = hover ? performance.now() : 0;
+            document.addEventListener('mousemove', track, { passive: true });
+            leave = onPage(document, 'pointerdown', outside);
+        };
+        const toggle = (menu) => {
+            if (current !== menu) show(menu);
+            else if (performance.now() - hovered > DROPDOWN_PIN_MS) hide();
+        };
+        const later = (fn, delay) => {
+            clearTimeout(timer);
+            timer = setTimeout(fn, delay);
+        };
+
+        const dropdown = (section, trigger, list) => {
+            const menu = { section, trigger, list };
+            step(list);
+
+            section.addEventListener('pointerenter', (event) => {
+                if (!mouse(event)) return;
+                if (current === menu) {
+                    clearTimeout(timer);
+                } else if (!current) {
+                    later(() => show(menu, true), DROPDOWN_OPEN_DELAY_MS);
+                } else {
+                    const until = performance.now()
+                        + DROPDOWN_SWITCH_DELAY_MS + DROPDOWN_AIM_MS;
+                    const attempt = () => {
+                        if (aimed() && performance.now() < until) {
+                            later(attempt, DROPDOWN_AIM_STEP_MS);
+                        } else show(menu, true);
+                    };
+                    later(attempt, DROPDOWN_SWITCH_DELAY_MS);
+                }
+            }, { passive: true });
+            section.addEventListener('pointerleave', (event) => {
+                if (!mouse(event)) return;
+                if (section.querySelector(':focus-visible')) return;
+                const until = performance.now()
+                    + DROPDOWN_CLOSE_DELAY_MS + DROPDOWN_AIM_MS;
+                const attempt = () => {
+                    if (aimed() && performance.now() < until) {
+                        later(attempt, DROPDOWN_AIM_STEP_MS);
+                    } else hide();
+                };
+                later(attempt, DROPDOWN_CLOSE_DELAY_MS);
+            }, { passive: true });
+            section.addEventListener('focusout', (event) => {
+                if (current === menu
+                    && !section.contains(event.relatedTarget)) hide();
+            });
+            if (trigger.tagName !== 'A') {
+                trigger.addEventListener('click', () => toggle(menu));
+            }
+            trigger.addEventListener('keydown', (event) => {
+                if (event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    show(menu);
+                    list.querySelector('a[href]')?.focus();
+                }
+            });
+            section.addEventListener('keydown', (event) => {
+                if (event.key !== 'Escape' || current !== menu) return;
+                hide();
+                trigger.focus();
+            });
+        };
+        window.addEventListener('resize', hide, { passive: true });
+
+        nav.querySelectorAll('.km-header__section').forEach((section) => {
+            const list = section.querySelector(':scope > .km-header__dropdown');
+            if (!list) return;
+            dropdown(
+                section,
+                section.querySelector(':scope > .km-header__trigger'),
+                list,
+            );
+        });
+    }
+
+    function initNavFit() {
+        const sections = document.querySelector('.km-header__sections');
+        if (!sections) return;
+        const wraps = () => {
+            const tops = new Set(Array.from(
+                sections.querySelectorAll(':scope > .km-header__section'),
+            ).map((item) => Math.round(item.getBoundingClientRect().top)));
+            return tops.size > 1;
+        };
+        const fit = () => {
+            root.classList.remove(NAV_WRAPPED);
+            if (window.innerWidth >= NAV_WIDE_PX && wraps()) {
+                root.classList.add(NAV_WRAPPED);
+            }
+        };
+        const later = rafThrottle(fit);
+        fit();
+        window.addEventListener('resize', later, { passive: true });
+        window.addEventListener('load', later, { once: true });
+        document.fonts.ready.then(later);
+    }
+
+    /* Sidebar. */
+    function initSidebar() {
+        const sidebar = document.getElementById('km-sidebar');
+        const toggle = document.querySelector('button.km-header__menu');
+        const backdrop = document.querySelector('.km-sidebar__backdrop');
+        if (sidebar) fade(sidebar.querySelector('.km-sidebar__content'), 'y');
+        if (!sidebar || !toggle) return;
+        let open = false;
+        const stops = () => Array.from(sidebar.querySelectorAll(FOCUSABLE))
+            .filter((element) => (
+                element.tabIndex >= 0 && element.getClientRects().length
+            ));
+        const show = (next, restore = true, keyed = false) => {
+            const inside = sidebar.contains(document.activeElement);
+            open = next;
+            document.body.classList.toggle('km-body--locked', next);
+            sidebar.classList.toggle('km-sidebar--open', next);
+            toggle.setAttribute('aria-expanded', String(next));
+            backdrop?.classList.toggle('km-sidebar__backdrop--open', next);
+            if (next && keyed) stops()[0]?.focus({ preventScroll: true });
+            else if (!next && restore && inside) {
+                toggle.focus({ preventScroll: true });
+            }
+        };
+        toggle.addEventListener('click', (event) => (
+            show(!open, true, event.detail === 0)
+        ));
+        backdrop?.addEventListener('click', () => show(false));
+        sidebar.addEventListener('click', (event) => {
+            const spot = toggle.getBoundingClientRect();
+            if (
+                open
+                && !event.target.closest?.('a, button, input')
+                && event.clientX >= spot.left && event.clientX <= spot.right
+                && event.clientY >= spot.top && event.clientY <= spot.bottom
+            ) {
+                show(false);
+                return;
+            }
+            const link = event.target.closest?.('a[href^="#"]');
+            if (!open || !link || isModifiedClick(event)) return;
+            show(false);
+            if (link.getAttribute('href') !== '#') return;
+            event.preventDefault();
+            glideTo(0);
+        });
+        window.addEventListener('keydown', (event) => {
+            if (!open) return;
+            if (event.key === 'Escape') {
+                show(false);
+                return;
+            }
+            if (event.key !== 'Tab') return;
+            const items = stops();
+            if (!items.length) return;
+            const at = items.indexOf(document.activeElement);
+            const next = at < 0 ? 0 : at + (event.shiftKey ? -1 : 1);
+            event.preventDefault();
+            items[(next + items.length) % items.length].focus();
+        });
+        window.addEventListener('resize', () => {
+            const nested = document.body.classList
+                .contains('km-body--nav-in-header');
+            const wide = nested ? NAV_WIDE_PX : SIDEBAR_WIDE_PX;
+            if (open && window.innerWidth >= wide
+                && !(nested && root.classList.contains(NAV_WRAPPED))) {
+                show(false, false);
+            }
+        }, { passive: true });
+
+        let drag = null;
+        const dragging = (on) => {
+            sidebar.classList.toggle('km-sidebar--dragging', on);
+            backdrop?.classList.toggle('km-sidebar__backdrop--dragging', on);
+        };
+        const finishDrag = (close, from, width) => {
+            const target = close ? width : 0;
+            const duration = prefersReducedMotion() ? 0 : Math.max(
+                DRAG_FINISH_MIN_MS,
+                motionMs('surface') * (Math.abs(target - from) / width),
+            );
+            const easing = motionEasing(duration);
+            sidebar.style.visibility = 'visible';
+            const frames = (key, a, b) => [
+                { [key]: key === 'transform' ? `translateX(${a}px)` : a },
+                { [key]: key === 'transform' ? `translateX(${b}px)` : b },
+            ];
+            const move = sidebar.animate(
+                frames('transform', from, target),
+                { duration, easing, fill: 'forwards' },
+            );
+            const fade = backdrop?.animate(
+                frames('opacity', 1 - Math.min(1, from / width), close ? 0 : 1),
+                { duration, easing, fill: 'forwards' },
+            );
+            const layers = [sidebar, backdrop].filter(Boolean);
+            move.finished.then(() => {
+                layers.forEach((layer) => {
+                    layer.style.transition = 'none';
+                });
+                if (close) show(false);
+                sidebar.style.visibility = '';
+                dragging(false);
+                if (backdrop) backdrop.style.opacity = '';
+                move.cancel();
+                fade?.cancel();
+                requestAnimationFrame(() => layers.forEach((layer) => {
+                    layer.style.transition = '';
+                }));
+            }).catch(() => {});
+        };
+        sidebar.addEventListener('pointerdown', (event) => {
+            const secondary = event.pointerType === 'mouse'
+                && event.button !== 0;
+            if (!open || secondary) return;
+            if (event.target.closest?.('input, textarea')) return;
+            drag = {
+                id: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                live: false,
+                offset: 0,
+                samples: [[event.clientX, performance.now()]],
+            };
+        }, { passive: true });
+        sidebar.addEventListener('pointermove', (event) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const across = event.clientX - drag.x;
+            const down = event.clientY - drag.y;
+            if (!drag.live) {
+                if (Math.abs(down) > DRAG_START_PX
+                    && Math.abs(down) > Math.abs(across)) {
+                    drag = null;
+                    return;
+                }
+                if (across < DRAG_START_PX
+                    || across < Math.abs(down) * 1.2) return;
+                drag.live = true;
+                sidebar.setPointerCapture(event.pointerId);
+                dragging(true);
+            }
+            drag.offset = Math.max(0, across - DRAG_START_PX);
+            sidebar.style.transform = `translateX(${drag.offset}px)`;
+            if (backdrop) {
+                backdrop.style.opacity = String(
+                    1 - Math.min(1, drag.offset / sidebar.offsetWidth),
+                );
+            }
+            const now = performance.now();
+            drag.samples.push([event.clientX, now]);
+            while (drag.samples.length > 2
+                && now - drag.samples[0][1] > DRAG_VELOCITY_WINDOW_MS) {
+                drag.samples.shift();
+            }
+        });
+        const letGo = (event) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const held = drag;
+            drag = null;
+            if (!held.live) return;
+            const [from, began] = held.samples[0];
+            const [to, ended] = held.samples[held.samples.length - 1];
+            const speed = ended > began ? (to - from) / (ended - began) : 0;
+            const width = sidebar.offsetWidth;
+            const rest = held.offset + speed * DRAG_COAST_MS;
+            sidebar.style.transform = '';
+            finishDrag(
+                event.type !== 'pointercancel'
+                    && (rest > width * DRAG_CLOSE_SHARE
+                        || speed > DRAG_FLICK_PX_PER_MS),
+                held.offset,
+                width,
+            );
+        };
+        sidebar.addEventListener('pointerup', letGo);
+        sidebar.addEventListener('pointercancel', letGo);
+    }
+
+    window.Kamiki = {
+        ...window.Kamiki,
+        FOCUSABLE,
+        clamp,
+        fade,
+        glideTo,
+        headerHeight,
+        isModifiedClick,
+        motion: { ease: motionEasing, ms: motionMs },
+        prefersReducedMotion,
+        rafThrottle,
+    };
+    for (const init of [
+        markLoadedIcons,
+        initHeaderHeight,
+        initLogoInvert,
+        initNavFit,
+        initDropdowns,
+        initSidebar,
+    ]) {
+        try {
+            init();
+        } catch (error) {
+            console.error(error);
+        }
+    }
+})();

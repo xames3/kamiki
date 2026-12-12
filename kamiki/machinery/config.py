@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -40,12 +40,14 @@ import typing as t
 
 from kamiki.machinery import events
 from kamiki.machinery.contracts import RESERVED
+from kamiki.machinery.contracts import RESERVED_ON_ROLES
 from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Number
+from kamiki.machinery.contracts import Path
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import located
@@ -64,7 +66,11 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
 )
 NEAR: t.Final[float] = 0.8
-MEMBERS: t.Final[frozenset[str]] = frozenset(("directive", "head", "role"))
+HYPHENS: t.Final[dict[int, int]] = str.maketrans("_.", "--")
+MEMBERS: t.Final[frozenset[str]] = frozenset(
+    ("directive", "head", "parts", "role")
+)
+REPLACEABLE: t.Final[frozenset[str]] = frozenset(("run",))
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
     property,
@@ -96,6 +102,41 @@ class Attribute:
     def __get__(self, instance: object, owner: type | None = None) -> t.Any:
         """Return the default, when the class does not set a value."""
         return self.contract.default
+
+
+class Current:
+    """The active instance of a group, read on its class.
+
+    Python reads another group as its class gives it, with its type::
+
+        Icons.current.draw("fa-brands fa-github")
+        Site.current.project["author"]
+    """
+
+    def __get__[C](self, instance: object, owner: type[C]) -> C:
+        """Return the instance of the group of the class.
+
+        :raises KamikiError: For a group of a plugin that is off, or a
+            read before setup.
+        """
+        spec = vars(owner).get("spec")
+        found = instances.get(spec.group) if spec else None
+        if found is None:
+            where = f"{owner.__name__}.current"
+            frame = sys._getframe(1)
+            place = (frame.f_code.co_filename, frame.f_lineno)
+            if spec and (plugin := off_groups.get(spec.group)):
+                raise KamikiError(
+                    f"{where}: expected a group of an active plugin, got one"
+                    f" of plugin {plugin!r} instead, which is off",
+                    *place,
+                )
+            raise KamikiError(
+                f"{where}: expected a read after setup, got one before"
+                " instead",
+                *place,
+            )
+        return t.cast("C", found)
 
 
 class Spec(types.SimpleNamespace):
@@ -190,6 +231,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
 owners: t.Final[dict[str, type]] = {}
 classes: t.Final[dict[str, type[Config]]] = {}
 groups: t.Final[dict[str, type[Config]]] = {}
+children: t.Final[dict[str, tuple[str, ...]]] = {}
 
 
 class Config:
@@ -206,6 +248,8 @@ class Config:
         for a site without a kit.
     :cvar head_order: The place of the `head.js` of the plugin in the
         head of each page, from 0 to 99.
+    :cvar current: The active instance of the group, which other code
+        reads, for example `Icons.current.draw(icon)`.
     """
 
     load = Attribute(Switch(default=True))
@@ -214,6 +258,7 @@ class Config:
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
     head_order = Attribute(Number(int, min=0, max=99))
+    current = Current()
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,
@@ -223,13 +268,27 @@ class Config:
     _rules: t.ClassVar[bool] = True
 
     def __init_subclass__(
-        cls, *, abstract: bool = False, **keywords: t.Any
+        cls,
+        *,
+        abstract: bool = False,
+        within: type[Config] | None = None,
+        **keywords: t.Any,
     ) -> None:
         """Make the spec of the class and register it in its group.
+
+        A group can sit inside another group, one level deep. It names
+        the group that holds it::
+
+            class Tagline(Config, within=Nav):
+                hide = Switch(default=False, metadata=True)
+
+        This gives `kamiki.conf.nav.tagline.hide` and the page field
+        `:km-nav-tagline-hide:`.
 
         :param abstract: Whether the class is only a base of other
             classes. It gets no spec and no group. Its subclasses get
             its values and its handlers.
+        :param within: The group that holds the group of the class.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a declaration that is not correct, or
             `load = False` on a class of the machinery, or a group
@@ -250,14 +309,24 @@ class Config:
                 f" {listed(MEMBERS, str)}, got {group} instead",
                 *place,
             )
+        if within is not None:
+            group = nested(cls, parent, within, group, place)
         values = values_of(cls, parent)
+        check_methods(cls, parent)
+        for name in values:
+            if f"{group}.{name}" in classes:
+                raise KamikiError(
+                    f"{cls.__name__}: expected a value name other than a"
+                    f" group inside {group}, got {name} instead",
+                    *values[name].place,
+                )
         try:
             cls.spec = Spec(
                 group=group,
                 values=values,
                 fields=types.MappingProxyType(
                     {
-                        name: f"km-{group}-{name}".replace("_", "-")
+                        name: f"km-{group}-{name}".translate(HYPHENS)
                         for name, value in values.items()
                         if value.metadata
                     }
@@ -331,6 +400,55 @@ def group_of(cls: type) -> str:
     return SNAKE.sub("_", cls.__name__).lower()
 
 
+def nested(
+    cls: type,
+    parent: type[Config] | None,
+    within: t.Any,
+    group: str,
+    place: tuple[str, int],
+) -> str:
+    """Return the group of a class inside the group that holds it.
+
+    :param cls: The class, for example `Tagline`.
+    :param parent: The class that it extends, if there is one.
+    :param within: The class of the group that holds it, for example
+        `Nav`.
+    :param group: The group of the class alone, for example `tagline`.
+    :param place: The file and the line of the class statement.
+    :return: The group, for example `nav.tagline`.
+    :raises KamikiError: For `within` on a subclass, a holder that is
+        not a group, a holder inside another group, or a group with the
+        name of a value of its holder.
+    """
+    where = f"{cls.__name__}: within"
+    if parent is not None:
+        raise KamikiError(
+            f"{where}: expected it only on a new group, got it on a subclass"
+            f" of {parent.__name__} instead",
+            *place,
+        )
+    spec = vars(within).get("spec") if isinstance(within, type) else None
+    if not isinstance(spec, Spec):
+        name = getattr(within, "__name__", repr(within))
+        raise KamikiError(
+            f"{where}: expected a group class such as Nav, got {name} instead",
+            *place,
+        )
+    if "." in spec.group:
+        raise KamikiError(
+            f"{where}: expected a group of the top level, got {spec.group}"
+            " instead",
+            *place,
+        )
+    if group in spec.values:
+        raise KamikiError(
+            f"{cls.__name__}: expected a group name other than a value of"
+            f" {spec.group}, got {group} instead",
+            *place,
+        )
+    return f"{spec.group}.{group}"
+
+
 def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
     """Return the public properties of a class and of its parents.
 
@@ -354,13 +472,24 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
         if isinstance(value, property) and not name.startswith("_")
     )
     for name in names:
-        if name in RESERVED:
+        if name in reserved(cls):
             raise KamikiError(
                 f"{cls.__name__}: expected a property name that Kamiki does"
                 f" not reserve, got {name} instead",
                 *place,
             )
     return tuple(names)
+
+
+def reserved(cls: type) -> frozenset[str]:
+    """Return the names that a class cannot give a value or property.
+
+    :param cls: The class. A role also has the names of its text,
+        `text` and `rawtext`.
+    """
+    if getattr(cls, "_inline", False):
+        return RESERVED | RESERVED_ON_ROLES
+    return RESERVED
 
 
 def page_of[C: Config](
@@ -428,6 +557,12 @@ def values_of(
         for name, value in vars(body).items():
             if not isinstance(value, Contract):
                 continue
+            if name in RESERVED_ON_ROLES and cls._inline:
+                raise KamikiError(
+                    "expected a name that Kamiki does not reserve on a role,"
+                    f" got {name} instead",
+                    *value.place,
+                )
             if any(
                 name in vars(base)
                 and not isinstance(vars(base)[name], Contract)
@@ -583,6 +718,40 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
     return found
 
 
+def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
+    """Refuse a method that hides a method of a machinery base.
+
+    A handler named `page` hides `Config.page`, which the machinery
+    calls at write time. Only `run` can be replaced. A handler or a
+    rule of the machinery can be replaced, as in each group.
+
+    :param cls: The class.
+    :param parent: The class that it extends, if there is one.
+    :raises KamikiError: For the first method that hides one.
+    """
+    kept = {
+        name
+        for base in cls.__mro__
+        if base.__module__.startswith(events.MACHINERY)
+        for name, value in vars(base).items()
+        if isinstance(value, types.FunctionType)
+        and not name.startswith("__")
+        and value not in events.handlers
+        and value not in rules
+    } - REPLACEABLE
+    for body in bodies(cls, parent):
+        if body.__module__.startswith(events.MACHINERY):
+            continue
+        for name, value in vars(body).items():
+            if name in kept and isinstance(value, types.FunctionType):
+                raise KamikiError(
+                    f"{body.__name__}.{name}: expected a name that the"
+                    f" machinery does not use, got {name} instead; give the"
+                    " method another name",
+                    *events.place_of(value),
+                )
+
+
 def check_parts(spec: Spec) -> None:
     """Check the keys of the icons of a class.
 
@@ -686,9 +855,12 @@ class Group:
 
     It records each value with the file and the line of conf.py. The
     machinery checks the values at `config-inited`, when it knows each
-    group.
+    group. A name that conf.py did not set gives the group inside it,
+    so `kamiki.conf.nav.tagline.hide = True` works. A read of such a
+    name as a value stops the build.
 
-    :param name: The name of the group, for example `button`.
+    :param name: The name of the group, for example `button` or
+        `nav.tagline`.
     """
 
     __slots__ = ("_name",)
@@ -716,22 +888,45 @@ class Group:
         )
 
     def __getattr__(self, name: str) -> t.Any:
-        """Return a value that conf.py set above.
+        """Return a value that conf.py set above, else a group inside.
 
-        :raises KamikiError: For a value that conf.py did not set.
+        :raises KamikiError: For a name inside a group inside a group
+            that conf.py did not set.
         """
         if name.startswith("_"):
             raise AttributeError(name)
         if entry := entries.get((self._name, name)):
             return entry.value
-        frame = sys._getframe(1)
-        raise KamikiError(
-            f"kamiki.conf.{self._name}.{name}: expected a value that"
-            " conf.py set above, got none instead; set it with = before"
-            " you read it or use |= on it (a group has no methods)",
-            frame.f_code.co_filename,
-            frame.f_lineno,
-        )
+        if "." in self._name:
+            unset(f"{self._name}.{name}", sys._getframe(1))
+        return Group(f"{self._name}.{name}")
+
+    def _unset(self, *_: t.Any) -> t.NoReturn:
+        """Stop the build for a value use of a name with no value.
+
+        :raises KamikiError: Always, with the line of the read.
+        """
+        unset(self._name, sys._getframe(1))
+
+    __or__ = __ror__ = __ior__ = __add__ = __iadd__ = _unset
+    __getitem__ = __setitem__ = __contains__ = _unset
+    __iter__ = __len__ = __bool__ = _unset
+
+
+def unset(where: str, frame: types.FrameType) -> t.NoReturn:
+    """Stop the build for a read of a value that conf.py did not set.
+
+    :param where: The value, for example `icons.names`.
+    :param frame: The frame of the read in conf.py.
+    :raises KamikiError: Always, with the line of the read.
+    """
+    raise KamikiError(
+        f"kamiki.conf.{where}: expected a value that conf.py set above, got"
+        " none instead; set it with = before you read it or use |= on it"
+        " (a group has no methods)",
+        frame.f_code.co_filename,
+        frame.f_lineno,
+    )
 
 
 class Conf:
@@ -781,10 +976,10 @@ def add_config_values(app: Sphinx) -> None:
     off_names.clear()
     for group, plugin in off_groups.items():
         for name in classes[group].spec.values:
-            off_names[f"kamiki_{group}_{name}"] = plugin
+            off_names[flat_name(group, name)] = plugin
     for group, cls in groups.items():
         for name, contract in cls.spec.values.items():
-            flat = f"kamiki_{group}_{name}"
+            flat = flat_name(group, name)
             if not contract.config:
                 if contract.metadata:
                     page_names[flat] = f"kamiki.conf.{group}.{name}"
@@ -819,7 +1014,8 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     """Check each value from conf.py and `-D`, and keep it.
 
     Kamiki has no page for the general index, so `html_use_index` goes
-    off here, before the builder reads it.
+    off here, before the builder reads it. `Path` gets the folders of
+    `html_static_path` before the values are checked.
 
     :param app: The Sphinx application.
     :param config: The Sphinx configuration. Sphinx has no public way
@@ -835,6 +1031,9 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     conf_py = p.join(app.confdir, "conf.py")
     given = dict(entries)
     entries.clear()
+    Path.folders = tuple(
+        p.join(app.confdir, folder) for folder in config.html_static_path
+    )
     refuse_flat_names(raw, config.overrides, conf_py)
     refuse_index(config, raw, conf_py)
     refuse_theme(config, raw, conf_py)
@@ -847,7 +1046,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         instance = instances[group]
         for name, contract in cls.spec.values.items():
             if contract.config:
-                flat = f"kamiki_{group}_{name}"
+                flat = flat_name(group, name)
                 entry = given.get((group, name))
                 found = None
                 if contract.environ:
@@ -878,6 +1077,16 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     run_rules(sources)
 
 
+def flat_name(group: str, name: str) -> str:
+    """Return the flat name of a value, which Sphinx and `-D` use.
+
+    :param group: The group, for example `nav.tagline`.
+    :param name: The name of the value, for example `hide`.
+    :return: The flat name, for example `kamiki_nav_tagline_hide`.
+    """
+    return f"kamiki_{group.replace('.', '_')}_{name}"
+
+
 def variable(group: str, name: str) -> str:
     """Return the environment variable of a value.
 
@@ -885,7 +1094,7 @@ def variable(group: str, name: str) -> str:
     :param name: The name of the value, for example `kit`.
     :return: The `-D` name in capitals, for example `KAMIKI_ICONS_KIT`.
     """
-    return f"kamiki_{group}_{name}".upper()
+    return flat_name(group, name).upper()
 
 
 class Source(t.NamedTuple):
@@ -1071,6 +1280,13 @@ def check_name(group: str, name: str, entry: Entry) -> None:
             entry.line,
         )
     values = groups[group].spec.values
+    if f"{group}.{name}" in groups:
+        raise KamikiError(
+            f"{where}.{group}.{name}: expected a value in the group such as"
+            f" {where}.{group}.{name}.<name>, got the group instead",
+            entry.file,
+            entry.line,
+        )
     if name not in values:
         raise KamikiError(
             f"{where}.{group}: " + unknown("a valid value", name, values, str),
@@ -1136,7 +1352,7 @@ def resolve(
         required value that is not set. The error for one key of a dict
         points to the line of the key.
     """
-    flat = f"kamiki_{group}_{name}"
+    flat = flat_name(group, name)
     where = f"kamiki.conf.{group}.{name}"
     place = (entry.file, entry.line) if entry else ()
     if override is not None:
@@ -1146,7 +1362,7 @@ def resolve(
             raise KamikiError(f"-D {flat}={override}: {error}") from None
     value = entry.value if entry else contract.default
     if isinstance(contract, Mapping) and isinstance(dotted, dict):
-        value = dict(value or {})
+        value = dict(entry.value if entry else {})
         for key, text in dotted.items():
             try:
                 value[key] = read(contract.item(key), text)

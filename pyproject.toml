@@ -65,6 +65,10 @@ Funding = "https://github.com/sponsors/xames3"
 [project.entry-points."sphinx.html_themes"]
 kamiki = "kamiki"
 
+[project.entry-points."kamiki.plugins"]
+open_graph = "kamiki.plugins.open_graph"
+search = "kamiki.plugins.search"
+
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]
 ruff = ["ruff==0.17.6"]
@@ -95,9 +99,14 @@ kamiki = [
     "machinery/MIT-fontawesome.txt",
     "theme/theme.toml",
     "theme/*.css",
+    "theme/*.js",
     "theme/*.txt",
     "theme/**/*.html",
+    "theme/components/*.jinja",
     "theme/static/fonts/*",
+    "plugins/*/*.css",
+    "plugins/*/*.jinja",
+    "plugins/*/*.js",
     "locale/*.pot",
     "locale/*/LC_MESSAGES/sphinx.*",
 ]
@@ -178,6 +187,7 @@ ignore = [
     "FBT003",
     "INP001",
     "N801",
+    "RUF012",
     "S311",
     "SLF001",
     "TRY003",
@@ -279,6 +289,8 @@ dependency_groups = ["djlint"]
 commands = [
     ["djlint", "kamiki", "-e", "html", "--check"],
     ["djlint", "kamiki", "-e", "html", "--lint"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--check"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--lint"],
 ]
 
 [tool.tox.env.bundles-check]
@@ -483,6 +495,92 @@ commands = [
     ],
 ]
 
+[tool.tox.env.icons]
+description = "Write the latest Font Awesome Free names, version and hash"
+skip_install = true
+commands = [
+    [
+        "python",
+        "-c",
+        '''
+import base64, hashlib, io, json, re, sys, tarfile, textwrap, urllib.request
+
+NL = chr(10)
+with urllib.request.urlopen(
+    "https://registry.npmjs.org/@fortawesome%2Ffontawesome-free/latest",
+    timeout=30,
+) as response:
+    release = json.load(response)
+with urllib.request.urlopen(release["dist"]["tarball"], timeout=60) as response:
+    data = response.read()
+kind, _, digest = release["dist"]["integrity"].partition("-")
+if base64.b64encode(hashlib.new(kind, data).digest()).decode() != digest:
+    sys.exit("icons: expected the npm hash of the tarball, got another hash")
+with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+    css = tar.extractfile("package/css/all.min.css").read()
+    families = json.load(
+        tar.extractfile("package/metadata/icon-families.json")
+    )
+names = dict(brands=set(), regular=set(), solid=set())
+for name, icon in families.items():
+    for style in (icon.get("svgs") or dict()).get("classic") or ():
+        aliases = (icon.get("aliases") or dict()).get("names") or ()
+        names[style].update([name, *aliases])
+indent = " " * 16
+quotes = indent + '"' * 3
+styles = "".join(
+    NL.join(
+        [
+            "            " + json.dumps(style) + ": words(",
+            quotes,
+            textwrap.fill(
+                " ".join(sorted(found)),
+                79,
+                initial_indent=indent,
+                subsequent_indent=indent,
+                break_on_hyphens=False,
+            ),
+            quotes,
+            "            ),",
+            "",
+        ]
+    )
+    for style, found in names.items()
+)
+table = NL.join(
+    [
+        "FREE: t.Final[types.MappingProxyType[str, frozenset[str]]] = (",
+        "    types.MappingProxyType(",
+        "        " + chr(123),
+        styles + "        " + chr(125),
+        "    )",
+        ")",
+    ]
+)
+version = release["version"]
+pinned = 'FREE_VERSION: t.Final[str] = "' + version + '"'
+integrity = base64.b64encode(hashlib.sha384(css).digest()).decode()
+path = sys.argv[1]
+with open(path, encoding="utf-8") as f:
+    text = f.read()
+for pattern, flags, new in (
+    ("^FREE: t[.]Final.*?^[)]$", re.S | re.M, table),
+    ("^FREE_VERSION: .*$", re.M, pinned),
+    ("^(FREE_INTEGRITY: .*" + NL + '    ")sha384-[^"]*', re.M, None),
+):
+    found = re.search(pattern, text, flags)
+    if found is None:
+        sys.exit("icons: expected " + pattern + " in " + path + ", got none")
+    new = new or found[1] + "sha384-" + integrity
+    text = text[: found.start()] + new + text[found.end() :]
+with open(path, "w", encoding="utf-8") as f:
+    f.write(text)
+print("icons: Font Awesome Free " + version)
+        ''',
+        "kamiki/machinery/icons.py",
+    ],
+]
+
 [tool.tox.env.reformat]
 description = "Fix lint and reformat the Python, the templates, JS and CSS"
 skip_install = true
@@ -497,6 +595,7 @@ commands = [
         "commands",
     ], extend = true },
     ["djlint", "kamiki", "-e", "html", "--reformat"],
+    ["djlint", "kamiki", "-e", "html.jinja", "--reformat"],
     ["ruff", "check", ".", "--fix", "--exit-zero"],
     ["ruff", "format", "."],
 ]

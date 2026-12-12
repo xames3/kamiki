@@ -4,11 +4,12 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 12 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset and base. A site and a plugin read the tokens in their own CSS::
+motion, reset, base, focus, fade, shell, header, nav, logo and sidebar. A site
+and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -48,8 +49,16 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-colour-highlight: 211.25 97.96% 19.22%;
     --km-colour-code-bg: var(--km-colour-surface-up-2);
     --km-colour-menuselection-bg: var(--km-colour-surface-up-3);
+    --km-colour-button-dark-bg: var(--km-colour-surface-up-3);
+    --km-colour-button-dark-bg-hover: var(--km-colour-surface-up-4);
+    --km-colour-button-dark-bg-active: var(--km-colour-surface-up-5);
+    --km-colour-button-dark-fg: var(--km-colour-text-baseline);
+    --km-colour-dropdown-bg: var(--km-colour-surface-up-1);
+    --km-colour-nav-fg: var(--km-colour-text-down-2);
+    --km-colour-nav-fg-hover: var(--km-colour-text-baseline);
+    --km-colour-nav-fg-current: var(--km-colour-text-baseline);
     --km-colour-border: var(--km-colour-surface-up-4);
-    --km-colour-focus: 0 0% 9%;
+    --km-colour-focus: 0 0% 30%;
     --km-colour-link: var(--km-colour-text-baseline);
     --km-colour-title: var(--km-colour-text-baseline);
     --km-colour-secondary: var(--km-colour-text-down-2);
@@ -92,6 +101,15 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-space-18: 4.5rem;
     --km-space-20: 5rem;
     --km-space-24: 6rem;
+    --km-glyph-gap: var(--km-space-2-5);
+    --km-backdrop-blur: 0.5rem;
+    --km-backdrop-alpha: 0.38;
+    --km-colour-backdrop:
+        color-mix(
+            in srgb,
+            hsl(var(--km-colour-black)) calc(var(--km-backdrop-alpha) * 100%),
+            transparent
+        );
     --km-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
     --km-font-mono: "Geist Mono", ui-monospace, monospace;
     --km-font-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
@@ -160,7 +178,7 @@ is light. Keep the two blocks the same.
     --km-colour-text-down-2: 0 0% 28%;
     --km-colour-text-down-3: 0 0% 34%;
     --km-colour-text-down-4: 0 0% 40%;
-    --km-colour-focus: 0 0% 92%;
+    --km-colour-focus: 0 0% 70%;
     --km-colour-highlight: 211.25 97.96% 90%;
     --km-colour-diff-added-bg: 142 71% 45% / 0.2;
     --km-colour-diff-added-fg: 142 80% 17%;
@@ -186,7 +204,7 @@ is light. Keep the two blocks the same.
         --km-colour-text-down-2: 0 0% 28%;
         --km-colour-text-down-3: 0 0% 34%;
         --km-colour-text-down-4: 0 0% 40%;
-        --km-colour-focus: 0 0% 92%;
+        --km-colour-focus: 0 0% 70%;
         --km-colour-highlight: 211.25 97.96% 90%;
         --km-colour-diff-added-bg: 142 71% 45% / 0.2;
         --km-colour-diff-added-fg: 142 80% 17%;
@@ -466,6 +484,27 @@ html {
     color: hsl(var(--km-colour-text-baseline));
 }
 
+.km-body--locked {
+    overflow: hidden;
+    touch-action: none;
+}
+
+i[class*="fa-"] {
+    line-height: 1.75;
+}
+
+.km-sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+}
+
 b,
 strong {
     font-weight: var(--km-weight-medium);
@@ -636,4 +675,821 @@ pre span.linenos {
     border-radius: calc(var(--km-radius-normal) - 4px);
     font-weight: var(--km-weight-medium);
     padding: 1px 0.5rem;
+}
+
+/* Focus. A ring shows the place of the keyboard on a link or a control. */
+:focus-visible {
+    outline: 2px solid hsl(var(--km-colour-focus));
+}
+
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid hsl(var(--km-colour-focus));
+    outline-offset: 2px;
+}
+
+:is(
+    input:not(
+        [type="checkbox"], [type="radio"], [type="range"], [type="color"],
+        [type="file"], [type="button"], [type="submit"], [type="reset"],
+        [type="image"]
+    ),
+    textarea,
+    [contenteditable]
+):focus-visible {
+    outline: none;
+}
+
+:where(a, button, summary, table, [tabindex]):focus-visible {
+    border-radius: 0.25rem;
+}
+
+/*
+Fade. A part that scrolls fades at each edge with more to see. A part gets it
+with Kamiki.fade(element, axis) in its script.
+*/
+@property --km-fade-start {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+@property --km-fade-end {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+}
+
+.km-fade {
+    --km-fade-size: var(--km-space-8);
+}
+
+.km-fade--live {
+    transition:
+        --km-fade-start var(--km-motion-press) var(--km-ease-smooth),
+        --km-fade-end var(--km-motion-press) var(--km-ease-smooth),
+        mask-image 0s var(--km-motion-fade) allow-discrete;
+}
+
+.km-fade--start,
+.km-fade--end {
+    transition-delay: 0s;
+}
+
+.km-fade--start {
+    --km-fade-start: var(--km-fade-size);
+}
+
+.km-fade--end {
+    --km-fade-end: var(--km-fade-size);
+}
+
+.km-fade--y:is(.km-fade--start, .km-fade--end) {
+    mask-image:
+        linear-gradient(
+            to bottom,
+            transparent,
+            #000 var(--km-fade-start),
+            #000 calc(100% - var(--km-fade-end)),
+            transparent
+        );
+}
+
+/* Shell. The frame of each page: skip link, header and main part. */
+.km-shell {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+    overflow-x: clip;
+}
+
+.km-shell__skip-link {
+    position: absolute;
+    z-index: var(--km-layer-skip-link);
+    padding: var(--km-space-4);
+    background-color: hsl(var(--km-colour-surface-baseline));
+    transform: translateX(-100%);
+    opacity: 0;
+    transition:
+        transform var(--km-motion-surface) var(--km-ease-smooth),
+        opacity var(--km-motion-fade) var(--km-ease-smooth);
+
+    &:focus {
+        transform: translateX(0);
+        opacity: 1;
+        outline: 2px solid hsl(var(--km-colour-focus));
+        outline-offset: 0.25rem;
+    }
+}
+
+.km-shell__main {
+    flex: 1 0 auto;
+}
+
+.km-container {
+    width: 100%;
+    max-width: var(--km-layout-shell);
+    margin-inline: auto;
+    padding-inline: var(--km-space-8);
+}
+
+.km-layout {
+    display: flex;
+    flex-direction: column;
+}
+
+@media (width < 768px) {
+    .km-container {
+        padding-inline: var(--km-space-6);
+    }
+}
+
+/* Header. It stays at the top, above a fade of the page below it. */
+.km-header {
+    position: sticky;
+    top: 0;
+    z-index: var(--km-layer-header);
+
+    &::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: -1;
+        height: 8rem;
+        pointer-events: none;
+        background-image: linear-gradient(
+            hsl(var(--km-colour-surface-baseline)),
+            transparent
+        );
+        backdrop-filter: blur(8px);
+        mask-image: linear-gradient(#000, #000, transparent);
+    }
+
+    @media (width >= 1024px) {
+        &::before {
+            height: 6rem;
+            background-image: linear-gradient(
+                hsl(var(--km-colour-surface-baseline) / 0.75),
+                transparent
+            );
+        }
+    }
+}
+
+.km-header__inner {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-4);
+    min-height: var(--km-layout-header-height);
+    padding-inline: var(--km-space-8);
+    max-width: calc(var(--km-layout-shell) + 100px);
+    margin-inline: auto;
+}
+
+.km-header__brand {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    min-width: 0;
+    max-width: 40%;
+}
+
+.km-header__home {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    cursor: pointer;
+    will-change: opacity;
+}
+
+.km-header__title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--km-font-size-up-3);
+    font-weight: var(--km-weight-h2);
+    --km-tracking: var(--km-tracking-brand);
+    margin-bottom: var(--km-space-2);
+}
+
+.km-header__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-1);
+    margin-left: auto;
+}
+
+.km-header__menu,
+.km-header__button {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    padding-inline: var(--km-space-2);
+    color: hsl(var(--km-colour-button-dark-fg));
+    cursor: pointer;
+    height: 2rem;
+    width: 2rem;
+    border-radius: var(--km-radius-round);
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-colour-button-dark-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-colour-button-dark-bg-active));
+    }
+}
+
+.km-header__buttons {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-1);
+}
+
+@media (width < 768px) {
+    .km-header__title {
+        margin-bottom: 0;
+    }
+
+    .km-header__buttons {
+        display: none;
+    }
+}
+
+@media (width < 640px) {
+    .km-header__actions {
+        justify-content: flex-end;
+    }
+}
+
+@media (pointer: coarse) {
+    .km-header__home {
+        padding: var(--km-space-1-5);
+        margin: calc(var(--km-space-1-5) * -1);
+    }
+
+    .km-header__menu,
+    .km-header__button {
+        width: var(--km-space-11);
+        height: var(--km-space-11);
+        margin: calc((2rem - var(--km-space-11)) / 2);
+    }
+
+    .km-header__trigger {
+        position: relative;
+
+        &::before {
+            content: "";
+            position: absolute;
+            inset-block: calc((var(--km-space-11) - 100%) / -2);
+            inset-inline: 0;
+        }
+    }
+}
+
+/*
+The top nav shows from 960 px, when the script runs and each section fits on
+one row. Else the sidebar holds the nav. A section opens its dropdown on
+hover, on a click and with the arrow keys.
+*/
+.km-header__nav {
+    position: relative;
+    display: none;
+    flex: 1 1 auto;
+    align-items: center;
+}
+
+.km-header__sections {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+}
+
+.km-header__section {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.km-header__trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--km-space-2);
+    padding: calc(var(--km-space-1-5) + 1px) calc(var(--km-space-3) + 1px);
+    border-radius: var(--km-radius-round);
+    font-size: var(--km-font-size-nav);
+    font-weight: var(--km-weight-nav);
+    --km-tracking: var(--km-tracking-small);
+    color: hsl(var(--km-colour-nav-fg));
+    transition: color var(--km-motion-hover) var(--km-ease-hover);
+
+    &:focus-visible {
+        outline-offset: -2px;
+    }
+
+    &:is(button) {
+        appearance: none;
+        text-align: inherit;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    &:is(a) {
+        @media (hover: hover) {
+            &:hover {
+                color: hsl(var(--km-colour-nav-fg-hover));
+            }
+        }
+    }
+
+    &:active,
+    .km-header__section--open > & {
+        color: hsl(var(--km-colour-nav-fg-hover));
+    }
+}
+
+.km-header__trigger--current {
+    color: hsl(var(--km-colour-nav-fg-current));
+}
+
+.km-header__arrow {
+    --fa-width: calc(447em / 512);
+    width: var(--fa-width);
+    height: 1em;
+    line-height: 1;
+    font-size: 0.5rem;
+    transition: transform var(--km-motion-surface) var(--km-ease-smooth);
+
+    .km-header__section--open & {
+        transform: rotateX(-180deg);
+    }
+}
+
+.km-header__dropdown {
+    display: grid;
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(var(--km-motion-shrink));
+    transform-origin: var(--km-dropdown-origin, 50%) 0;
+    transition:
+        opacity var(--km-motion-menu) ease,
+        transform var(--km-motion-menu) ease,
+        visibility var(--km-motion-menu);
+    position: absolute;
+    top: calc(100% + 1rem);
+    margin-left: var(--km-dropdown-shift, 0px);
+    z-index: var(--km-layer-dropdown);
+    --km-dropdown-column: 25.5rem;
+    width: max-content;
+    min-width: min(
+        calc(var(--km-dropdown-column) + 0.375rem),
+        calc(100vw - 2rem)
+    );
+    max-width:
+        min(
+            calc(
+                var(--km-dropdown-columns, 1) * var(--km-dropdown-column)
+                + (var(--km-dropdown-columns, 1) - 1) * var(--km-space-1)
+                + 1.125rem
+            ),
+            calc(100vw - 2rem)
+        );
+    padding: var(--km-space-2) var(--km-space-2);
+    border: 1px solid hsl(var(--km-colour-border));
+    border-radius: var(--km-radius-normal);
+    background-color: hsl(var(--km-colour-dropdown-bg));
+    gap: var(--km-space-1);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--km-dropdown-rows, 3), auto);
+
+    &::before {
+        content: "";
+        position: absolute;
+        top: calc(-1rem - 1px);
+        left: 0;
+        right: 0;
+        height: 1rem;
+    }
+
+    & a {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: baseline;
+        padding: var(--km-space-2);
+        border-radius: 0.5rem;
+        color: hsl(var(--km-colour-nav-fg));
+        transition: color var(--km-motion-hover) var(--km-ease-hover);
+        font-size: var(--km-font-size-down-2);
+        --km-tracking: var(--km-tracking-small);
+        font-weight: var(--km-weight-lead);
+
+        &:focus-visible {
+            outline-offset: -2px;
+        }
+
+        @media (hover: hover) {
+            &:hover {
+                color: hsl(var(--km-colour-title));
+            }
+
+            &:hover .km-header__tagline {
+                color: hsl(var(--km-colour-secondary));
+            }
+        }
+
+        &:is(:focus-visible, :active) {
+            color: hsl(var(--km-colour-title));
+
+            & .km-header__tagline {
+                color: hsl(var(--km-colour-secondary));
+            }
+        }
+    }
+
+    & ul {
+        padding-left: var(--km-space-7);
+    }
+
+    .km-header__section--open > & {
+        visibility: visible;
+        opacity: 1;
+        transform: none;
+        transition: visibility 0s;
+        animation: km-menu-in var(--km-motion-menu) ease;
+    }
+}
+
+.km-header__tagline {
+    grid-column: 1 / -1;
+    margin-top: var(--km-space-1);
+    color: hsl(var(--km-colour-meta));
+    transition: color var(--km-motion-hover) var(--km-ease-hover);
+    font-size: var(--km-font-size-down-2);
+    line-height: 1.4;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+}
+
+@media (width >= 960px) {
+    .km-document--scripted:not(.km-document--nav-wrapped) .km-header__nav {
+        display: flex;
+        justify-content: center;
+    }
+}
+
+@keyframes km-menu-in {
+    from {
+        opacity: 0;
+        transform:
+            translateY(var(--km-motion-drop))
+            scale(var(--km-motion-shrink));
+    }
+}
+
+/*
+A pair of logos shows the image of the colour mode. The script inverts one
+logo of a single colour that would not show on the page.
+*/
+.km-logo {
+    height: var(--km-logo-size, 2rem);
+    width: auto;
+    object-fit: contain;
+    margin-right: var(--km-space-2);
+}
+
+:root:not([data-km-mode="light"], [data-km-mode="system"]) .km-logo--light {
+    display: none;
+}
+
+.km-logo--invert {
+    filter: invert(1);
+}
+
+/*
+The sidebar holds the nav of the site and the sidebar buttons. From 768 px it
+is a column at the side of the page when the page has no top nav or no script.
+Else it is a drawer behind the menu button, above a backdrop, and a finger or
+a pointer pulls it shut. With no script, the menu link opens the drawer as the
+target of the page.
+*/
+.km-document:not(.km-document--scripted) button.km-header__menu {
+    display: none;
+}
+
+.km-sidebar__backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: var(--km-layer-backdrop);
+    background-color: var(--km-colour-backdrop);
+    backdrop-filter: blur(var(--km-backdrop-blur));
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition:
+        opacity var(--km-motion-surface) var(--km-ease-smooth),
+        visibility var(--km-motion-surface);
+}
+
+.km-sidebar__backdrop--open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transition-duration: var(--km-motion-surface), 0s;
+}
+
+.km-sidebar__backdrop--dragging {
+    transition: none;
+}
+
+.km-sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    z-index: var(--km-layer-sidebar);
+    display: flex;
+    flex-direction: column;
+    width: var(--km-layout-sidebar);
+    max-width: min(88vw, calc(100vw - 4.5rem));
+    height: 100svh;
+    padding: var(--km-space-4);
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.625;
+    background-color: hsl(var(--km-colour-surface-baseline));
+    box-shadow: 0 8px 24px hsl(var(--km-colour-black) / 0.18);
+    overscroll-behavior: contain;
+    visibility: hidden;
+    transform: translateX(100%);
+    transition:
+        transform var(--km-motion-surface) var(--km-ease-smooth),
+        visibility var(--km-motion-surface);
+    touch-action: pan-y;
+}
+
+.km-sidebar--open,
+html:not(.km-document--scripted) .km-sidebar:target {
+    visibility: visible;
+    transform: translateX(0);
+    transition-duration: var(--km-motion-surface), 0s;
+}
+
+.km-sidebar--dragging {
+    transition: none;
+}
+
+.km-sidebar__close,
+.km-sidebar__home,
+.km-sidebar__link,
+.km-sidebar__button {
+    border-radius: calc(var(--km-radius-normal) - 2px);
+    color: hsl(var(--km-colour-nav-fg));
+    transition: color var(--km-motion-press) var(--km-ease-smooth);
+
+    &:focus-visible {
+        outline-offset: -1px;
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            color: hsl(var(--km-colour-nav-fg-hover));
+        }
+    }
+}
+
+.km-sidebar__close {
+    display: block;
+    width: 100%;
+    margin-bottom: var(--km-space-4);
+    padding: var(--km-space-1);
+    text-align: end;
+}
+
+.km-sidebar__home {
+    display: flex;
+    align-self: flex-start;
+    align-items: center;
+    margin-top: calc(var(--km-space-1-5) * -1);
+    padding: 0 var(--km-space-1) var(--km-space-1) 0;
+}
+
+.km-sidebar__title {
+    font-size: var(--km-font-size-up-3);
+    font-weight: var(--km-weight-h2);
+    --km-tracking: var(--km-tracking-brand);
+    margin-bottom: var(--km-space-2);
+    color: hsl(var(--km-colour-text-baseline));
+}
+
+.km-sidebar__scroll {
+    position: relative;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+.km-sidebar__content {
+    position: relative;
+    height: 100%;
+    overflow-y: auto;
+    touch-action: pan-y;
+    padding-left: var(--km-space-2);
+}
+
+.km-sidebar__nav {
+    width: 100%;
+    margin-bottom: var(--km-space-4);
+    color: hsl(var(--km-colour-nav-fg));
+}
+
+.km-sidebar__caption {
+    border-radius: calc(var(--km-radius-normal) - 2px);
+    margin-bottom: var(--km-space-1);
+    padding: 1.5rem 0 0.25rem;
+    font-size: var(--km-font-size-down-3);
+    font-weight: var(--km-weight-medium);
+    --km-tracking: var(--km-tracking-small);
+    line-height: 1.25rem;
+    color: hsl(var(--km-colour-meta));
+    text-transform: uppercase;
+
+    &:first-child {
+        padding-top: 0;
+    }
+}
+
+.km-sidebar__list,
+.km-sidebar__buttons {
+    display: grid;
+    grid-auto-rows: max-content;
+    grid-template-columns: minmax(0, 1fr);
+    line-height: 1.25rem;
+    overflow: hidden;
+    transition-duration: var(--km-motion-surface);
+    transition-timing-function: var(--km-ease-smooth);
+}
+
+.km-sidebar__list + .km-sidebar__list {
+    margin-top: var(--km-space-4);
+    padding-top: 0.5rem;
+}
+
+.km-sidebar__list--nested {
+    position: relative;
+    margin-left: var(--km-space-3);
+    padding-left: var(--km-space-3);
+}
+
+.km-sidebar__list:not(.km-sidebar__list--nested) > .km-sidebar__item {
+    margin-bottom: var(--km-space-1-5);
+}
+
+.km-sidebar__link,
+.km-sidebar__button {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    padding: var(--km-space-1);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.km-sidebar__link--current {
+    color: hsl(var(--km-colour-nav-fg-current));
+}
+
+.km-sidebar__buttons {
+    gap: var(--km-space-1-5);
+}
+
+.km-sidebar__button > i {
+    margin-right: calc(var(--km-glyph-gap) - 0.25em);
+}
+
+@media (width < 20rem) {
+    .km-sidebar {
+        padding: var(--km-space-3);
+        overflow-x: hidden;
+    }
+
+    .km-sidebar__scroll,
+    .km-sidebar__content {
+        min-width: 0;
+    }
+
+    .km-sidebar__title {
+        font-size: var(--km-font-size-up-2);
+    }
+}
+
+@media (width < 768px) {
+    .km-sidebar--open,
+    html:not(.km-document--scripted) .km-sidebar:target {
+        width: min(100%, 24rem);
+        border-left: 1px solid hsl(var(--km-colour-border));
+    }
+
+    .km-sidebar__caption {
+        color: hsl(var(--km-colour-secondary));
+    }
+
+    .km-sidebar__title {
+        margin-bottom: 0;
+    }
+}
+
+@media (width >= 768px) {
+    .km-body:not(.km-body--nav-in-header) .km-layout,
+    html:not(.km-document--scripted) .km-layout {
+        display: grid;
+        align-items: start;
+        gap: var(--km-space-8);
+        grid-template-columns: var(--km-layout-sidebar) minmax(0, 1fr);
+
+        &:not(:has(> .km-sidebar)) {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+
+    :where(.km-body:not(.km-body--nav-in-header)) .km-sidebar,
+    html:not(.km-document--scripted) .km-sidebar {
+        position: sticky;
+        top: calc(var(--km-header-height) + var(--km-layout-anchor-offset));
+        right: auto;
+        height:
+            calc(100dvh - var(--km-header-height) -
+                var(--km-layout-anchor-offset) - 8rem);
+        width: 100%;
+        max-width: none;
+        padding: 0;
+        gap: var(--km-space-6);
+        visibility: visible;
+        transform: none;
+        background: transparent;
+        box-shadow: none;
+    }
+
+    :where(.km-body:not(.km-body--nav-in-header)) .km-sidebar__content,
+    html:not(.km-document--scripted) .km-sidebar__content {
+        overflow: visible;
+        padding-right: 0;
+    }
+
+    :where(.km-body:not(.km-body--nav-in-header)) :is(
+        .km-header__menu,
+        .km-sidebar__close,
+        .km-sidebar__home,
+        .km-sidebar__backdrop
+    ),
+    html:not(.km-document--scripted) :is(
+        .km-header__menu,
+        .km-sidebar__close,
+        .km-sidebar__home,
+        .km-sidebar__backdrop
+    ) {
+        display: none;
+    }
+}
+
+@media (width >= 960px) {
+    .km-document--scripted:not(.km-document--nav-wrapped) {
+        & .km-body--nav-in-header .km-layout {
+            display: grid;
+            align-items: start;
+            gap: var(--km-space-8);
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        & .km-body--nav-in-header .km-sidebar,
+        & .km-body--nav-in-header :is(
+            .km-header__menu,
+            .km-sidebar__close,
+            .km-sidebar__home,
+            .km-sidebar__backdrop
+        ) {
+            display: none;
+        }
+    }
+}
+
+@media (pointer: coarse) {
+    .km-sidebar__button {
+        padding-block: 0;
+        line-height: var(--km-space-11);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .km-sidebar__list,
+    .km-sidebar__buttons {
+        transition-property: none;
+    }
 }

@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -25,6 +25,7 @@ A class that is not in a plugin, in conf.py or in a module that conf.py
 imports, is part of the site. It always loads.
 """
 
+import functools
 import importlib
 import importlib.metadata
 import itertools
@@ -50,6 +51,7 @@ if t.TYPE_CHECKING:
     from sphinx.util.typing import ExtensionMetadata
 
 GROUP: t.Final[str] = "kamiki.plugins"
+BUILT_IN: t.Final[str] = "kamiki.plugins."
 VERSION: t.Final[re.Pattern[str]] = re.compile(
     r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?"
 )
@@ -101,6 +103,38 @@ def env_version(version: str) -> int:
         )
     major, minor, patch = (int(part or 0) for part in found.groups())
     return major * 1_000_000 + minor * 1_000 + patch
+
+
+@functools.cache
+def shipped() -> dict[str, type[Config]]:
+    """Return each class of the built-in plugins by its name.
+
+    The first call imports each built-in plugin one time, so
+    `import kamiki` alone imports only the machinery.
+
+    :return: The classes, for example `{"OpenGraph": OpenGraph}`.
+    :raises KamikiError: For two built-in classes with one name.
+    """
+    found: dict[str, type[Config]] = {}
+    for point in importlib.metadata.entry_points(group=GROUP):
+        if not point.module.startswith(BUILT_IN):
+            continue
+        module = importlib.import_module(point.module)
+        for name, cls in vars(module).items():
+            if not (
+                isinstance(cls, type)
+                and issubclass(cls, Config)
+                and "spec" in vars(cls)
+                and cls.__module__.startswith(point.module)
+            ):
+                continue
+            if (other := found.setdefault(name, cls)) is not cls:
+                raise KamikiError(
+                    f"expected one built-in class named {name}, got"
+                    f" {path(other)} and {path(cls)} instead",
+                    *cls.spec.place,
+                )
+    return found
 
 
 plugin_names: t.Final[dict[str, str]] = {}
@@ -157,6 +191,15 @@ def load(app: Sphinx) -> bool:
         else:
             refuse_subclass(config.classes[group], plugin, installed)
             config.off_groups[group] = plugin
+    for group in [*config.groups]:
+        holder = group.rpartition(".")[0]
+        if holder and holder not in config.groups:
+            del config.groups[group]
+            config.off_groups[group] = config.off_groups[holder]
+    config.children.clear()
+    for group in config.groups:
+        if holder := group.rpartition(".")[0]:
+            config.children[holder] = (*config.children.get(holder, ()), group)
     site = [cls for group, cls in config.groups.items() if not owners[group]]
     start(app, site)
     for name, module in imported:

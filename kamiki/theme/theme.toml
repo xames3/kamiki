@@ -1,4 +1,5 @@
 [theme]
 inherit = "basic"
 stylesheets = []
+sidebars = ["components/sidebar.html.jinja"]
 pygments_style = { default = "monokai" }

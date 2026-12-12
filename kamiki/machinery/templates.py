@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 11 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -30,6 +30,11 @@ class is a value too::
 The template of a directive also reads `kamiki.directive.<name>`. The
 object cannot change, and an unknown name stops the build with the
 closest name.
+
+A plugin adds a part to the head of each page with a template
+`head.html.jinja` next to its module. The layout includes the part of
+each active plugin, from `kamiki.parts.head`. A site replaces the part
+of the open_graph plugin with `_templates/open_graph/head.html.jinja`.
 
 docutils changes each class name in rST into the form of an id, so
 `km-byline__title` becomes `km-byline-title`. The machinery keeps each
@@ -84,6 +89,7 @@ from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
+from kamiki.machinery.config import children
 from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
@@ -92,9 +98,11 @@ from kamiki.machinery.config import page_of
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import below
 from kamiki.machinery.errors import either
+from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import option_line
@@ -139,6 +147,11 @@ UNKNOWN_OPTION: t.Final[re.Pattern[str]] = re.compile(
 )
 DUPLICATE: t.Final[re.Pattern[str]] = re.compile(
     r'invalid option data: duplicate option "(?P<option>[^"]+)"'
+)
+NOT_VALID: t.Final[re.Pattern[str]] = re.compile(
+    r'"(?P<value>.*)" is not a valid value for the "(?P<option>[^"]+)"'
+    r" option(?: within a substitution definition)?\. Valid values for"
+    r' "[^"]+" are: (?P<values>.*)'
 )
 CONTENT: t.Final[re.Pattern[str]] = re.compile(
     r'Content block expected for the "(?P<name>[^"]+)" directive; none'
@@ -345,9 +358,13 @@ class Namespace:
         `directive` or `role`, for its template.
     :cvar head: The text of each head script, in its order. The
         machinery sets it one time for each build.
+    :cvar parts: The template parts of the active plugins, by the place
+        in the page, for example `parts.head`. The machinery sets them
+        one time for each build.
     """
 
     head: tuple[str, ...] = ()
+    parts: Values = Values(f"{NAME}.parts", {"head": ()})
     _pagename: str
     _doctree: nodes.document | None
 
@@ -377,17 +394,30 @@ class Namespace:
                     "a valid Kamiki group", name, groups, str, disabled_fix()
                 )
             )
+        values = vars(self)[name] = self._values(name, cls)
+        return values
+
+    def _values(self, group: str, cls: type[Config]) -> Values:
+        """Return the values of a group for the page.
+
+        :param group: The group, for example `nav`.
+        :param cls: The class of the group.
+        :return: The values, the public properties, the drawn icons and
+            the values of each active group inside it, for example
+            `kamiki.nav.tagline`.
+        """
         found = page_of(cls, self._pagename, self._doctree)
         names = [*cls.spec.values]
         if not hasattr(cls.spec, "directive"):
             names += cls.spec.properties
         if cls.spec.icons:
             names.append("icons")
-        values = Values(
-            f"{NAME}.{name}", {each: getattr(found, each) for each in names}
-        )
-        vars(self)[name] = values
-        return values
+        values = {each: getattr(found, each) for each in names}
+        for child in children.get(group, ()):
+            values[child.rpartition(".")[2]] = self._values(
+                child, groups[child]
+            )
+        return Values(f"{NAME}.{group}", values)
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
@@ -983,6 +1013,12 @@ def restated(
             f"{name}: {option(given)} expected once, got twice instead",
             option_line(source, line, given, last=True),
         )
+    if found := NOT_VALID.fullmatch(why):
+        given = found["option"]
+        values = QUOTED.findall(found["values"])
+        return f"{name}: {option(given)} " + one_of(
+            values, found["value"], str
+        ), option_line(source, line, given)
     if why == "invalid option block" and (loose := not_options(source, line)):
         return (
             f'{name}: expected each option as ":name: value", got'
@@ -1074,9 +1110,14 @@ def refused(converter: t.Any, got: str, why: str) -> str:
     """
     if found := CHOICES.search(why):
         values = QUOTED.findall(found["values"])
-        if got == "none":
+        if got != "none":
+            return one_of(values, got, str)
+        if len(values) <= SHOWN:
             return f"expected {either(values, str)}, got none instead"
-        return one_of(values, got, str)
+        return (
+            "expected a valid value, got none instead; it takes"
+            f" {listed(values, str)}"
+        )
     name = f"{getattr(converter, '__module__', '')}." + getattr(
         converter, "__qualname__", ""
     )

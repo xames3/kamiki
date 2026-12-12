@@ -129,7 +129,8 @@ def collect() -> None:
                 *cls.spec.place,
             )
         scripts[t.cast("int", order)] = inline(head)
-    Namespace.head = tuple(scripts[order] for order in sorted(scripts))
+    theme = (inline(file),) if p.isfile(file := p.join(THEME, HEAD)) else ()
+    Namespace.head = theme + tuple(scripts[order] for order in sorted(scripts))
     Namespace.parts = Values(f"{NAME}.parts", {"head": tuple(heads)})
 
 

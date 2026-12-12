@@ -6,7 +6,8 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
 Last updated on: 12 December 2026
 
-The panel with the nav of the site and the sidebar buttons. A toctree
+The panel with the nav of the site and the sidebar buttons. The parts
+of plugins (`kamiki.parts.sidebar`) go below the title. A toctree
 with a caption has its caption above its list. Below the first level, a
 list shows only on the branch of the page.
 #}
@@ -37,6 +38,9 @@ list shows only on the branch of the page.
         {{- km_logo() -}}
         <span class="km-sidebar__title">{{ km_title() }}</span>
     </a>
+    {%- for km_part in kamiki.parts.sidebar %}
+        {%- include km_part %}
+    {%- endfor %}
     <div class="km-sidebar__scroll">
         <div class="km-sidebar__content">
             <nav class="km-sidebar__nav"

@@ -227,6 +227,18 @@ plugin reads them in its own script::
         });
     }
 
+    function markLoadedIcons() {
+        const mark = () => {
+            const loaded = Array.from(document.fonts).some((face) => (
+                face.status === 'loaded' && /Font ?Awesome/.test(face.family)
+            ));
+            if (loaded) root.classList.add('km-document--icons-loaded');
+        };
+        const later = () => document.fonts.ready.then(mark);
+        later();
+        document.fonts.addEventListener('loading', later);
+    }
+
     function rafThrottle(fn) {
         let queued = false;
         return function throttled(...args) {
@@ -684,6 +696,7 @@ plugin reads them in its own script::
         rafThrottle,
     };
     for (const init of [
+        markLoadedIcons,
         initHeaderHeight,
         initLogoInvert,
         initNavFit,

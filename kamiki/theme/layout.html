@@ -26,9 +26,10 @@ The shell of each page.
             </script>
         {%- endfor %}
         {{ metatags }}
-        {%- if kamiki.page.summary and 'name="description"' not in metatags %}
+        {%- set km_summary = km_description or kamiki.page.summary %}
+        {%- if km_summary and 'name="description"' not in metatags %}
             <meta name="description"
-                  content="{{ kamiki.page.summary|e }}" />
+                  content="{{ km_summary|e }}" />
         {%- endif %}
         {%- set km_author = kamiki.page.author or kamiki.site.project.author %}
         {%- if km_author %}
@@ -196,6 +197,9 @@ The shell of each page.
                                         </nav>
                                     {%- endif %}
                                 {%- endblock km_header_buttons %}
+                                {%- for km_part in kamiki.parts.header %}
+                                    {%- include km_part %}
+                                {%- endfor %}
                             </div>
                         {%- endblock km_header_right %}
                     </div>

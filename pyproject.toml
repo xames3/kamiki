@@ -67,6 +67,7 @@ kamiki = "kamiki"
 
 [project.entry-points."kamiki.plugins"]
 open_graph = "kamiki.plugins.open_graph"
+search = "kamiki.plugins.search"
 
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]
@@ -103,7 +104,9 @@ kamiki = [
     "theme/**/*.html",
     "theme/components/*.jinja",
     "theme/static/fonts/*",
+    "plugins/*/*.css",
     "plugins/*/*.jinja",
+    "plugins/*/*.js",
     "locale/*.pot",
     "locale/*/LC_MESSAGES/sphinx.*",
 ]

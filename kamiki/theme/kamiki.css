@@ -687,6 +687,18 @@ pre span.linenos {
     outline-offset: 2px;
 }
 
+:is(
+    input:not(
+        [type="checkbox"], [type="radio"], [type="range"], [type="color"],
+        [type="file"], [type="button"], [type="submit"], [type="reset"],
+        [type="image"]
+    ),
+    textarea,
+    [contenteditable]
+):focus-visible {
+    outline: none;
+}
+
 :where(a, button, summary, table, [tabindex]):focus-visible {
     border-radius: 0.25rem;
 }

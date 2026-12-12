@@ -1,0 +1,35 @@
+{#
+Kamiki Search Page
+==================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 12 December 2026
+Last updated on: 12 December 2026
+
+The page that shows the results of a search. The search of Sphinx
+writes them into #search-results. Search engines do not list it.
+#}
+{%- extends "layout.html" %}
+{%- set title = _("Search results") %}
+{%- set km_description = _("Search every page on this site.") %}
+{%- block extrahead %}
+    <script src="{{ pathto('searchindex.js', 1) }}"
+            defer></script>
+    <meta name="robots"
+          content="noindex" />
+    {{ super() }}
+{%- endblock extrahead %}
+{%- block scripts %}
+    {{ super() }}
+    <script src="{{ pathto('_static/searchtools.js', 1) }}"></script>
+    <script src="{{ pathto('_static/language_data.js', 1) }}"></script>
+{%- endblock scripts %}
+{%- block body %}
+    <main id="km-content"
+          class="km-search__page"
+          role="main">
+        <h1>{{ _("Search results") }}</h1>
+        <div id="search-results"
+             class="km-search__results"></div>
+    </main>
+{%- endblock body %}

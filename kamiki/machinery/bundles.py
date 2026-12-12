@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 10 December 2026
+Last updated on: 12 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -17,18 +17,28 @@ next to its module, with the name of the plugin::
     kamiki_code_explain/code_explain.js
 
 The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
-block of each of its directives and roles. The CSS of the theme styles
-no block of a plugin. `font.css` of the theme is its own file, minified
-and linked before the CSS of the site. A file `head.js` goes in
-the head of each page, at the place that `head_order` gives::
+block of each of its directives and roles. It can also read a state of
+the page, which the theme sets on `<html>`::
+
+    :root:not(.km-document--icons-loaded) .km-search__submit > i {
+        opacity: 0;
+    }
+
+The CSS of the theme styles no block of a plugin. `font.css` of the
+theme is its own file, minified and linked before the CSS of the site.
+A file `head.js` goes in the head of each page, at the place that
+`head_order` gives::
 
     class CodeExplain(Directive):
         head_order = 40
 
-Templates read the head scripts as `kamiki.head`. A template
-`head.html.jinja` next to the module goes in the head of each page
-too, and templates read the parts as `kamiki.parts.head`. A plugin
-that is off adds no CSS, no JS and no head part.
+Templates read the head scripts as `kamiki.head`. A template next to
+the module with the name of a place goes in that place of each page:
+`head.html.jinja` in the head, `header.html.jinja` at the end of the
+header and `sidebar.html.jinja` below the title of the sidebar.
+Templates read them as `kamiki.parts.head`, `kamiki.parts.header` and
+`kamiki.parts.sidebar`. A plugin that is off adds no CSS, no JS and
+no part.
 """
 
 import contextlib
@@ -58,7 +68,7 @@ if t.TYPE_CHECKING:
 
 STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = "head.js"
-HEAD_PART: t.Final[str] = "head.html.jinja"
+PLACES: t.Final[tuple[str, ...]] = ("head", "header", "sidebar")
 SUFFIXES: t.Final[tuple[str, ...]] = (".css", ".js")
 BROWSERS: t.Final[tuple[str, ...]] = (
     "chrome >= 120",
@@ -79,8 +89,9 @@ BASIC_FILES: t.Final[tuple[str, ...]] = (
 NOTICE: t.Final[re.Pattern[str]] = re.compile(r"/\*!.*?\*/", re.DOTALL)
 COMMENT: t.Final[re.Pattern[str]] = re.compile(r"/\*.*?\*/", re.DOTALL)
 BLOCK: t.Final[re.Pattern[str]] = re.compile(
-    r"\.km-([a-z0-9]+(?:-[a-z0-9]+)*)"
+    r"\.km-([a-z0-9]+(?:-[a-z0-9]+)*)(--)?"
 )
+ROOT: t.Final[str] = "document"
 CLOSE: t.Final[str] = "</script"
 
 logger = logging.getLogger(__name__)
@@ -88,11 +99,12 @@ parts: t.Final[dict[str, list[tuple[str, str]]]] = {}
 
 
 def collect() -> None:
-    """Find the CSS, the JS and the head parts of each active plugin.
+    """Find the CSS, the JS and the parts of each active plugin.
 
     The loader calls it after the plugins load. It reads each head
     script one time, so `kamiki.head` is ready for each page, and it
-    lists each `head.html.jinja` in `kamiki.parts.head`.
+    lists each part by its place, for example `header.html.jinja` in
+    `kamiki.parts.header`.
 
     :raises KamikiError: For a `head.js` without `head_order`,
         `head_order` without a `head.js`, two plugins with one
@@ -104,14 +116,16 @@ def collect() -> None:
         if p.isfile(file := p.join(THEME, NAME + suffix)):
             parts[suffix] = [("", file)]
     scripts: dict[int, str] = {}
-    heads: list[str] = []
+    places: dict[str, list[str]] = {place: [] for place in PLACES}
     for name in sorted({*plugins.folders, *orders}):
         folder = plugins.folders.get(name, "")
         for suffix in SUFFIXES:
             if folder and p.isfile(file := p.join(folder, name + suffix)):
                 parts.setdefault(suffix, []).append((name, file))
-        if folder and p.isfile(p.join(folder, HEAD_PART)):
-            heads.append(f"{name}/{HEAD_PART}")
+        for place, found in places.items():
+            part = f"{place}.html.jinja"
+            if folder and p.isfile(p.join(folder, part)):
+                found.append(f"{name}/{part}")
         head = p.join(folder, HEAD) if folder else ""
         order, cls = orders.get(name, (None, None))
         if cls is None:
@@ -131,7 +145,10 @@ def collect() -> None:
         scripts[t.cast("int", order)] = inline(head)
     theme = (inline(file),) if p.isfile(file := p.join(THEME, HEAD)) else ()
     Namespace.head = theme + tuple(scripts[order] for order in sorted(scripts))
-    Namespace.parts = Values(f"{NAME}.parts", {"head": tuple(heads)})
+    Namespace.parts = Values(
+        f"{NAME}.parts",
+        {place: tuple(found) for place, found in places.items()},
+    )
 
 
 def head_orders() -> dict[str, tuple[int, type[Config]]]:
@@ -271,6 +288,9 @@ def blocks_of(plugin: str) -> set[str]:
 def check_blocks(plugin: str, file: str, text: str) -> None:
     """Check that CSS styles only the blocks of its owner.
 
+    A plugin can read a state of the page, a modifier of
+    `km-document`, but it cannot style `km-document` itself.
+
     :param plugin: The name of the plugin, or nothing for the theme.
     :param file: The CSS file.
     :param text: The text of the file.
@@ -287,7 +307,9 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
         }
     plain = COMMENT.sub(lambda found: "\n" * found[0].count("\n"), text)
     for number, line in enumerate(plain.splitlines(), 1):
-        for block in BLOCK.findall(line):
+        for block, state in BLOCK.findall(line):
+            if plugin and block == ROOT and state:
+                continue
             if block in taken:
                 raise KamikiError(
                     f"{NAME}.css: expected a block of the theme, got"
@@ -299,8 +321,8 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
             if plugin and block not in own:
                 names = listed((f"km-{each}" for each in sorted(own)), str)
                 raise KamikiError(
-                    f"plugin {plugin!r}: expected its own block {names}, got"
-                    f" km-{block} instead",
+                    f"plugin {plugin!r}: expected its own block {names} or a"
+                    f" state km-{ROOT}--x, got km-{block} instead",
                     file,
                     number,
                 )

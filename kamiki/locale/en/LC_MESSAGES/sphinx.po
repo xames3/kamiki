@@ -18,6 +18,18 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Search"
+msgstr ""
+
+msgid "Search results"
+msgstr ""
+
+msgid "Search every page on this site."
+msgstr ""
+
+msgid "Submit search"
+msgstr ""
+
 msgid "Skip to content"
 msgstr ""
 

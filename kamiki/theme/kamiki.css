@@ -1115,8 +1115,9 @@ logo of a single colour that would not show on the page.
 /*
 The sidebar holds the nav of the site and the sidebar buttons. From 768 px it
 is a column at the side of the page when the page has no top nav or no script.
-Else it is a drawer behind the menu button, above a backdrop. With no script,
-the menu link opens the drawer as the target of the page.
+Else it is a drawer behind the menu button, above a backdrop, and a finger or
+a pointer pulls it shut. With no script, the menu link opens the drawer as the
+target of the page.
 */
 .km-document:not(.km-document--scripted) button.km-header__menu {
     display: none;
@@ -1141,6 +1142,10 @@ the menu link opens the drawer as the target of the page.
     visibility: visible;
     pointer-events: auto;
     transition-duration: var(--km-motion-surface), 0s;
+}
+
+.km-sidebar__backdrop--dragging {
+    transition: none;
 }
 
 .km-sidebar {
@@ -1172,6 +1177,10 @@ html:not(.km-document--scripted) .km-sidebar:target {
     visibility: visible;
     transform: translateX(0);
     transition-duration: var(--km-motion-surface), 0s;
+}
+
+.km-sidebar--dragging {
+    transition: none;
 }
 
 .km-sidebar__close,

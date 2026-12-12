@@ -32,11 +32,199 @@ plugin reads them in its own script::
     const SIDEBAR_WIDE_PX = 768;
     const FOCUSABLE = 'a[href], button, input, select, textarea, summary, '
         + 'iframe, [tabindex]';
+    const SPRING_SETTLED = 0.01;
+    const SPRING_POINTS = 48;
+    const SPRING_LINEAR = CSS.supports(
+        'animation-timing-function',
+        'linear(0, 1)',
+    );
+    const GLIDE_BASE_MS = 380;
+    const GLIDE_PX_FACTOR = 0.12;
+    const GLIDE_MIN_MS = 520;
+    const GLIDE_MAX_MS = 1100;
+    const GLIDE_STOPS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
+    const GLIDE_KEYS = new Set([
+        'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ',
+    ]);
+    const DRAG_START_PX = 10;
+    const DRAG_CLOSE_SHARE = 0.4;
+    const DRAG_FLICK_PX_PER_MS = 0.55;
+    const DRAG_VELOCITY_WINDOW_MS = 90;
+    const DRAG_COAST_MS = 120;
+    const DRAG_FINISH_MIN_MS = 120;
 
     /* Core. */
     function isModifiedClick(event) {
         return event.button !== 0
             || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    }
+
+    function clamp(value, low, high) {
+        return Math.max(low, Math.min(high, value));
+    }
+
+    function prefersReducedMotion() {
+        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    let timeProbe = null;
+
+    function durationMs(name) {
+        if (!timeProbe) {
+            timeProbe = document.createElement('div');
+            timeProbe.setAttribute('aria-hidden', 'true');
+            timeProbe.style.cssText = 'position: absolute; width: 0; '
+                + 'height: 0; visibility: hidden; pointer-events: none;';
+            root.append(timeProbe);
+        }
+        timeProbe.style.setProperty(
+            'transition-duration',
+            `var(${name}, 0ms)`,
+            'important',
+        );
+        const raw = getComputedStyle(timeProbe).transitionDuration;
+        return raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
+    }
+
+    function flatDecay(target) {
+        let low = 0;
+        let high = 30;
+        for (let i = 0; i < 40; i += 1) {
+            const middle = (low + high) / 2;
+            if ((1 + middle) * Math.exp(-middle) > target) low = middle;
+            else high = middle;
+        }
+        return high;
+    }
+
+    const SPRING_FLAT = flatDecay(SPRING_SETTLED);
+
+    function makeSpring(settleMs) {
+        return { settleMs, omega: SPRING_FLAT / settleMs };
+    }
+
+    function springAt(spring, time, from = 1, speed = 0) {
+        const { omega } = spring;
+        const gone = Math.exp(-omega * time);
+        const carry = speed + omega * from;
+        const wave = from + carry * time;
+        return { left: wave * gone, speed: (carry - omega * wave) * gone };
+    }
+
+    function springProgressAt(spring, time) {
+        return 1 - springAt(spring, time).left;
+    }
+
+    function springEasing(spring) {
+        if (!SPRING_LINEAR) {
+            return getComputedStyle(root)
+                .getPropertyValue('--km-ease-smooth').trim();
+        }
+        const settled = springProgressAt(spring, spring.settleMs);
+        const samples = [];
+        for (let i = 0; i <= SPRING_POINTS; i += 1) {
+            samples.push(springProgressAt(
+                spring,
+                (spring.settleMs * i) / SPRING_POINTS,
+            ) / settled);
+        }
+        samples[0] = 0;
+        samples[SPRING_POINTS] = 1;
+        return `linear(${samples.map((value) => (
+            Number(value.toFixed(4))
+        )).join(', ')})`;
+    }
+
+    function motionCurve(settleMs) {
+        const spring = makeSpring(Math.max(1, settleMs));
+        const settled = springProgressAt(spring, spring.settleMs);
+        return (share) => {
+            if (share <= 0) return 0;
+            if (share >= 1) return 1;
+            return springProgressAt(spring, share * spring.settleMs) / settled;
+        };
+    }
+
+    function motionEasing(settleMs) {
+        return springEasing(makeSpring(Math.max(1, settleMs)));
+    }
+
+    function motionMs(name) {
+        return durationMs(`--km-motion-${name}`);
+    }
+
+    function motionSpeed() {
+        const speed = getComputedStyle(root)
+            .getPropertyValue('--km-motion-speed');
+        return parseFloat(speed) || 1;
+    }
+
+    let stopGlide = null;
+
+    function everyFrame(step) {
+        stopGlide?.();
+        return new Promise((resolve) => {
+            let frame = 0;
+            const finish = (arrived) => {
+                cancelAnimationFrame(frame);
+                GLIDE_STOPS.forEach((type) => (
+                    window.removeEventListener(type, stop, true)
+                ));
+                stopGlide = null;
+                resolve(arrived);
+            };
+            const stop = (event) => {
+                if (event?.type === 'keydown'
+                    && !GLIDE_KEYS.has(event.key)) return;
+                if (event?.type === 'wheel'
+                    && !event.deltaX && !event.deltaY) return;
+                finish(false);
+            };
+            const tick = (now) => {
+                if (step(now)) finish(true);
+                else frame = requestAnimationFrame(tick);
+            };
+            stopGlide = stop;
+            GLIDE_STOPS.forEach((type) => window.addEventListener(
+                type,
+                stop,
+                { capture: true, passive: true },
+            ));
+            frame = requestAnimationFrame(tick);
+        });
+    }
+
+    function glideTo(targetY) {
+        const start = window.scrollY;
+        const end = clamp(
+            targetY,
+            0,
+            Math.max(0, root.scrollHeight - window.innerHeight),
+        );
+        if (Math.abs(end - start) < 1) return Promise.resolve(true);
+        if (prefersReducedMotion()) {
+            window.scrollTo({ top: end });
+            return Promise.resolve(true);
+        }
+        const duration = clamp(
+            GLIDE_BASE_MS + Math.abs(end - start) * GLIDE_PX_FACTOR,
+            GLIDE_MIN_MS,
+            GLIDE_MAX_MS,
+        ) / motionSpeed();
+        const spring = motionCurve(duration);
+        const began = performance.now();
+        return everyFrame((now) => {
+            const share = clamp(
+                spring(clamp((now - began) / duration, 0, 1)),
+                0,
+                1,
+            );
+            window.scrollTo({
+                top: start + (end - start) * share,
+                behavior: 'instant',
+            });
+            return share === 1;
+        });
     }
 
     function rafThrottle(fn) {
@@ -346,7 +534,11 @@ plugin reads them in its own script::
                 return;
             }
             const link = event.target.closest?.('a[href^="#"]');
-            if (open && link && !isModifiedClick(event)) show(false);
+            if (!open || !link || isModifiedClick(event)) return;
+            show(false);
+            if (link.getAttribute('href') !== '#') return;
+            event.preventDefault();
+            glideTo(0);
         });
         window.addEventListener('keydown', (event) => {
             if (!open) return;
@@ -371,13 +563,124 @@ plugin reads them in its own script::
                 show(false, false);
             }
         }, { passive: true });
+
+        let drag = null;
+        const dragging = (on) => {
+            sidebar.classList.toggle('km-sidebar--dragging', on);
+            backdrop?.classList.toggle('km-sidebar__backdrop--dragging', on);
+        };
+        const finishDrag = (close, from, width) => {
+            const target = close ? width : 0;
+            const duration = prefersReducedMotion() ? 0 : Math.max(
+                DRAG_FINISH_MIN_MS,
+                motionMs('surface') * (Math.abs(target - from) / width),
+            );
+            const easing = motionEasing(duration);
+            sidebar.style.visibility = 'visible';
+            const frames = (key, a, b) => [
+                { [key]: key === 'transform' ? `translateX(${a}px)` : a },
+                { [key]: key === 'transform' ? `translateX(${b}px)` : b },
+            ];
+            const move = sidebar.animate(
+                frames('transform', from, target),
+                { duration, easing, fill: 'forwards' },
+            );
+            const fade = backdrop?.animate(
+                frames('opacity', 1 - Math.min(1, from / width), close ? 0 : 1),
+                { duration, easing, fill: 'forwards' },
+            );
+            const layers = [sidebar, backdrop].filter(Boolean);
+            move.finished.then(() => {
+                layers.forEach((layer) => {
+                    layer.style.transition = 'none';
+                });
+                if (close) show(false);
+                sidebar.style.visibility = '';
+                dragging(false);
+                if (backdrop) backdrop.style.opacity = '';
+                move.cancel();
+                fade?.cancel();
+                requestAnimationFrame(() => layers.forEach((layer) => {
+                    layer.style.transition = '';
+                }));
+            }).catch(() => {});
+        };
+        sidebar.addEventListener('pointerdown', (event) => {
+            const secondary = event.pointerType === 'mouse'
+                && event.button !== 0;
+            if (!open || secondary) return;
+            if (event.target.closest?.('input, textarea')) return;
+            drag = {
+                id: event.pointerId,
+                x: event.clientX,
+                y: event.clientY,
+                live: false,
+                offset: 0,
+                samples: [[event.clientX, performance.now()]],
+            };
+        }, { passive: true });
+        sidebar.addEventListener('pointermove', (event) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const across = event.clientX - drag.x;
+            const down = event.clientY - drag.y;
+            if (!drag.live) {
+                if (Math.abs(down) > DRAG_START_PX
+                    && Math.abs(down) > Math.abs(across)) {
+                    drag = null;
+                    return;
+                }
+                if (across < DRAG_START_PX
+                    || across < Math.abs(down) * 1.2) return;
+                drag.live = true;
+                sidebar.setPointerCapture(event.pointerId);
+                dragging(true);
+            }
+            drag.offset = Math.max(0, across - DRAG_START_PX);
+            sidebar.style.transform = `translateX(${drag.offset}px)`;
+            if (backdrop) {
+                backdrop.style.opacity = String(
+                    1 - Math.min(1, drag.offset / sidebar.offsetWidth),
+                );
+            }
+            const now = performance.now();
+            drag.samples.push([event.clientX, now]);
+            while (drag.samples.length > 2
+                && now - drag.samples[0][1] > DRAG_VELOCITY_WINDOW_MS) {
+                drag.samples.shift();
+            }
+        });
+        const letGo = (event) => {
+            if (!drag || event.pointerId !== drag.id) return;
+            const held = drag;
+            drag = null;
+            if (!held.live) return;
+            const [from, began] = held.samples[0];
+            const [to, ended] = held.samples[held.samples.length - 1];
+            const speed = ended > began ? (to - from) / (ended - began) : 0;
+            const width = sidebar.offsetWidth;
+            const rest = held.offset + speed * DRAG_COAST_MS;
+            sidebar.style.transform = '';
+            finishDrag(
+                event.type !== 'pointercancel'
+                    && (rest > width * DRAG_CLOSE_SHARE
+                        || speed > DRAG_FLICK_PX_PER_MS),
+                held.offset,
+                width,
+            );
+        };
+        sidebar.addEventListener('pointerup', letGo);
+        sidebar.addEventListener('pointercancel', letGo);
     }
 
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
+        clamp,
+        glideTo,
         headerHeight,
         isModifiedClick,
+        motion: { ease: motionEasing, ms: motionMs },
+        prefersReducedMotion,
         rafThrottle,
     };
     for (const init of [

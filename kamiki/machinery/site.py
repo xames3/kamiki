@@ -6,9 +6,9 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
 Last updated on: 12 December 2026
 
-The values of the site and of each page, which the head and the header
-of each page read. They are groups of the machinery, so they are always
-on::
+The values of the site and of each page, which the head, the header
+and the sidebar of each page read. They are groups of the machinery,
+so they are always on::
 
     kamiki.conf.site.favicons = {
         "ico": "favicons/favicon.ico",
@@ -22,6 +22,12 @@ on::
         "GitHub": {
             "url": "https://github.com/xames3",
             "icon": "fa-brands fa-github",
+        },
+    }
+    kamiki.conf.sidebar.buttons = {
+        "Sponsor on GitHub": {
+            "url": "https://github.com/sponsors/xames3",
+            "icon": "fa-solid fa-heart",
         },
     }
     kamiki.conf.links.hosts = ["mes3.dev"]
@@ -81,7 +87,8 @@ HIDDEN: t.Final[frozenset[str]] = frozenset(("noindex", "none"))
 LEAD: t.Final[str] = "km-text--lead"
 LONGEST: t.Final[int] = 300
 DROPDOWN: t.Final[int] = 90
-KEPT: t.Final[str] = "kamiki_nav"
+KEPT: t.Final[str] = "kamiki"
+TREES: t.Final[str] = "kamiki_trees"
 SECTIONS: t.Final[tuple[type[nodes.Element], ...]] = (
     nodes.document,
     nodes.section,
@@ -245,13 +252,11 @@ class Site(Config):
         )
 
 
-class Header(Config):
-    """The bar at the top of each page.
+class Buttons(Config, abstract=True):
+    """The icon links of a part, by their name.
 
-    :cvar buttons: The links on the right of the header, by their name,
-        which is the tooltip. Each has a `url`, an `icon` and `extras`,
-        the `data-` and `aria-` attributes of the link. A button with
-        no icon shows its name.
+    :cvar buttons: The links by their name. Each has a `url`, an `icon`
+        and `extras`, the `data-` and `aria-` attributes of the link.
     """
 
     buttons = Mapping(
@@ -310,7 +315,70 @@ class Header(Config):
         )
 
 
-class Nav(Config):
+class Tree(Config, abstract=True):
+    """A part that shows the toctrees of the root page.
+
+    :cvar includehidden: Whether the part lists the pages of a hidden
+        toctree.
+    :cvar maxdepth: The depth of the part, or 0 for the depth of each
+        toctree.
+    :cvar titles_only: Whether the part lists only the titles of the
+        pages, and not their headings.
+    """
+
+    includehidden = Switch(default=True)
+    maxdepth = Number(int, min=0, max=4, default=0)
+    titles_only = Switch(default=True)
+
+    if t.TYPE_CHECKING:
+        pagename: str
+
+    _entries: tuple[toctree.Entry, ...] = ()
+
+    @on("env-updated", html=True)
+    def read(self, app: Sphinx, env: BuildEnvironment) -> list[str]:
+        """Read the toctrees one time for each build.
+
+        Two parts with the same values share one read. Each page lists
+        the title and the line of other pages, so a change of one of
+        them writes each page again.
+
+        :param app: The Sphinx application.
+        :param env: The build environment, with all pages read.
+        :return: Each page when the toctrees changed since the last
+            build, else nothing.
+        """
+        values = (self.includehidden, self.maxdepth, self.titles_only)
+        read = vars(app.builder).setdefault(TREES, {})
+        if values not in read:
+            read[values] = toctree.entries(
+                app,
+                includehidden=self.includehidden,
+                maxdepth=self.maxdepth,
+                titles_only=self.titles_only,
+            )
+        kept = f"{KEPT}_{self.spec.group}"
+        before = vars(env).get(kept)
+        vars(env)[kept] = self._entries = read[values]
+        if before is None or before == self._entries:
+            return []
+        return sorted(env.found_docs)
+
+    def _groups(self) -> tuple[toctree.Link, ...]:
+        """Return each toctree as one group of links for the page."""
+        builder = t.cast("StandaloneHTMLBuilder", self._app.builder)
+        return toctree.sections(self._entries, self.pagename, builder)
+
+
+class Header(Buttons):
+    """The bar at the top of each page.
+
+    :cvar buttons: The links on the right of the header, by their name,
+        which is the tooltip. A button with no icon shows its name.
+    """
+
+
+class Nav(Tree):
     """The top nav of the header, with a dropdown for each section.
 
     The nav comes from the toctrees of the root page. A toctree with a
@@ -329,55 +397,54 @@ class Nav(Config):
         changes it with `:km-nav-hide:`.
     :cvar rows: The links in each column of a dropdown, before a new
         column starts.
-    :cvar includehidden: Whether the nav lists the pages of a hidden
-        toctree.
-    :cvar maxdepth: The depth of the nav, or 0 for the depth of each
-        toctree.
-    :cvar titles_only: Whether the nav lists only the titles of the
-        pages, and not their headings.
     """
 
     hide = Switch(default=False, metadata=True)
     rows = Number(int, min=1, default=3)
-    includehidden = Switch(default=True)
-    maxdepth = Number(int, min=0, max=4, default=0)
-    titles_only = Switch(default=True)
     icons = {"arrow": "fa-solid fa-chevron-down"}
-
-    if t.TYPE_CHECKING:
-        pagename: str
-
-    _entries: tuple[toctree.Entry, ...] = ()
 
     @property
     def sections(self) -> tuple[toctree.Link, ...]:
-        """Return the sections of the nav, as the page shows them."""
-        builder = t.cast("StandaloneHTMLBuilder", self._app.builder)
-        return toctree.sections(self._entries, self.pagename, builder)
+        """Return the sections of the nav, as the page shows them.
 
-    @on("env-updated", html=True)
-    def read(self, app: Sphinx, env: BuildEnvironment) -> list[str]:
-        """Read the nav one time for each build.
-
-        The nav of each page lists the title and the line of other
-        pages, so a change of one of them writes each page again.
-
-        :param app: The Sphinx application.
-        :param env: The build environment, with all pages read.
-        :return: Each page when the nav changed since the last build,
-            else nothing.
+        A caption is one section. Each page of a toctree without a
+        caption is a section of its own.
         """
-        found = toctree.entries(
-            app,
-            includehidden=self.includehidden,
-            maxdepth=self.maxdepth,
-            titles_only=self.titles_only,
+        return tuple(
+            section
+            for group in self._groups()
+            for section in ((group,) if group.title else group.links)
         )
-        before = vars(env).get(KEPT)
-        vars(env)[KEPT] = self._entries = found
-        if before is None or before == found:
-            return []
-        return sorted(env.found_docs)
+
+
+class Sidebar(Buttons, Tree):
+    """The panel with the nav of the site and the sidebar buttons.
+
+    It is a column at the side of the page from 768 px when the page
+    has no top nav or no JavaScript, else a drawer behind the menu
+    button.
+    A site removes it from some pages with `html_sidebars`::
+
+        html_sidebars = {"changelogs/*": []}
+
+    :cvar buttons: The links below the nav, by their name. A button
+        with no icon shows the icon of an external link. Each button
+        shows its name.
+    """
+
+    icons = {"external": "arrow-up-right-from-square", "menu": "bars"}
+    free = {
+        "arrow-up-right-from-square": "fa-solid fa-arrow-up-right-from-square",
+        "bars": "fa-solid fa-bars",
+    }
+
+    @property
+    def sections(self) -> tuple[toctree.Link, ...]:
+        """Return each toctree of the sidebar, as the page shows it.
+
+        A section with a title has a caption above its links.
+        """
+        return self._groups()
 
 
 class Tagline(Config, within=Nav):

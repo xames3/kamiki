@@ -127,7 +127,11 @@ The shell of each page.
         {%- endblock extrahead %}
     </head>
     {%- set km_nav = not kamiki.nav.hide %}
+    {%- set km_menu = "components/sidebar.html.jinja" in sidebars %}
     <body class="km-body{{ ' km-body--nav-in-header' if km_nav }}">
+        {%- if km_menu %}
+            <div class="km-sidebar__backdrop"></div>
+        {%- endif %}
         <div class="km-shell">
             <a href="#km-content"
                class="km-shell__skip-link">{{ _("Skip to content") }}</a>
@@ -152,6 +156,25 @@ The shell of each page.
                         {%- endif %}
                         {%- block km_header_right %}
                             <div class="km-header__actions">
+                                {%- block km_header_menu %}
+                                    {%- if km_menu %}
+                                        {%- set km_bars = km_glyph(kamiki.sidebar.icons.menu) %}
+                                        <button type="button"
+                                                class="km-header__menu"
+                                                aria-controls="km-sidebar"
+                                                aria-expanded="false">
+                                            {{ km_bars }}
+                                            <span class="km-sr-only">{{ _("Toggle navigation menu") }}</span>
+                                        </button>
+                                        <noscript>
+                                            <a href="#km-sidebar"
+                                               class="km-header__menu">
+                                                {{ km_bars }}
+                                                <span class="km-sr-only">{{ _("Open navigation menu") }}</span>
+                                            </a>
+                                        </noscript>
+                                    {%- endif %}
+                                {%- endblock km_header_menu %}
                                 {%- block km_header_buttons %}
                                     {%- if kamiki.header.buttons %}
                                         <nav class="km-header__buttons"
@@ -181,8 +204,21 @@ The shell of each page.
                 </header>
             {%- endblock header %}
             <div class="km-shell__main">
-                {%- block body %}
-                {%- endblock body %}
+                <div class="km-layout km-container">
+                    {%- block km_sidebar %}
+                        {%- for km_each in sidebars %}
+                            {%- include km_each %}
+                        {%- endfor %}
+                    {%- endblock km_sidebar %}
+                    {%- block km_main %}
+                        <div class="km-layout__content">
+                            {%- block body %}
+                            {%- endblock body %}
+                        </div>
+                    {%- endblock km_main %}
+                    {%- block km_aside %}
+                    {%- endblock km_aside %}
+                </div>
             </div>
         </div>
         {%- block scripts %}

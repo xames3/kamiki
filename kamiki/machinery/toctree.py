@@ -6,7 +6,7 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
 Last updated on: 12 December 2026
 
-The top nav of the header, read from the toctrees of the root page.
+The top nav and the sidebar, read from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
 line of each page. Each page then gets its own links, relative to the
 page, with only its own branch open below the first level::
@@ -17,7 +17,8 @@ page, with only its own branch open below the first level::
 
         docs/slowtorch/index
 
-gives the section "Docs" with a dropdown that links to SlowTorch.
+gives the group "Docs": a section with a dropdown in the top nav, and a
+caption above a list in the sidebar. Both link to SlowTorch.
 """
 
 import dataclasses
@@ -85,18 +86,16 @@ class Link:
 def entries(
     app: Sphinx, *, includehidden: bool, maxdepth: int, titles_only: bool
 ) -> tuple[Entry, ...]:
-    """Read the toctrees of the root page into the sections of the nav.
+    """Read the toctrees of the root page, one group for each.
 
-    A toctree with a caption gives one section, whose entries are its
-    pages. Each page of a toctree without a caption is a section of
-    its own, whose entries are the pages below it.
+    The title of a group is the caption of its toctree, or nothing for
+    a toctree without a caption. The entries of a group are its pages.
 
     :param app: The Sphinx application.
-    :param includehidden: Whether a hidden toctree is in the nav.
-    :param maxdepth: The depth of the nav, or 0 for the depth of each
-        toctree.
+    :param includehidden: Whether a hidden toctree is read.
+    :param maxdepth: The depth, or 0 for the depth of each toctree.
     :param titles_only: Whether a page shows no headings below it.
-    :return: The sections.
+    :return: The groups.
     """
     builder = t.cast("StandaloneHTMLBuilder", app.builder)
     root = app.config.root_doc
@@ -159,11 +158,9 @@ def entries(
                 for each in child.children
                 if isinstance(each, nodes.list_item)
             )
-            if caption is None:
-                found.extend(items)
-                continue
             pages = frozenset().union(*(each.pages for each in items))
-            found.append(Entry(caption, pages=pages, entries=items))
+            title = caption or markupsafe.Markup()
+            found.append(Entry(title, pages=pages, entries=items))
             caption = None
     return tuple(found)
 
@@ -188,15 +185,15 @@ def titled(
 def sections(
     found: tuple[Entry, ...], pagename: str, builder: StandaloneHTMLBuilder
 ) -> tuple[Link, ...]:
-    """Return the sections of the nav, as one page shows them.
+    """Return the groups of the toctrees, as one page shows them.
 
-    The entries below the first level of a section show only on the
+    The entries below the first level of a group show only on the
     branch of the page, as Sphinx collapses a toctree.
 
-    :param found: The sections of the build.
+    :param found: The groups of the build.
     :param pagename: The page, for example `docs/slowtorch/index`.
     :param builder: The HTML builder.
-    :return: The sections, with addresses from the page.
+    :return: The groups, with addresses from the page.
     """
     page = builder.get_target_uri(pagename)
 

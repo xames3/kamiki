@@ -8,8 +8,8 @@ Last updated on: 12 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core,
-header and nav. The core helpers are shared on window.Kamiki, so a plugin
-reads them in its own script::
+header, nav and sidebar. The core helpers are shared on window.Kamiki, so a
+plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -29,8 +29,16 @@ reads them in its own script::
     const DROPDOWN_EDGE_PX = 8;
     const NAV_WIDE_PX = 960;
     const NAV_WRAPPED = 'km-document--nav-wrapped';
+    const SIDEBAR_WIDE_PX = 768;
+    const FOCUSABLE = 'a[href], button, input, select, textarea, summary, '
+        + 'iframe, [tabindex]';
 
     /* Core. */
+    function isModifiedClick(event) {
+        return event.button !== 0
+            || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
+    }
+
     function rafThrottle(fn) {
         let queued = false;
         return function throttled(...args) {
@@ -299,12 +307,85 @@ reads them in its own script::
         document.fonts.ready.then(later);
     }
 
-    window.Kamiki = { ...window.Kamiki, headerHeight, rafThrottle };
+    /* Sidebar. */
+    function initSidebar() {
+        const sidebar = document.getElementById('km-sidebar');
+        const toggle = document.querySelector('button.km-header__menu');
+        const backdrop = document.querySelector('.km-sidebar__backdrop');
+        if (!sidebar || !toggle) return;
+        let open = false;
+        const stops = () => Array.from(sidebar.querySelectorAll(FOCUSABLE))
+            .filter((element) => (
+                element.tabIndex >= 0 && element.getClientRects().length
+            ));
+        const show = (next, restore = true, keyed = false) => {
+            const inside = sidebar.contains(document.activeElement);
+            open = next;
+            document.body.classList.toggle('km-body--locked', next);
+            sidebar.classList.toggle('km-sidebar--open', next);
+            toggle.setAttribute('aria-expanded', String(next));
+            backdrop?.classList.toggle('km-sidebar__backdrop--open', next);
+            if (next && keyed) stops()[0]?.focus({ preventScroll: true });
+            else if (!next && restore && inside) {
+                toggle.focus({ preventScroll: true });
+            }
+        };
+        toggle.addEventListener('click', (event) => (
+            show(!open, true, event.detail === 0)
+        ));
+        backdrop?.addEventListener('click', () => show(false));
+        sidebar.addEventListener('click', (event) => {
+            const spot = toggle.getBoundingClientRect();
+            if (
+                open
+                && !event.target.closest?.('a, button, input')
+                && event.clientX >= spot.left && event.clientX <= spot.right
+                && event.clientY >= spot.top && event.clientY <= spot.bottom
+            ) {
+                show(false);
+                return;
+            }
+            const link = event.target.closest?.('a[href^="#"]');
+            if (open && link && !isModifiedClick(event)) show(false);
+        });
+        window.addEventListener('keydown', (event) => {
+            if (!open) return;
+            if (event.key === 'Escape') {
+                show(false);
+                return;
+            }
+            if (event.key !== 'Tab') return;
+            const items = stops();
+            if (!items.length) return;
+            const at = items.indexOf(document.activeElement);
+            const next = at < 0 ? 0 : at + (event.shiftKey ? -1 : 1);
+            event.preventDefault();
+            items[(next + items.length) % items.length].focus();
+        });
+        window.addEventListener('resize', () => {
+            const nested = document.body.classList
+                .contains('km-body--nav-in-header');
+            const wide = nested ? NAV_WIDE_PX : SIDEBAR_WIDE_PX;
+            if (open && window.innerWidth >= wide
+                && !(nested && root.classList.contains(NAV_WRAPPED))) {
+                show(false, false);
+            }
+        }, { passive: true });
+    }
+
+    window.Kamiki = {
+        ...window.Kamiki,
+        FOCUSABLE,
+        headerHeight,
+        isModifiedClick,
+        rafThrottle,
+    };
     for (const init of [
         initHeaderHeight,
         initLogoInvert,
         initNavFit,
         initDropdowns,
+        initSidebar,
     ]) {
         try {
             init();

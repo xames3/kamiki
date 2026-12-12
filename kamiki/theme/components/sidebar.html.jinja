@@ -1,0 +1,74 @@
+{#
+Kamiki Sidebar
+==============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 12 December 2026
+Last updated on: 12 December 2026
+
+The panel with the nav of the site and the sidebar buttons. A toctree
+with a caption has its caption above its list. Below the first level, a
+list shows only on the branch of the page.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph, km_tab with context %}
+{%- from "components/logo.html.jinja" import km_logo, km_title with context %}
+{%- macro km_links(links, nested=false) -%}
+    <ul class="km-sidebar__list{{ ' km-sidebar__list--nested' if nested }}">
+        {%- for km_link in links %}
+            <li class="km-sidebar__item">
+                <a href="{{ km_link.url|e }}"
+                   class="km-sidebar__link{{ ' km-sidebar__link--current' if km_link.current }}">
+                    {{- km_link.title -}}
+                </a>
+                {%- if km_link.links %}{{ km_links(km_link.links, true) }}{%- endif %}
+            </li>
+        {%- endfor %}
+    </ul>
+{%- endmacro -%}
+{%- set km_sidebar = kamiki.sidebar %}
+<aside id="km-sidebar"
+       class="km-sidebar">
+    <noscript>
+        <a class="km-sidebar__close"
+           href="#km-content">{{ _("Close menu") }}</a>
+    </noscript>
+    <a href="{{ pathto(root_doc)|e }}"
+       class="km-sidebar__home">
+        {{- km_logo() -}}
+        <span class="km-sidebar__title">{{ km_title() }}</span>
+    </a>
+    <div class="km-sidebar__scroll">
+        <div class="km-sidebar__content">
+            <nav class="km-sidebar__nav"
+                 aria-label="{{ _('Table of contents') }}">
+                {%- for km_section in km_sidebar.sections %}
+                    {%- if km_section.title %}
+                        <p class="km-sidebar__caption"
+                           role="heading"
+                           aria-level="2">{{ km_section.title }}</p>
+                    {%- endif %}
+                    {{ km_links(km_section.links) }}
+                {%- endfor %}
+                {%- if km_sidebar.buttons %}
+                    <p class="km-sidebar__caption"
+                       role="heading"
+                       aria-level="2">{{ _("External links") }}</p>
+                    <ul class="km-sidebar__buttons">
+                        {%- for km_name, km_button in km_sidebar.buttons.items() %}
+                            <li>
+                                <a href="{{ km_button.url|e }}"
+                                   title="{{ km_name|e }}"
+                                   {{ km_tab(km_button.new_tab) }}
+                                   class="km-sidebar__button"
+                                   {{ (km_button.extras or '')|safe }}>
+                                    {{ km_glyph(km_button.icon or km_sidebar.icons.external) }}
+                                    <span>{{ km_name|e }}</span>
+                                </a>
+                            </li>
+                        {%- endfor %}
+                    </ul>
+                {%- endif %}
+            </nav>
+        </div>
+    </div>
+</aside>

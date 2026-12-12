@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-12 01:12-0600\n"
+"POT-Creation-Date: 2026-12-12 02:10-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -20,9 +20,21 @@ msgstr ""
 msgid "Skip to content"
 msgstr ""
 
+msgid "Toggle navigation menu"
+msgstr ""
+
+msgid "Open navigation menu"
+msgstr ""
+
 msgid "External links"
 msgstr ""
 
 msgid "Primary navigation"
+msgstr ""
+
+msgid "Close menu"
+msgstr ""
+
+msgid "Table of contents"
 msgstr ""
 

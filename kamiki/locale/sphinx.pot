@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-12 12:46-0600\n"
+"POT-Creation-Date: 2026-12-13 01:06-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -56,6 +56,18 @@ msgstr ""
 
 #, python-format
 msgid "Content licensed under %(km_license)s."
+msgstr ""
+
+msgid "Light"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Colour mode"
 msgstr ""
 
 msgid "Primary navigation"

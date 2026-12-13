@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 11 December 2026
+Last updated on: 13 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -856,6 +856,10 @@ class Icons(Config):
 
         The site instance of the class keeps them, so a plugin reads
         `self.icons.time` and a template `kamiki.directive.icons.time`.
+        Without a kit, a default icon takes its form in
+        `kamiki.conf.icons.fallbacks`, else in `free`, also when Free
+        has its name. An icon from `kamiki.conf.icons.names` stays as
+        the site wrote it.
 
         :raises KamikiError: For a class whose icons a site without a
             kit cannot draw.
@@ -867,7 +871,10 @@ class Icons(Config):
             check_free(cls)
             drawn = {}
             for key, icon in spec.icons.items():
-                given = self.names.get(f"{group}.{key}", icon)
+                given = self.names.get(f"{group}.{key}")
+                if given is None and not self.kit:
+                    given = self.form(icon, spec.free)
+                given = icon if given is None else given
                 drawn[key] = given and self.draw(given, spec.free)
             vars(instances[group])["icons"] = Values(
                 f"{NAME}.{group}.icons", drawn
@@ -882,6 +889,26 @@ class Icons(Config):
     def integrity(self) -> str:
         """Return the hash of the CSS of Free, or nothing for a kit."""
         return "" if self.kit else FREE_INTEGRITY
+
+    def form(self, icon: str, forms: t.Mapping[str, str]) -> str | None:
+        """Return the Free form of an icon, else nothing.
+
+        :param icon: The icon, as `Icon` reads it.
+        :param forms: The Free icon of each name, from the `free` of
+            the class that draws the icon.
+        :return: The form in `kamiki.conf.icons.fallbacks`, else in
+            `forms`, by the name of the icon with or without `fa-`.
+        """
+        name = split(icon)[2]
+        return next(
+            (
+                each[key]
+                for each in (self.fallbacks, forms)
+                for key in (name, f"fa-{name}")
+                if key in each
+            ),
+            None,
+        )
 
     def draw(self, icon: str, forms: t.Mapping[str, str] = NONE) -> str:
         """Return the classes of an icon, as the site can draw it.
@@ -912,15 +939,7 @@ class Icons(Config):
             return " ".join([*families, *styles, f"fa-{name}", *extras])
         found = free(nearest(families, style), name)
         if found is None:
-            fallback = next(
-                (
-                    each[key]
-                    for each in (self.fallbacks, forms)
-                    for key in (name, f"fa-{name}")
-                    if key in each
-                ),
-                None,
-            )
+            fallback = self.form(name, forms)
             if fallback is None:
                 message = refusal(name)
                 if not message.endswith("?"):

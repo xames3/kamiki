@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 13 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -35,6 +35,7 @@ machinery, so they are always on::
         },
     }
     kamiki.conf.links.hosts = ["mes3.dev"]
+    kamiki.conf.appearance.mode = "system"
     kamiki.conf.nav.tagline.hide = True
 
 A page changes its own values in its metadata, above its title::
@@ -191,6 +192,30 @@ class Links(Config):
         return frozenset(
             host.removeprefix("www.") for host in (base, *self.hosts) if host
         )
+
+
+class Appearance(Config):
+    """The colour mode of the site.
+
+    `dark` and `light` fix the colours of each page. `system` follows
+    the device and adds the mode switch to the footer. The switch
+    keeps the choice of the reader in `localStorage`, so the next page
+    and the other open tabs show it too.
+
+    :cvar mode: The colour mode: `dark`, `light` or `system`.
+    """
+
+    mode = Choice("dark", "light", "system", default="dark")
+    icons = {
+        "light": "lightbulb",
+        "dark": "lightbulb-slash",
+        "system": "hard-drive",
+    }
+    free = {
+        "lightbulb": "fa-solid fa-sun",
+        "lightbulb-slash": "fa-solid fa-moon",
+        "hard-drive": "fa-solid fa-hard-drive",
+    }
 
 
 class Site(Config):

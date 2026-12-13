@@ -4,15 +4,19 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 13 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core,
-header, nav and sidebar. The core helpers are shared on window.Kamiki, so a
-plugin reads them in its own script::
+header, nav, sidebar and colour modes. The core helpers are shared on
+window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
+
+A new colour mode sends km:colourmode on the document::
+
+    document.addEventListener('km:colourmode', repaint);
 */
 
 (() => {
@@ -53,8 +57,18 @@ plugin reads them in its own script::
     const DRAG_COAST_MS = 120;
     const DRAG_FINISH_MIN_MS = 120;
     const CALM_TIMEOUT_MS = 1500;
+    const COLOUR_KEY = 'km-colour-mode';
+    const COLOUR_MODES = ['light', 'dark', 'system'];
 
     /* Core. */
+    function attempt(fn) {
+        try {
+            return fn();
+        } catch {
+            return undefined;
+        }
+    }
+
     function isModifiedClick(event) {
         return event.button !== 0
             || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
@@ -735,9 +749,74 @@ plugin reads them in its own script::
         sidebar.addEventListener('pointercancel', letGo);
     }
 
+    /* Colour modes. */
+    function colourMode() {
+        const mode = root.getAttribute('data-km-mode');
+        return COLOUR_MODES.includes(mode) ? mode : 'dark';
+    }
+
+    function initColourModes() {
+        const group = document.querySelector('[data-km-colour-modes]');
+        const button = group?.querySelector('[data-km-colour-cycle]');
+        if (!button) return;
+        const icons = Array.from(
+            group.querySelectorAll('[data-km-colour-mode]'),
+        );
+        const { paint } = window.Kamiki;
+
+        const show = (mode) => {
+            icons.forEach((icon) => {
+                icon.hidden = icon.dataset.kmColourMode !== mode;
+            });
+            const shown = icons.find((icon) => !icon.hidden);
+            const label = shown?.dataset.kmLabel ?? mode;
+            const name = `${button.dataset.kmColourName}: ${label}`;
+            button.setAttribute('aria-label', name);
+            button.title = name;
+        };
+
+        const apply = (mode) => {
+            const held = !root.classList.contains('km-document--recolouring');
+            if (held) root.classList.add('km-document--recolouring');
+            root.setAttribute('data-km-mode', mode);
+            paint(mode);
+            show(mode);
+            document.dispatchEvent(new Event('km:colourmode'));
+            if (held) {
+                requestAnimationFrame(() => requestAnimationFrame(() => (
+                    root.classList.remove('km-document--recolouring')
+                )));
+            }
+        };
+
+        button.addEventListener('click', () => {
+            const next = COLOUR_MODES[
+                (COLOUR_MODES.indexOf(colourMode()) + 1) % COLOUR_MODES.length
+            ];
+            apply(next);
+            attempt(() => window.localStorage.setItem(COLOUR_KEY, next));
+        });
+
+        window.addEventListener('storage', (event) => {
+            if (event.key === COLOUR_KEY
+                && COLOUR_MODES.includes(event.newValue)) {
+                apply(event.newValue);
+            }
+        });
+
+        window.matchMedia('(prefers-color-scheme: light)')
+            .addEventListener('change', () => {
+                if (colourMode() !== 'system') return;
+                document.dispatchEvent(new Event('km:colourmode'));
+            });
+
+        show(colourMode());
+    }
+
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
+        attempt,
         clamp,
         fade,
         glideTo,
@@ -754,6 +833,7 @@ plugin reads them in its own script::
         initNavFit,
         initDropdowns,
         initSidebar,
+        initColourModes,
     ]) {
         try {
             init();

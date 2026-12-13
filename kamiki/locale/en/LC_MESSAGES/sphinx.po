@@ -59,6 +59,18 @@ msgstr ""
 msgid "Content licensed under %(km_license)s."
 msgstr ""
 
+msgid "Light"
+msgstr ""
+
+msgid "Dark"
+msgstr ""
+
+msgid "System"
+msgstr ""
+
+msgid "Colour mode"
+msgstr ""
+
 msgid "Primary navigation"
 msgstr ""
 

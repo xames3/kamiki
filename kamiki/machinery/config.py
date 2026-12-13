@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 11 December 2026
+Last updated on: 13 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -244,8 +244,10 @@ class Config:
     :cvar icons: The icon of each part of the feature, by the key of
         the part. A site changes one in `kamiki.conf.icons.names`.
     :cvar blank: The keys of the parts that a site can give no icon.
-    :cvar free: The Font Awesome Free icon of each Pro name in `icons`,
-        for a site without a kit.
+    :cvar free: The Font Awesome Free icon of a name in `icons`, for a
+        site without a kit. It is needed for a Pro name, and it also
+        replaces a Free name, for example `"lightbulb": "fa-solid
+        fa-sun"`.
     :cvar head_order: The place of the `head.js` of the plugin in the
         head of each page, from 0 to 99.
     :cvar current: The active instance of the group, which other code

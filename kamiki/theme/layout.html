@@ -4,21 +4,43 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 13 December 2026
 
 The shell of each page.
 #}
 {%- from "components/helpers.html.jinja" import km_glyph, km_tab with context %}
 {%- from "components/logo.html.jinja" import km_logo, km_title with context %}
+{%- set km_mode = kamiki.appearance.mode %}
 <!DOCTYPE html>
 <html lang="{{ (language or 'en')|replace('_', '-') }}"
       class="km-document"
-      data-content_root="{{ content_root }}">
+      data-content_root="{{ content_root }}"
+      {%- if km_mode != "dark" %} data-km-mode="{{ km_mode }}"{%- endif %}>
     <head>
         <meta charset="utf-8" />
         {%- if 'name="viewport"' not in metatags %}
             <meta name="viewport"
                   content="width=device-width, initial-scale=1" />
+        {%- endif %}
+        {%- if km_mode == "light" %}
+            <meta name="color-scheme"
+                  content="only light" />
+            <meta name="theme-color"
+                  content="#ffffff" />
+        {%- elif km_mode == "system" %}
+            <meta name="color-scheme"
+                  content="light dark" />
+            <meta name="theme-color"
+                  media="(prefers-color-scheme: light)"
+                  content="#ffffff" />
+            <meta name="theme-color"
+                  media="(prefers-color-scheme: dark)"
+                  content="#000000" />
+        {%- else %}
+            <meta name="color-scheme"
+                  content="dark" />
+            <meta name="theme-color"
+                  content="#000000" />
         {%- endif %}
         {%- for km_script in kamiki.head %}
             <script>
@@ -279,6 +301,28 @@ The shell of each page.
                                 </p>
                             {%- endif %}
                         </div>
+                        {%- if km_mode == "system" %}
+                            {%- set km_labels = {"light": _("Light"), "dark": _("Dark"), "system": _("System")} %}
+                            {%- set km_name = _("Colour mode") ~ ": " ~ km_labels.system %}
+                            <div class="km-footer__modes"
+                                 data-km-colour-modes>
+                                <button type="button"
+                                        class="km-footer__mode"
+                                        data-km-colour-cycle
+                                        data-km-colour-name="{{ _('Colour mode') }}"
+                                        aria-label="{{ km_name }}"
+                                        title="{{ km_name }}">
+                                    {%- for km_choice in ["light", "dark", "system"] %}
+                                        <span class="km-footer__mode-icon"
+                                              data-km-colour-mode="{{ km_choice }}"
+                                              data-km-label="{{ km_labels[km_choice] }}"
+                                              {{ "hidden" if km_choice != "system" }}>
+                                            {{- km_glyph(kamiki.appearance.icons[km_choice]) -}}
+                                        </span>
+                                    {%- endfor %}
+                                </button>
+                            </div>
+                        {%- endif %}
                     </div>
                     {%- block km_footer_after %}
                     {%- endblock km_footer_after %}

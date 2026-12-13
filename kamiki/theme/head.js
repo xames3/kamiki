@@ -50,7 +50,7 @@ of the page for each event, and paint for a new colour mode, on window.Kamiki::
 
     if (root.getAttribute('data-km-mode') === 'system') {
         try {
-            const kept = window.localStorage.getItem('km-colour-mode');
+            const kept = window.localStorage.getItem('km-color-mode');
             if (MODES.includes(kept)) {
                 root.setAttribute('data-km-mode', kept);
                 paint(kept);

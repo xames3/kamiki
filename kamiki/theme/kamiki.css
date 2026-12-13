@@ -13,7 +13,7 @@ footer. A site and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
-        color: hsl(var(--km-colour-secondary));
+        color: hsl(var(--km-color-secondary));
     }
 
 A token of one part comes with that part, in the CSS of its plugin.
@@ -27,49 +27,49 @@ A token of one part comes with that part, in the CSS of its plugin.
 
 /* Tokens. A colour is an HSL triple, so a rule can add an alpha. */
 :root {
-    --km-colour-black: 0 0% 0%;
-    --km-colour-white: 0 0% 100%;
-    --km-colour-surface-baseline: 0 0% 0%;
-    --km-colour-surface-up-1: 0 0% 4%;
-    --km-colour-surface-up-2: 0 0% 7%;
-    --km-colour-surface-up-3: 0 0% 11%;
-    --km-colour-surface-up-4: 0 0% 19%;
-    --km-colour-surface-up-5: 0 0% 23%;
-    --km-colour-text-down-4: 0 0% 48%;
-    --km-colour-text-down-3: 0 0% 60%;
-    --km-colour-text-down-2: 0 0% 63%;
-    --km-colour-text-down-1: 0 0% 72%;
-    --km-colour-text-baseline: 0 0% 93%;
-    --km-colour-text-up-1: 0 0% 100%;
-    --km-colour-green: 131.25 41.03% 45.88%;
-    --km-colour-blue: 205.88 100% 50%;
-    --km-colour-orange: 22 100% 52%;
-    --km-colour-red: 357.87 68.98% 57%;
-    --km-colour-yellow: 38.9 100% 57.06%;
-    --km-colour-highlight: 211.25 97.96% 19.22%;
-    --km-colour-code-bg: var(--km-colour-surface-up-2);
-    --km-colour-menuselection-bg: var(--km-colour-surface-up-3);
-    --km-colour-button-dark-bg: var(--km-colour-surface-up-3);
-    --km-colour-button-dark-bg-hover: var(--km-colour-surface-up-4);
-    --km-colour-button-dark-bg-active: var(--km-colour-surface-up-5);
-    --km-colour-button-dark-fg: var(--km-colour-text-baseline);
-    --km-colour-dropdown-bg: var(--km-colour-surface-up-1);
-    --km-colour-nav-fg: var(--km-colour-text-down-2);
-    --km-colour-nav-fg-hover: var(--km-colour-text-baseline);
-    --km-colour-nav-fg-current: var(--km-colour-text-baseline);
-    --km-colour-border: var(--km-colour-surface-up-4);
-    --km-colour-focus: 0 0% 30%;
-    --km-colour-link: var(--km-colour-text-baseline);
-    --km-colour-title: var(--km-colour-text-baseline);
-    --km-colour-secondary: var(--km-colour-text-down-2);
-    --km-colour-meta: var(--km-colour-text-down-4);
-    --km-colour-diff-added-bg: 142.1 70.6% 45.3% / 0.3;
-    --km-colour-diff-added-fg: 141 78.9% 85.1%;
-    --km-colour-diff-removed-bg: 0 84.2% 60.2% / 0.3;
-    --km-colour-diff-removed-fg: 0 96.3% 89.8%;
-    --km-colour-version-added: 142.1 70.6% 45.3%;
-    --km-colour-version-changed: 45.4 93.4% 47.5%;
-    --km-colour-version-deprecated: 0 90.6% 70.8%;
+    --km-color-black: 0 0% 0%;
+    --km-color-white: 0 0% 100%;
+    --km-color-surface-baseline: 0 0% 0%;
+    --km-color-surface-up-1: 0 0% 4%;
+    --km-color-surface-up-2: 0 0% 7%;
+    --km-color-surface-up-3: 0 0% 11%;
+    --km-color-surface-up-4: 0 0% 19%;
+    --km-color-surface-up-5: 0 0% 23%;
+    --km-color-text-down-4: 0 0% 48%;
+    --km-color-text-down-3: 0 0% 60%;
+    --km-color-text-down-2: 0 0% 63%;
+    --km-color-text-down-1: 0 0% 72%;
+    --km-color-text-baseline: 0 0% 93%;
+    --km-color-text-up-1: 0 0% 100%;
+    --km-color-green: 131.25 41.03% 45.88%;
+    --km-color-blue: 205.88 100% 50%;
+    --km-color-orange: 22 100% 52%;
+    --km-color-red: 357.87 68.98% 57%;
+    --km-color-yellow: 38.9 100% 57.06%;
+    --km-color-highlight: 211.25 97.96% 19.22%;
+    --km-color-code-bg: var(--km-color-surface-up-2);
+    --km-color-menuselection-bg: var(--km-color-surface-up-3);
+    --km-color-button-dark-bg: var(--km-color-surface-up-3);
+    --km-color-button-dark-bg-hover: var(--km-color-surface-up-4);
+    --km-color-button-dark-bg-active: var(--km-color-surface-up-5);
+    --km-color-button-dark-fg: var(--km-color-text-baseline);
+    --km-color-dropdown-bg: var(--km-color-surface-up-1);
+    --km-color-nav-fg: var(--km-color-text-down-2);
+    --km-color-nav-fg-hover: var(--km-color-text-baseline);
+    --km-color-nav-fg-current: var(--km-color-text-baseline);
+    --km-color-border: var(--km-color-surface-up-4);
+    --km-color-focus: 0 0% 30%;
+    --km-color-link: var(--km-color-text-baseline);
+    --km-color-title: var(--km-color-text-baseline);
+    --km-color-secondary: var(--km-color-text-down-2);
+    --km-color-meta: var(--km-color-text-down-4);
+    --km-color-diff-added-bg: 142.1 70.6% 45.3% / 0.3;
+    --km-color-diff-added-fg: 141 78.9% 85.1%;
+    --km-color-diff-removed-bg: 0 84.2% 60.2% / 0.3;
+    --km-color-diff-removed-fg: 0 96.3% 89.8%;
+    --km-color-version-added: 142.1 70.6% 45.3%;
+    --km-color-version-changed: 45.4 93.4% 47.5%;
+    --km-color-version-deprecated: 0 90.6% 70.8%;
     --km-radius-round: 500px;
     --km-radius-normal: 1.15rem;
     --km-radius-tiny: 0.5rem;
@@ -104,10 +104,10 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-glyph-gap: var(--km-space-2-5);
     --km-backdrop-blur: 0.5rem;
     --km-backdrop-alpha: 0.38;
-    --km-colour-backdrop:
+    --km-color-backdrop:
         color-mix(
             in srgb,
-            hsl(var(--km-colour-black)) calc(var(--km-backdrop-alpha) * 100%),
+            hsl(var(--km-color-black)) calc(var(--km-backdrop-alpha) * 100%),
             transparent
         );
     --km-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -166,53 +166,53 @@ is light. Keep the two blocks the same.
 
 :root[data-km-mode="light"] {
     color-scheme: only light;
-    --km-colour-surface-baseline: 0 0% 100%;
-    --km-colour-surface-up-1: 0 0% 97%;
-    --km-colour-surface-up-2: 0 0% 94%;
-    --km-colour-surface-up-3: 0 0% 90%;
-    --km-colour-surface-up-4: 0 0% 86%;
-    --km-colour-surface-up-5: 0 0% 82%;
-    --km-colour-text-up-1: 0 0% 0%;
-    --km-colour-text-baseline: 0 0% 11%;
-    --km-colour-text-down-1: 0 0% 20%;
-    --km-colour-text-down-2: 0 0% 28%;
-    --km-colour-text-down-3: 0 0% 34%;
-    --km-colour-text-down-4: 0 0% 40%;
-    --km-colour-focus: 0 0% 70%;
-    --km-colour-highlight: 211.25 97.96% 90%;
-    --km-colour-diff-added-bg: 142 71% 45% / 0.2;
-    --km-colour-diff-added-fg: 142 80% 17%;
-    --km-colour-diff-removed-bg: 0 84% 60% / 0.18;
-    --km-colour-diff-removed-fg: 0 80% 26%;
-    --km-colour-version-added: 142 70% 31%;
-    --km-colour-version-changed: 40 90% 32%;
-    --km-colour-version-deprecated: 0 70% 45%;
+    --km-color-surface-baseline: 0 0% 100%;
+    --km-color-surface-up-1: 0 0% 97%;
+    --km-color-surface-up-2: 0 0% 94%;
+    --km-color-surface-up-3: 0 0% 90%;
+    --km-color-surface-up-4: 0 0% 86%;
+    --km-color-surface-up-5: 0 0% 82%;
+    --km-color-text-up-1: 0 0% 0%;
+    --km-color-text-baseline: 0 0% 11%;
+    --km-color-text-down-1: 0 0% 20%;
+    --km-color-text-down-2: 0 0% 28%;
+    --km-color-text-down-3: 0 0% 34%;
+    --km-color-text-down-4: 0 0% 40%;
+    --km-color-focus: 0 0% 70%;
+    --km-color-highlight: 211.25 97.96% 90%;
+    --km-color-diff-added-bg: 142 71% 45% / 0.2;
+    --km-color-diff-added-fg: 142 80% 17%;
+    --km-color-diff-removed-bg: 0 84% 60% / 0.18;
+    --km-color-diff-removed-fg: 0 80% 26%;
+    --km-color-version-added: 142 70% 31%;
+    --km-color-version-changed: 40 90% 32%;
+    --km-color-version-deprecated: 0 70% 45%;
 }
 
 @media (prefers-color-scheme: light) {
     :root[data-km-mode="system"] {
         color-scheme: light dark;
-        --km-colour-surface-baseline: 0 0% 100%;
-        --km-colour-surface-up-1: 0 0% 97%;
-        --km-colour-surface-up-2: 0 0% 94%;
-        --km-colour-surface-up-3: 0 0% 90%;
-        --km-colour-surface-up-4: 0 0% 86%;
-        --km-colour-surface-up-5: 0 0% 82%;
-        --km-colour-text-up-1: 0 0% 0%;
-        --km-colour-text-baseline: 0 0% 11%;
-        --km-colour-text-down-1: 0 0% 20%;
-        --km-colour-text-down-2: 0 0% 28%;
-        --km-colour-text-down-3: 0 0% 34%;
-        --km-colour-text-down-4: 0 0% 40%;
-        --km-colour-focus: 0 0% 70%;
-        --km-colour-highlight: 211.25 97.96% 90%;
-        --km-colour-diff-added-bg: 142 71% 45% / 0.2;
-        --km-colour-diff-added-fg: 142 80% 17%;
-        --km-colour-diff-removed-bg: 0 84% 60% / 0.18;
-        --km-colour-diff-removed-fg: 0 80% 26%;
-        --km-colour-version-added: 142 70% 31%;
-        --km-colour-version-changed: 40 90% 32%;
-        --km-colour-version-deprecated: 0 70% 45%;
+        --km-color-surface-baseline: 0 0% 100%;
+        --km-color-surface-up-1: 0 0% 97%;
+        --km-color-surface-up-2: 0 0% 94%;
+        --km-color-surface-up-3: 0 0% 90%;
+        --km-color-surface-up-4: 0 0% 86%;
+        --km-color-surface-up-5: 0 0% 82%;
+        --km-color-text-up-1: 0 0% 0%;
+        --km-color-text-baseline: 0 0% 11%;
+        --km-color-text-down-1: 0 0% 20%;
+        --km-color-text-down-2: 0 0% 28%;
+        --km-color-text-down-3: 0 0% 34%;
+        --km-color-text-down-4: 0 0% 40%;
+        --km-color-focus: 0 0% 70%;
+        --km-color-highlight: 211.25 97.96% 90%;
+        --km-color-diff-added-bg: 142 71% 45% / 0.2;
+        --km-color-diff-added-fg: 142 80% 17%;
+        --km-color-diff-removed-bg: 0 84% 60% / 0.18;
+        --km-color-diff-removed-fg: 0 80% 26%;
+        --km-color-version-added: 142 70% 31%;
+        --km-color-version-changed: 40 90% 32%;
+        --km-color-version-deprecated: 0 70% 45%;
     }
 }
 
@@ -278,7 +278,7 @@ short or no transitions.
     *,
     :where([class*="km-"], [class*="fa-"])::after,
     :where([class*="km-"], [class*="fa-"])::before {
-        border: 0 solid hsl(var(--km-colour-border));
+        border: 0 solid hsl(var(--km-color-border));
         box-sizing: border-box;
     }
 
@@ -430,7 +430,7 @@ short or no transitions.
 
     input::placeholder,
     textarea::placeholder {
-        color: hsl(var(--km-colour-secondary));
+        color: hsl(var(--km-color-secondary));
         opacity: 1;
     }
 
@@ -480,8 +480,8 @@ html {
     font-family: var(--km-font-sans);
     font-weight: var(--km-weight-body);
     --km-tracking: var(--km-tracking-body);
-    background-color: hsl(var(--km-colour-surface-baseline));
-    color: hsl(var(--km-colour-text-baseline));
+    background-color: hsl(var(--km-color-surface-baseline));
+    color: hsl(var(--km-color-text-baseline));
 }
 
 .km-body--locked {
@@ -509,7 +509,7 @@ b,
 strong {
     font-weight: var(--km-weight-medium);
     --km-tracking: var(--km-tracking-strong);
-    color: hsl(var(--km-colour-text-up-1));
+    color: hsl(var(--km-color-text-up-1));
 }
 
 code,
@@ -521,13 +521,13 @@ samp {
 }
 
 table caption {
-    color: hsl(var(--km-colour-secondary));
+    color: hsl(var(--km-color-secondary));
 }
 
 table thead,
 table tbody tr {
     border-bottom-width: 1px;
-    border-color: hsl(var(--km-colour-border));
+    border-color: hsl(var(--km-color-border));
 }
 
 table th {
@@ -575,17 +575,17 @@ div.deprecated {
 
 div.versionadded .versionmodified {
     font-weight: var(--km-weight-medium);
-    color: hsl(var(--km-colour-version-added));
+    color: hsl(var(--km-color-version-added));
 }
 
 div.versionchanged .versionmodified {
     font-weight: var(--km-weight-medium);
-    color: hsl(var(--km-colour-version-changed));
+    color: hsl(var(--km-color-version-changed));
 }
 
 div.deprecated .versionmodified {
     font-weight: var(--km-weight-medium);
-    color: hsl(var(--km-colour-version-deprecated));
+    color: hsl(var(--km-color-version-deprecated));
 }
 
 div.highlight {
@@ -615,9 +615,9 @@ pre.literal-block {
 }
 
 code.highlight {
-    background-color: hsl(var(--km-colour-code-bg));
+    background-color: hsl(var(--km-color-code-bg));
     background-clip: padding-box;
-    border: 1px solid hsl(var(--km-colour-text-down-2) / 0.3);
+    border: 1px solid hsl(var(--km-color-text-down-2) / 0.3);
     border-radius: 0.25rem;
     padding: var(--km-space-0-5) var(--km-space-1);
     box-decoration-break: clone;
@@ -631,7 +631,7 @@ pre code {
 
 pre span.linenos {
     padding-right: var(--km-space-4);
-    color: hsl(var(--km-colour-secondary));
+    color: hsl(var(--km-color-secondary));
     user-select: none;
 }
 
@@ -644,34 +644,34 @@ pre span.linenos {
 }
 
 .highlight .gi {
-    background-color: hsl(var(--km-colour-diff-added-bg));
-    color: hsl(var(--km-colour-diff-added-fg));
+    background-color: hsl(var(--km-color-diff-added-bg));
+    color: hsl(var(--km-color-diff-added-fg));
 }
 
 .highlight .gd {
-    background-color: hsl(var(--km-colour-diff-removed-bg));
-    color: hsl(var(--km-colour-diff-removed-fg));
+    background-color: hsl(var(--km-color-diff-removed-bg));
+    color: hsl(var(--km-color-diff-removed-fg));
 }
 
 .highlight span.linenos:has(+ .gi) {
     background-image:
         linear-gradient(
-            hsl(var(--km-colour-diff-added-bg)),
-            hsl(var(--km-colour-diff-added-bg))
+            hsl(var(--km-color-diff-added-bg)),
+            hsl(var(--km-color-diff-added-bg))
         );
 }
 
 .highlight span.linenos:has(+ .gd) {
     background-image:
         linear-gradient(
-            hsl(var(--km-colour-diff-removed-bg)),
-            hsl(var(--km-colour-diff-removed-bg))
+            hsl(var(--km-color-diff-removed-bg)),
+            hsl(var(--km-color-diff-removed-bg))
         );
 }
 
 .guilabel,
 .menuselection {
-    background-color: hsl(var(--km-colour-menuselection-bg));
+    background-color: hsl(var(--km-color-menuselection-bg));
     border-radius: calc(var(--km-radius-normal) - 4px);
     font-weight: var(--km-weight-medium);
     padding: 1px 0.5rem;
@@ -679,11 +679,11 @@ pre span.linenos {
 
 /* Focus. A ring shows the place of the keyboard on a link or a control. */
 :focus-visible {
-    outline: 2px solid hsl(var(--km-colour-focus));
+    outline: 2px solid hsl(var(--km-color-focus));
 }
 
 :is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
-    outline: 2px solid hsl(var(--km-colour-focus));
+    outline: 2px solid hsl(var(--km-color-focus));
     outline-offset: 2px;
 }
 
@@ -767,7 +767,7 @@ with Kamiki.fade(element, axis) in its script.
     position: absolute;
     z-index: var(--km-layer-skip-link);
     padding: var(--km-space-4);
-    background-color: hsl(var(--km-colour-surface-baseline));
+    background-color: hsl(var(--km-color-surface-baseline));
     transform: translateX(-100%);
     opacity: 0;
     transition:
@@ -777,7 +777,7 @@ with Kamiki.fade(element, axis) in its script.
     &:focus {
         transform: translateX(0);
         opacity: 1;
-        outline: 2px solid hsl(var(--km-colour-focus));
+        outline: 2px solid hsl(var(--km-color-focus));
         outline-offset: 0.25rem;
     }
 }
@@ -818,7 +818,7 @@ with Kamiki.fade(element, axis) in its script.
         height: 8rem;
         pointer-events: none;
         background-image: linear-gradient(
-            hsl(var(--km-colour-surface-baseline)),
+            hsl(var(--km-color-surface-baseline)),
             transparent
         );
         backdrop-filter: blur(8px);
@@ -829,7 +829,7 @@ with Kamiki.fade(element, axis) in its script.
         &::before {
             height: 6rem;
             background-image: linear-gradient(
-                hsl(var(--km-colour-surface-baseline) / 0.75),
+                hsl(var(--km-color-surface-baseline) / 0.75),
                 transparent
             );
         }
@@ -888,7 +888,7 @@ with Kamiki.fade(element, axis) in its script.
     justify-content: center;
     flex: 0 0 auto;
     padding-inline: var(--km-space-2);
-    color: hsl(var(--km-colour-button-dark-fg));
+    color: hsl(var(--km-color-button-dark-fg));
     cursor: pointer;
     height: 2rem;
     width: 2rem;
@@ -897,12 +897,12 @@ with Kamiki.fade(element, axis) in its script.
 
     @media (hover: hover) {
         &:hover {
-            background-color: hsl(var(--km-colour-button-dark-bg-hover));
+            background-color: hsl(var(--km-color-button-dark-bg-hover));
         }
     }
 
     &:active {
-        background-color: hsl(var(--km-colour-button-dark-bg-active));
+        background-color: hsl(var(--km-color-button-dark-bg-active));
     }
 }
 
@@ -986,7 +986,7 @@ hover, on a click and with the arrow keys.
     font-size: var(--km-font-size-nav);
     font-weight: var(--km-weight-nav);
     --km-tracking: var(--km-tracking-small);
-    color: hsl(var(--km-colour-nav-fg));
+    color: hsl(var(--km-color-nav-fg));
     transition: color var(--km-motion-hover) var(--km-ease-hover);
 
     &:focus-visible {
@@ -1003,19 +1003,19 @@ hover, on a click and with the arrow keys.
     &:is(a) {
         @media (hover: hover) {
             &:hover {
-                color: hsl(var(--km-colour-nav-fg-hover));
+                color: hsl(var(--km-color-nav-fg-hover));
             }
         }
     }
 
     &:active,
     .km-header__section--open > & {
-        color: hsl(var(--km-colour-nav-fg-hover));
+        color: hsl(var(--km-color-nav-fg-hover));
     }
 }
 
 .km-header__trigger--current {
-    color: hsl(var(--km-colour-nav-fg-current));
+    color: hsl(var(--km-color-nav-fg-current));
 }
 
 .km-header__arrow {
@@ -1061,9 +1061,9 @@ hover, on a click and with the arrow keys.
             calc(100vw - 2rem)
         );
     padding: var(--km-space-2) var(--km-space-2);
-    border: 1px solid hsl(var(--km-colour-border));
+    border: 1px solid hsl(var(--km-color-border));
     border-radius: var(--km-radius-normal);
-    background-color: hsl(var(--km-colour-dropdown-bg));
+    background-color: hsl(var(--km-color-dropdown-bg));
     gap: var(--km-space-1);
     grid-auto-flow: column;
     grid-auto-columns: minmax(0, 1fr);
@@ -1084,7 +1084,7 @@ hover, on a click and with the arrow keys.
         align-items: baseline;
         padding: var(--km-space-2);
         border-radius: 0.5rem;
-        color: hsl(var(--km-colour-nav-fg));
+        color: hsl(var(--km-color-nav-fg));
         transition: color var(--km-motion-hover) var(--km-ease-hover);
         font-size: var(--km-font-size-down-2);
         --km-tracking: var(--km-tracking-small);
@@ -1096,19 +1096,19 @@ hover, on a click and with the arrow keys.
 
         @media (hover: hover) {
             &:hover {
-                color: hsl(var(--km-colour-title));
+                color: hsl(var(--km-color-title));
             }
 
             &:hover .km-header__tagline {
-                color: hsl(var(--km-colour-secondary));
+                color: hsl(var(--km-color-secondary));
             }
         }
 
         &:is(:focus-visible, :active) {
-            color: hsl(var(--km-colour-title));
+            color: hsl(var(--km-color-title));
 
             & .km-header__tagline {
-                color: hsl(var(--km-colour-secondary));
+                color: hsl(var(--km-color-secondary));
             }
         }
     }
@@ -1129,7 +1129,7 @@ hover, on a click and with the arrow keys.
 .km-header__tagline {
     grid-column: 1 / -1;
     margin-top: var(--km-space-1);
-    color: hsl(var(--km-colour-meta));
+    color: hsl(var(--km-color-meta));
     transition: color var(--km-motion-hover) var(--km-ease-hover);
     font-size: var(--km-font-size-down-2);
     line-height: 1.4;
@@ -1190,7 +1190,7 @@ target of the page.
     position: fixed;
     inset: 0;
     z-index: var(--km-layer-backdrop);
-    background-color: var(--km-colour-backdrop);
+    background-color: var(--km-color-backdrop);
     backdrop-filter: blur(var(--km-backdrop-blur));
     opacity: 0;
     visibility: hidden;
@@ -1224,8 +1224,8 @@ target of the page.
     padding: var(--km-space-4);
     font-size: var(--km-font-size-down-1);
     line-height: 1.625;
-    background-color: hsl(var(--km-colour-surface-baseline));
-    box-shadow: 0 8px 24px hsl(var(--km-colour-black) / 0.18);
+    background-color: hsl(var(--km-color-surface-baseline));
+    box-shadow: 0 8px 24px hsl(var(--km-color-black) / 0.18);
     overscroll-behavior: contain;
     visibility: hidden;
     transform: translateX(100%);
@@ -1251,7 +1251,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 .km-sidebar__link,
 .km-sidebar__button {
     border-radius: calc(var(--km-radius-normal) - 2px);
-    color: hsl(var(--km-colour-nav-fg));
+    color: hsl(var(--km-color-nav-fg));
     transition: color var(--km-motion-press) var(--km-ease-smooth);
 
     &:focus-visible {
@@ -1260,7 +1260,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 
     @media (hover: hover) {
         &:hover {
-            color: hsl(var(--km-colour-nav-fg-hover));
+            color: hsl(var(--km-color-nav-fg-hover));
         }
     }
 }
@@ -1286,7 +1286,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
     font-weight: var(--km-weight-h2);
     --km-tracking: var(--km-tracking-brand);
     margin-bottom: var(--km-space-2);
-    color: hsl(var(--km-colour-text-baseline));
+    color: hsl(var(--km-color-text-baseline));
 }
 
 .km-sidebar__scroll {
@@ -1306,7 +1306,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 .km-sidebar__nav {
     width: 100%;
     margin-bottom: var(--km-space-4);
-    color: hsl(var(--km-colour-nav-fg));
+    color: hsl(var(--km-color-nav-fg));
 }
 
 .km-sidebar__caption {
@@ -1317,7 +1317,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
     font-weight: var(--km-weight-medium);
     --km-tracking: var(--km-tracking-small);
     line-height: 1.25rem;
-    color: hsl(var(--km-colour-meta));
+    color: hsl(var(--km-color-meta));
     text-transform: uppercase;
 
     &:first-child {
@@ -1363,7 +1363,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 }
 
 .km-sidebar__link--current {
-    color: hsl(var(--km-colour-nav-fg-current));
+    color: hsl(var(--km-color-nav-fg-current));
 }
 
 .km-sidebar__buttons {
@@ -1394,11 +1394,11 @@ html:not(.km-document--scripted) .km-sidebar:target {
     .km-sidebar--open,
     html:not(.km-document--scripted) .km-sidebar:target {
         width: min(100%, 24rem);
-        border-left: 1px solid hsl(var(--km-colour-border));
+        border-left: 1px solid hsl(var(--km-color-border));
     }
 
     .km-sidebar__caption {
-        color: hsl(var(--km-colour-secondary));
+        color: hsl(var(--km-color-secondary));
     }
 
     .km-sidebar__title {
@@ -1500,9 +1500,9 @@ site. A link in it draws its line from right to left on hover. On a site of
 mode system it holds the mode switch, which needs the script. While the mode
 changes, no colour moves on its own.
 */
-.km-document--recolouring *,
-.km-document--recolouring *::before,
-.km-document--recolouring *::after {
+.km-document--recoloring *,
+.km-document--recoloring *::before,
+.km-document--recoloring *::after {
     transition: none !important;
 }
 
@@ -1556,7 +1556,7 @@ changes, no colour moves on its own.
     width: 1.5rem;
     height: 1.5rem;
     border-radius: var(--km-radius-round);
-    color: hsl(var(--km-colour-nav-fg));
+    color: hsl(var(--km-color-nav-fg));
     font-size: var(--km-font-size-down-2);
     cursor: pointer;
     transition:
@@ -1565,7 +1565,7 @@ changes, no colour moves on its own.
 
     @media (hover: hover) {
         &:hover {
-            color: hsl(var(--km-colour-nav-fg-hover));
+            color: hsl(var(--km-color-nav-fg-hover));
         }
     }
 
@@ -1575,7 +1575,7 @@ changes, no colour moves on its own.
     }
 
     &:focus-visible {
-        outline: 2px solid hsl(var(--km-colour-focus));
+        outline: 2px solid hsl(var(--km-color-focus));
         outline-offset: 2px;
     }
 }
@@ -1589,12 +1589,12 @@ changes, no colour moves on its own.
 }
 
 .km-footer__text {
-    color: hsl(var(--km-colour-meta));
+    color: hsl(var(--km-color-meta));
 
     & a {
-        --km-link-hue: var(--km-colour-link);
+        --km-link-hue: var(--km-color-link);
         --km-link-line: hsl(var(--km-link-hue));
-        color: hsl(var(--km-colour-text-baseline));
+        color: hsl(var(--km-color-text-baseline));
         text-decoration-line: none;
         background-image:
             linear-gradient(var(--km-link-line), var(--km-link-line)),
@@ -1622,7 +1622,7 @@ changes, no colour moves on its own.
         }
 
         &:active {
-            color: hsl(var(--km-colour-text-down-1));
+            color: hsl(var(--km-color-text-down-1));
         }
     }
 }

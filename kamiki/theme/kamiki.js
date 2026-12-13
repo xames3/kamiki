@@ -14,9 +14,9 @@ window.Kamiki, so a plugin reads them in its own script::
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
 
-A new colour mode sends km:colourmode on the document::
+A new colour mode sends km:colormode on the document::
 
-    document.addEventListener('km:colourmode', repaint);
+    document.addEventListener('km:colormode', repaint);
 */
 
 (() => {
@@ -57,8 +57,8 @@ A new colour mode sends km:colourmode on the document::
     const DRAG_COAST_MS = 120;
     const DRAG_FINISH_MIN_MS = 120;
     const CALM_TIMEOUT_MS = 1500;
-    const COLOUR_KEY = 'km-colour-mode';
-    const COLOUR_MODES = ['light', 'dark', 'system'];
+    const COLOR_KEY = 'km-color-mode';
+    const COLOR_MODES = ['light', 'dark', 'system'];
 
     /* Core. */
     function attempt(fn) {
@@ -750,67 +750,67 @@ A new colour mode sends km:colourmode on the document::
     }
 
     /* Colour modes. */
-    function colourMode() {
+    function colorMode() {
         const mode = root.getAttribute('data-km-mode');
-        return COLOUR_MODES.includes(mode) ? mode : 'dark';
+        return COLOR_MODES.includes(mode) ? mode : 'dark';
     }
 
-    function initColourModes() {
-        const group = document.querySelector('[data-km-colour-modes]');
-        const button = group?.querySelector('[data-km-colour-cycle]');
+    function initColorModes() {
+        const group = document.querySelector('[data-km-color-modes]');
+        const button = group?.querySelector('[data-km-color-cycle]');
         if (!button) return;
         const icons = Array.from(
-            group.querySelectorAll('[data-km-colour-mode]'),
+            group.querySelectorAll('[data-km-color-mode]'),
         );
         const { paint } = window.Kamiki;
 
         const show = (mode) => {
             icons.forEach((icon) => {
-                icon.hidden = icon.dataset.kmColourMode !== mode;
+                icon.hidden = icon.dataset.kmColorMode !== mode;
             });
             const shown = icons.find((icon) => !icon.hidden);
             const label = shown?.dataset.kmLabel ?? mode;
-            const name = `${button.dataset.kmColourName}: ${label}`;
+            const name = `${button.dataset.kmColorName}: ${label}`;
             button.setAttribute('aria-label', name);
             button.title = name;
         };
 
         const apply = (mode) => {
-            const held = !root.classList.contains('km-document--recolouring');
-            if (held) root.classList.add('km-document--recolouring');
+            const held = !root.classList.contains('km-document--recoloring');
+            if (held) root.classList.add('km-document--recoloring');
             root.setAttribute('data-km-mode', mode);
             paint(mode);
             show(mode);
-            document.dispatchEvent(new Event('km:colourmode'));
+            document.dispatchEvent(new Event('km:colormode'));
             if (held) {
                 requestAnimationFrame(() => requestAnimationFrame(() => (
-                    root.classList.remove('km-document--recolouring')
+                    root.classList.remove('km-document--recoloring')
                 )));
             }
         };
 
         button.addEventListener('click', () => {
-            const next = COLOUR_MODES[
-                (COLOUR_MODES.indexOf(colourMode()) + 1) % COLOUR_MODES.length
+            const next = COLOR_MODES[
+                (COLOR_MODES.indexOf(colorMode()) + 1) % COLOR_MODES.length
             ];
             apply(next);
-            attempt(() => window.localStorage.setItem(COLOUR_KEY, next));
+            attempt(() => window.localStorage.setItem(COLOR_KEY, next));
         });
 
         window.addEventListener('storage', (event) => {
-            if (event.key === COLOUR_KEY
-                && COLOUR_MODES.includes(event.newValue)) {
+            if (event.key === COLOR_KEY
+                && COLOR_MODES.includes(event.newValue)) {
                 apply(event.newValue);
             }
         });
 
         window.matchMedia('(prefers-color-scheme: light)')
             .addEventListener('change', () => {
-                if (colourMode() !== 'system') return;
-                document.dispatchEvent(new Event('km:colourmode'));
+                if (colorMode() !== 'system') return;
+                document.dispatchEvent(new Event('km:colormode'));
             });
 
-        show(colourMode());
+        show(colorMode());
     }
 
     window.Kamiki = {
@@ -833,7 +833,7 @@ A new colour mode sends km:colourmode on the document::
         initNavFit,
         initDropdowns,
         initSidebar,
-        initColourModes,
+        initColorModes,
     ]) {
         try {
             init();

@@ -305,16 +305,16 @@ The shell of each page.
                             {%- set km_labels = {"light": _("Light"), "dark": _("Dark"), "system": _("System")} %}
                             {%- set km_name = _("Colour mode") ~ ": " ~ km_labels.system %}
                             <div class="km-footer__modes"
-                                 data-km-colour-modes>
+                                 data-km-color-modes>
                                 <button type="button"
                                         class="km-footer__mode"
-                                        data-km-colour-cycle
-                                        data-km-colour-name="{{ _('Colour mode') }}"
+                                        data-km-color-cycle
+                                        data-km-color-name="{{ _('Colour mode') }}"
                                         aria-label="{{ km_name }}"
                                         title="{{ km_name }}">
                                     {%- for km_choice in ["light", "dark", "system"] %}
                                         <span class="km-footer__mode-icon"
-                                              data-km-colour-mode="{{ km_choice }}"
+                                              data-km-color-mode="{{ km_choice }}"
                                               data-km-label="{{ km_labels[km_choice] }}"
                                               {{ "hidden" if km_choice != "system" }}>
                                             {{- km_glyph(kamiki.appearance.icons[km_choice]) -}}

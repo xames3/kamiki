@@ -1157,8 +1157,9 @@ hover, on a click and with the arrow keys.
 }
 
 /*
-A pair of logos shows the image of the colour mode. The script inverts one
-logo of a single colour that would not show on the page.
+A pair of logos shows the image of the colour mode: in mode system, the image
+of the scheme of the device. The script inverts one logo of a single colour
+that would not show on the page: black in dark, white in light.
 */
 .km-logo {
     height: var(--km-logo-size, 2rem);
@@ -1167,8 +1168,21 @@ logo of a single colour that would not show on the page.
     margin-right: var(--km-space-2);
 }
 
-:root:not([data-km-mode="light"], [data-km-mode="system"]) .km-logo--light {
+:root:not([data-km-mode="light"], [data-km-mode="system"]) .km-logo--light,
+:root[data-km-mode="light"] .km-logo--dark {
     display: none;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] .km-logo--dark {
+        display: none;
+    }
+}
+
+@media (prefers-color-scheme: dark) {
+    :root[data-km-mode="system"] .km-logo--light {
+        display: none;
+    }
 }
 
 .km-logo--invert {

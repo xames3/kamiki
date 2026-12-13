@@ -82,6 +82,14 @@ A new colour mode sends km:colormode on the document::
         return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
+    function isLightMode() {
+        const mode = root.getAttribute('data-km-mode');
+        return mode === 'light' || (
+            mode === 'system'
+            && window.matchMedia('(prefers-color-scheme: light)').matches
+        );
+    }
+
     let timeProbe = null;
 
     function durationMs(name) {
@@ -353,29 +361,43 @@ A new colour mode sends km:colormode on the document::
                 .getImageData(0, 0, canvas.width, canvas.height);
             let opaque = 0;
             let black = 0;
+            let white = 0;
             for (let i = 0; i < data.length; i += 4) {
                 if (data[i + 3] < 32) continue;
                 opaque += 1;
                 if (Math.max(data[i], data[i + 1], data[i + 2]) < 64) {
                     black += 1;
+                } else if (Math.min(data[i], data[i + 1], data[i + 2]) > 191) {
+                    white += 1;
                 }
             }
-            return opaque && black / opaque >= SOLID_RATIO ? 'black' : '';
+            if (!opaque) return '';
+            if (black / opaque >= SOLID_RATIO) return 'black';
+            return white / opaque >= SOLID_RATIO ? 'white' : '';
         };
 
-        document.querySelectorAll('.km-logo--single').forEach((image) => {
+        const logos = document.querySelectorAll('.km-logo--single');
+        const verdicts = new Map();
+        const paint = () => {
+            const hidden = isLightMode() ? 'white' : 'black';
+            logos.forEach((image) => {
+                const verdict = verdicts.get(image.currentSrc || image.src);
+                image.classList.toggle('km-logo--invert', verdict === hidden);
+            });
+        };
+
+        logos.forEach((image) => {
             const check = () => {
-                let verdict = '';
-                try {
-                    verdict = tone(image);
-                } catch {
-                    verdict = '';
+                const key = image.currentSrc || image.src;
+                if (!verdicts.has(key)) {
+                    verdicts.set(key, attempt(() => tone(image)) ?? '');
                 }
-                image.classList.toggle('km-logo--invert', verdict === 'black');
+                paint();
             };
             if (image.complete) check();
             else image.addEventListener('load', check, { once: true });
         });
+        if (logos.length) document.addEventListener('km:colormode', paint);
     }
 
     /* Nav. */
@@ -804,13 +826,16 @@ A new colour mode sends km:colormode on the document::
             }
         });
 
+        show(colorMode());
+    }
+
+    function initDeviceScheme() {
+        if (colorMode() !== 'system') return;
         window.matchMedia('(prefers-color-scheme: light)')
             .addEventListener('change', () => {
                 if (colorMode() !== 'system') return;
                 document.dispatchEvent(new Event('km:colormode'));
             });
-
-        show(colorMode());
     }
 
     window.Kamiki = {
@@ -821,6 +846,7 @@ A new colour mode sends km:colormode on the document::
         fade,
         glideTo,
         headerHeight,
+        isLightMode,
         isModifiedClick,
         motion: { ease: motionEasing, ms: motionMs },
         prefersReducedMotion,
@@ -834,6 +860,7 @@ A new colour mode sends km:colormode on the document::
         initDropdowns,
         initSidebar,
         initColorModes,
+        initDeviceScheme,
     ]) {
         try {
             init();

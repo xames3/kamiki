@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 14 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -35,10 +35,11 @@ A file `head.js` goes in the head of each page, at the place that
 Templates read the head scripts as `kamiki.head`. A template next to
 the module with the name of a place goes in that place of each page:
 `head.html.jinja` in the head, `header.html.jinja` at the end of the
-header and `sidebar.html.jinja` below the title of the sidebar.
-Templates read them as `kamiki.parts.head`, `kamiki.parts.header` and
-`kamiki.parts.sidebar`. A plugin that is off adds no CSS, no JS and
-no part.
+header, `sidebar.html.jinja` below the title of the sidebar and
+`eyebrow.html.jinja` in the line above the title of a page. Templates
+read them as `kamiki.parts.head`, `kamiki.parts.header`,
+`kamiki.parts.sidebar` and `kamiki.parts.eyebrow`. A plugin that is
+off adds no CSS, no JS and no part.
 """
 
 import contextlib
@@ -68,7 +69,7 @@ if t.TYPE_CHECKING:
 
 STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = "head.js"
-PLACES: t.Final[tuple[str, ...]] = ("head", "header", "sidebar")
+PLACES: t.Final[tuple[str, ...]] = ("head", "header", "sidebar", "eyebrow")
 SUFFIXES: t.Final[tuple[str, ...]] = (".css", ".js")
 BROWSERS: t.Final[tuple[str, ...]] = (
     "chrome >= 120",

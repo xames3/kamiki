@@ -1,0 +1,73 @@
+/*
+Kamiki Breadcrumbs
+==================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The trail in the eyebrow of a page. The first item keeps its full text. Each
+later item that does not fit ends in three dots, and the long items share the
+free room equally, so a short item keeps its full text. On a phone only the
+page above shows, with no arrow.
+*/
+
+.km-breadcrumbs {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.km-breadcrumbs__list {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-2);
+    min-width: 0;
+}
+
+.km-breadcrumbs__item {
+    display: flex;
+    flex: 1 1 0;
+    align-items: center;
+    gap: var(--km-space-2);
+    min-width: 0;
+    max-width: max-content;
+
+    & > i {
+        flex: none;
+        font-size: 0.625rem;
+        color: hsl(var(--km-color-nav-fg));
+    }
+}
+
+.km-breadcrumbs--lead .km-breadcrumbs__item:first-child {
+    flex: none;
+}
+
+.km-breadcrumbs__link,
+.km-breadcrumbs__current {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: "...";
+}
+
+.km-breadcrumbs__link {
+    color: hsl(var(--km-color-nav-fg));
+    transition: color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            color: hsl(var(--km-color-nav-fg-hover));
+        }
+    }
+}
+
+.km-breadcrumbs__current {
+    color: hsl(var(--km-color-text-baseline));
+}
+
+@media (width < 768px) {
+    .km-breadcrumbs__item:not(:nth-last-child(2)),
+    .km-breadcrumbs__item > i {
+        display: none;
+    }
+}

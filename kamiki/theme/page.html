@@ -1,0 +1,48 @@
+{#
+Kamiki Page
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The page of each document. The eyebrow above the title gives the day
+of the last change, the section and the trail of the page, in this
+order. The day and the trail are parts of their plugins, so a plugin
+that is off adds nothing.
+#}
+{%- extends "layout.html" %}
+{%- block body %}
+    <div class="km-page">
+        {%- block km_eyebrow %}
+            {%- set km_parts = kamiki.parts.eyebrow %}
+            {%- set km_date -%}
+                {%- if "last_updated/eyebrow.html.jinja" in km_parts %}
+                    {%- include "last_updated/eyebrow.html.jinja" %}
+                {%- endif -%}
+            {%- endset %}
+            {%- set km_trail -%}
+                {%- if "breadcrumbs/eyebrow.html.jinja" in km_parts %}
+                    {%- include "breadcrumbs/eyebrow.html.jinja" %}
+                {%- endif -%}
+            {%- endset %}
+            {%- set km_date = km_date|trim %}
+            {%- set km_trail = km_trail|trim %}
+            {%- set km_section = kamiki.page.section %}
+            {%- if km_date or km_section or km_trail %}
+                <div class="km-page__eyebrow{{ ' km-page__eyebrow--trail' if km_trail }}">
+                    {{- km_date }}
+                    {%- if km_date and (km_section or km_trail) %}
+                        <span class="km-page__dot"
+                              aria-hidden="true">{{ "&middot;"|safe }}</span>
+                    {%- endif %}
+                    {%- if km_section %}
+                        <span class="km-page__section">{{ km_section }}</span>
+                    {%- endif %}
+                    {{- km_trail }}
+                </div>
+            {%- endif %}
+        {%- endblock km_eyebrow %}
+        {{ body }}
+    </div>
+{%- endblock body %}

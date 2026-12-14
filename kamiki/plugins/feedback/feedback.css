@@ -1,0 +1,116 @@
+/*
+Kamiki Feedback
+===============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The feedback box after the content of a page: a title, a text and a round
+button. With split, the title and the button share one row from 768 px.
+*/
+
+:root {
+    --km-color-feedback__button-bg: var(--km-color-text-baseline);
+    --km-color-feedback__button-bg-hover: var(--km-color-text-down-1);
+    --km-color-feedback__button-bg-active: var(--km-color-text-down-3);
+    --km-color-feedback__button-fg: var(--km-color-surface-baseline);
+}
+
+.km-feedback {
+    display: flex;
+    flex-direction: column;
+    margin-top: var(--km-space-16);
+    padding-top: var(--km-space-12);
+}
+
+.km-feedback__head {
+    display: contents;
+}
+
+.km-feedback__title {
+    margin: 0;
+    font-size: var(--km-font-size-up-4);
+    font-weight: var(--km-weight-h2);
+    line-height: 2.25rem;
+    --km-tracking: var(--km-tracking-h2);
+    color: hsl(var(--km-color-title));
+
+    @media (width >= 640px) {
+        font-size: var(--km-font-size-up-5);
+        line-height: 2.5rem;
+    }
+}
+
+.km-feedback__description {
+    order: 1;
+    width: 95%;
+    margin: var(--km-space-2-5) 0 var(--km-space-4);
+    font-size: var(--km-font-size-baseline);
+    font-weight: var(--km-weight-body);
+    line-height: 1.625;
+    --km-tracking: var(--km-tracking-body);
+    color: hsl(var(--km-color-secondary));
+}
+
+.km-feedback__button {
+    display: flex;
+    order: 2;
+    align-items: center;
+    gap: var(--km-glyph-gap);
+    max-width: fit-content;
+    padding: calc(var(--km-space-2) + 2px) calc(var(--km-space-4) + 2px);
+    font-size: var(--km-font-size-down-1);
+    font-weight: var(--km-weight-button);
+    border-radius: var(--km-radius-round);
+    background-color: hsl(var(--km-color-feedback__button-bg));
+    color: hsl(var(--km-color-feedback__button-fg));
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-color-feedback__button-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-color-feedback__button-bg-active));
+    }
+
+    & > i {
+        line-height: 1;
+    }
+}
+
+@media (width < 768px) {
+    .km-feedback {
+        margin-top: var(--km-space-12);
+    }
+
+    .km-feedback__description {
+        width: 100%;
+    }
+}
+
+@media (width >= 768px) {
+    .km-feedback--split .km-feedback__head {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: var(--km-space-6);
+
+        & .km-feedback__title {
+            flex: 1;
+            min-width: 0;
+        }
+
+        & .km-feedback__button {
+            flex: none;
+            white-space: nowrap;
+        }
+    }
+
+    .km-feedback--split .km-feedback__description {
+        margin-bottom: 0;
+    }
+}

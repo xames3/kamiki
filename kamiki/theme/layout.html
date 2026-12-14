@@ -275,6 +275,9 @@ The shell of each page.
                                     {%- endtrans -%}
                                 </p>
                             {%- endif %}
+                            {%- for km_part in kamiki.parts.footer %}
+                                {%- include km_part %}
+                            {%- endfor %}
                             {%- set km_license = kamiki.site.license %}
                             {%- if km_license.name %}
                                 {%- set km_terms -%}

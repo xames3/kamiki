@@ -21,6 +21,23 @@ msgstr ""
 msgid "Breadcrumbs"
 msgstr ""
 
+#, python-format
+msgid "Styled with the %(km_theme)s theme."
+msgstr ""
+
+#, python-format
+msgid "Feedback about %s"
+msgstr ""
+
+msgid "Feedback"
+msgstr ""
+
+msgid "Submit"
+msgstr ""
+
+msgid "Tell us how this page can be improved."
+msgstr ""
+
 msgid "Last updated on"
 msgstr ""
 

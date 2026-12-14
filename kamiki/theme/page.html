@@ -9,7 +9,8 @@ Last updated on: 14 December 2026
 The page of each document. The eyebrow above the title gives the day
 of the last change, the section and the trail of the page, in this
 order. The day and the trail are parts of their plugins, so a plugin
-that is off adds nothing.
+that is off adds nothing. The parts of `kamiki.parts.after`, for
+example the feedback box, come after the content.
 #}
 {%- extends "layout.html" %}
 {%- block body %}
@@ -44,5 +45,8 @@ that is off adds nothing.
             {%- endif %}
         {%- endblock km_eyebrow %}
         {{ body }}
+        {%- for km_part in kamiki.parts.after %}
+            {%- include km_part %}
+        {%- endfor %}
     </div>
 {%- endblock body %}

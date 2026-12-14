@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 11 December 2026
+Last updated on: 14 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -24,6 +24,7 @@ instance. A contract gives its default only when the instance has no
 value, so a read of a value is a plain attribute lookup.
 """
 
+import datetime as dt
 import math
 import os.path as p
 import re
@@ -136,6 +137,49 @@ EMAIL: t.Final[re.Pattern[str]] = re.compile(
 FILE: t.Final[re.Pattern[str]] = re.compile(
     r"(?!(?:.*/)?\.\.(?:/|$))[\w.+-][\w./+-]*"
 )
+DATE_FORMAT: t.Final[str] = "%d %b %Y"
+DIRECTIVE: t.Final[re.Pattern[str]] = re.compile(r"%(-?.)")
+DATE_PARTS: t.Final[dict[str, str]] = {
+    "d": r"(?P<day>[0-9]{1,2})",
+    "-d": r"(?P<day>[0-9]{1,2})",
+    "m": r"(?P<month>[0-9]{1,2})",
+    "-m": r"(?P<month>[0-9]{1,2})",
+    "b": r"(?P<month_abbr>[a-z]{3})",
+    "B": r"(?P<month_name>[a-z]+)",
+    "y": r"(?P<short_year>[0-9]{2})",
+    "Y": r"(?P<year>[0-9]{4})",
+    "j": r"(?P<year_day>[0-9]{1,3})",
+    "-j": r"(?P<year_day>[0-9]{1,3})",
+    "a": r"(?P<weekday_abbr>[a-z]{3})",
+    "A": r"(?P<weekday_name>[a-z]+)",
+    "%": "%",
+}
+MONTH: t.Final[frozenset[str]] = frozenset(("m", "b", "B"))
+MONTHS: t.Final[tuple[str, ...]] = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+WEEKDAYS: t.Final[tuple[str, ...]] = (
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+)
+SAMPLE: t.Final[dt.date] = dt.date(2026, 3, 2)
+CENTURY: t.Final[int] = 69
 
 
 class ItemError(ValueError):
@@ -932,6 +976,146 @@ class Path(Contract):
     def parse(self, text: str | None) -> str:
         """Read the name."""
         return self.check((text or "").strip(), str)
+
+
+class Date(Contract):
+    """A day of the calendar, in the date format of the site.
+
+    The names of the months and the days are in English, in each
+    language of the site::
+
+        class Page(Config):
+            updated = Date(config=False, metadata=True)
+
+        :km-page-updated: 02 Mar 2026
+
+    :param keywords: The rules of all contracts.
+    :cvar format: The date format of the site, for example `%d %b %Y`.
+        The machinery sets it one time for each build.
+    """
+
+    format: t.ClassVar[str] = DATE_FORMAT
+
+    def check(self, value: t.Any, form: Form = repr) -> dt.date:
+        """Read a date of Python, without a time."""
+        if type(value) is not dt.date:
+            raise TypeError(
+                "expected a date such as datetime.date(2026, 3, 2), got"
+                f" {form(value)} instead"
+            )
+        return value
+
+    def parse(self, text: str | None) -> dt.date:
+        """Read the date in the date format of the site."""
+        return read_date(text or "", self.format)
+
+
+def date_pattern(form: str) -> re.Pattern[str]:
+    """Return the pattern of a date format.
+
+    :param form: The format, for example `%d %b %Y`.
+    :return: The pattern, with a group for each directive.
+    :raises ValueError: For a directive that is not of a date, a
+        directive two times, or a format without a year, a month and a
+        day.
+    """
+    pieces = []
+    for number, piece in enumerate(DIRECTIVE.split(form)):
+        if number % 2 == 0:
+            pieces.append(re.escape(piece))
+        elif piece not in DATE_PARTS:
+            raise ValueError(
+                "expected a directive of a date such as %d, %b or %Y, got"
+                f" %{piece} instead"
+            )
+        else:
+            pieces.append(DATE_PARTS[piece])
+    said = {piece.lstrip("-") for piece in DIRECTIVE.findall(form)}
+    if not (
+        said & {"Y", "y"} and ("j" in said or ("d" in said and said & MONTH))
+    ):
+        raise ValueError(
+            "expected a date format with a day, a month and a year such as"
+            f" %d %b %Y, got {form} instead"
+        )
+    try:
+        return re.compile("".join(pieces), re.IGNORECASE)
+    except re.error:
+        raise ValueError(
+            f"expected a date format with each directive once, got {form}"
+            " instead"
+        ) from None
+
+
+def read_date(text: str, form: str) -> dt.date:
+    """Read a date in a date format.
+
+    :param text: The date, for example `02 Mar 2026`.
+    :param form: The format, for example `%d %b %Y`.
+    :return: The date.
+    :raises ValueError: For a text that does not follow the format, or
+        that is not a day of the calendar.
+    """
+    refusal = (
+        f"expected a date such as {english(SAMPLE, form)}, got"
+        f" {text or 'none'} instead"
+    )
+    if not (found := date_pattern(form).fullmatch(text.strip())):
+        raise ValueError(refusal)
+    parts = {key: value for key, value in found.groupdict().items() if value}
+    names = [name.lower() for name in MONTHS]
+    year = int(parts.get("year") or 0)
+    if "short_year" in parts:
+        short = int(parts["short_year"])
+        year = short + (2000 if short < CENTURY else 1900)
+    month = int(parts.get("month") or 0)
+    for key, size in (("month_name", None), ("month_abbr", 3)):
+        if name := parts.get(key, "").lower():
+            known = [each[:size] for each in names]
+            month = known.index(name) + 1 if name in known else -1
+    try:
+        if "year_day" in parts:
+            day = dt.date(year, 1, 1) + dt.timedelta(
+                int(parts["year_day"]) - 1
+            )
+        else:
+            day = dt.date(year, month, int(parts["day"]))
+    except ValueError, OverflowError:
+        raise ValueError(refusal) from None
+    weekday = WEEKDAYS[day.weekday()].lower()
+    if (
+        day.year != year
+        or (month and month != day.month)
+        or parts.get("weekday_name", weekday).lower() != weekday
+        or parts.get("weekday_abbr", weekday[:3]).lower() != weekday[:3]
+    ):
+        raise ValueError(refusal)
+    return day
+
+
+def english(day: dt.date, form: str) -> str:
+    """Write a date in a date format, in English.
+
+    :param day: The date.
+    :param form: The format, for example `%d %b %Y`.
+    :return: The date, for example `02 Mar 2026`.
+    """
+    values = {
+        "d": f"{day.day:02}",
+        "-d": str(day.day),
+        "m": f"{day.month:02}",
+        "-m": str(day.month),
+        "b": MONTHS[day.month - 1][:3],
+        "B": MONTHS[day.month - 1],
+        "y": f"{day.year % 100:02}",
+        "Y": str(day.year),
+        "j": f"{day.timetuple().tm_yday:03}",
+        "-j": str(day.timetuple().tm_yday),
+        "a": WEEKDAYS[day.weekday()][:3],
+        "A": WEEKDAYS[day.weekday()],
+        "%": "%",
+    }
+    return DIRECTIVE.sub(lambda found: values[found[1]], form)
 
 
 class Icon(Contract):

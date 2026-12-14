@@ -4,7 +4,7 @@ Kamiki Toctree
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 12 December 2026
+Last updated on: 14 December 2026
 
 The top nav and the sidebar, read from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
@@ -37,6 +37,7 @@ if t.TYPE_CHECKING:
     from sphinx.builders.html import StandaloneHTMLBuilder
 
 LINE: t.Final[str] = "km-nav-tagline"
+SECTIONS: t.Final[str] = "kamiki_sections"
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -213,3 +214,47 @@ def sections(
         )
 
     return tuple(link(entry, opened=not entry.target) for entry in found)
+
+
+def section_of(app: Sphinx, pagename: str) -> markupsafe.Markup:
+    """Return the section of a page: the caption of its toctree.
+
+    The section is the caption of the toctree of the root page that
+    lists the page, or the top page above it. The machinery reads the
+    sections one time for each build.
+
+    :param app: The Sphinx application.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
+    :return: The caption as HTML, or nothing for the root page, a page
+        in a toctree without a caption and a page in no toctree.
+    """
+    found = vars(app.builder).get(SECTIONS)
+    if found is None:
+        found = vars(app.builder)[SECTIONS] = sections_of(app)
+    return found.get(pagename, markupsafe.Markup())
+
+
+def sections_of(app: Sphinx) -> dict[str, markupsafe.Markup]:
+    """Return the section of each page that has one.
+
+    :param app: The Sphinx application.
+    :return: The caption of each page, by its name.
+    """
+    root = app.config.root_doc
+    captions: dict[str, markupsafe.Markup] = {}
+    for tree in app.env.get_doctree(root).findall(addnodes.toctree):
+        if caption := tree.get("caption"):
+            for name in tree["includefiles"]:
+                captions.setdefault(name, markupsafe.escape(caption))
+    relations = app.env.collect_relations()
+    found: dict[str, markupsafe.Markup] = {}
+    for name in relations:
+        top, seen = name, {name}
+        while (parent := relations[top][0]) and parent != root:
+            if parent in seen or parent not in relations:
+                break
+            top = parent
+            seen.add(top)
+        if parent == root and top in captions:
+            found[name] = captions[top]
+    return found

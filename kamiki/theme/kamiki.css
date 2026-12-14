@@ -4,12 +4,12 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 13 December 2026
+Last updated on: 14 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, fade, shell, header, nav, logo, sidebar, footer
-and reveal. A site and a plugin read the tokens in their own CSS::
+motion, reset, base, focus, fade, shell, header, nav, logo, sidebar, eyebrow,
+footer and reveal. A site and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -1509,9 +1509,45 @@ html:not(.km-document--scripted) .km-sidebar:target {
 }
 
 /*
-The footer ends each page with the copyright, the dates and the licence of the
-site. A link in it draws its line from right to left on hover. On a site of
-mode system it holds the mode switch, which needs the script. While the mode
+The eyebrow is one line above the title of a page: the day of the last change,
+the section and the trail. The first item keeps its full text. On a phone the
+line shows only the day and the page above, else the section.
+*/
+.km-page__eyebrow {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-2);
+    min-width: 0;
+    margin: 0 0 var(--km-space-2);
+    font-size: var(--km-font-size-down-2);
+    line-height: 1.625;
+    --km-tracking: var(--km-tracking-small);
+    color: hsl(var(--km-color-meta));
+    white-space: nowrap;
+}
+
+.km-page__date,
+.km-page__dot {
+    flex: none;
+}
+
+.km-page__section {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: "...";
+}
+
+@media (width < 768px) {
+    .km-page__eyebrow--trail .km-page__section {
+        display: none;
+    }
+}
+
+/*
+The footer ends each page with the copyright and the licence of the site. A
+link in it draws its line from right to left on hover. On a site of mode
+system it holds the mode switch, which needs the script. While the mode
 changes, no colour moves on its own.
 */
 .km-document--recoloring *,

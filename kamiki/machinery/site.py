@@ -73,6 +73,7 @@ from kamiki.machinery.events import on
 from kamiki.machinery.icons import Icons
 
 if t.TYPE_CHECKING:
+    import markupsafe
     from sphinx.application import Sphinx
     from sphinx.builders.html import StandaloneHTMLBuilder
     from sphinx.config import Config as SphinxConfig
@@ -596,6 +597,15 @@ class Page(Config):
             return tidy(self.description)
         text = found.get(Tagline.spec.fields["text"]) or lead(doctree)
         return clipped(tidy(text), LONGEST) or tidy(self.description or "")
+
+    @property
+    def section(self) -> markupsafe.Markup:
+        """Return the section of the page for the line above the title.
+
+        It is the caption of the toctree of the root page that lists
+        the page, or the top page above it, else nothing.
+        """
+        return toctree.section_of(self._app, self.pagename)
 
     @property
     def author(self) -> str:

@@ -1,0 +1,36 @@
+{#
+Kamiki Breadcrumbs
+==================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The trail of the page after its section: each page above it, then the
+page itself. `>>` comes after the first item and `>` after each later
+item. A page with no page above it has no trail.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- if parents and not kamiki.breadcrumbs.hide -%}
+    {%- set km_icons = kamiki.breadcrumbs.icons %}
+    {%- set km_lead = not kamiki.page.section %}
+    <nav class="km-breadcrumbs{{ ' km-breadcrumbs--lead' if km_lead }}"
+         aria-label="{{ _('Breadcrumbs') }}">
+        <ol class="km-breadcrumbs__list">
+            {%- for km_parent in parents %}
+                <li class="km-breadcrumbs__item">
+                    {%- if not (km_lead and loop.first) %}
+                        {{ km_glyph(km_icons.first if loop.first or (km_lead and loop.index == 2) else km_icons.next) }}
+                    {%- endif %}
+                    <a href="{{ km_parent.link|e }}"
+                       class="km-breadcrumbs__link">{{ km_parent.title }}</a>
+                </li>
+            {%- endfor %}
+            <li class="km-breadcrumbs__item km-breadcrumbs__item--current">
+                {{ km_glyph(km_icons.first if km_lead and parents|length == 1 else km_icons.next) }}
+                <span class="km-breadcrumbs__current"
+                      aria-current="page">{{ title|striptags|e }}</span>
+            </li>
+        </ol>
+    </nav>
+{%- endif %}

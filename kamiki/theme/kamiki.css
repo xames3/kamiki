@@ -8,8 +8,8 @@ Last updated on: 13 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, fade, shell, header, nav, logo, sidebar and
-footer. A site and a plugin read the tokens in their own CSS::
+motion, reset, base, focus, fade, shell, header, nav, logo, sidebar, footer
+and reveal. A site and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -1651,5 +1651,69 @@ changes, no colour moves on its own.
         flex-wrap: wrap;
         text-align: left;
         gap: 0 var(--km-space-1);
+    }
+}
+
+/*
+A new colour mode spreads from the mode switch: the old page stays on top and a
+hole with a soft edge grows in it (the script sets its size and its place), so
+the new page shows through. With reduced motion the colours fade instead.
+*/
+.km-document--fading,
+.km-document--fading *,
+.km-document--fading *::before,
+.km-document--fading *::after {
+    transition:
+        color var(--km-motion-press) var(--km-ease-smooth),
+        background-color var(--km-motion-press) var(--km-ease-smooth),
+        border-color var(--km-motion-press) var(--km-ease-smooth),
+        outline-color var(--km-motion-press) var(--km-ease-smooth),
+        fill var(--km-motion-press) var(--km-ease-smooth),
+        stroke var(--km-motion-press) var(--km-ease-smooth) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .km-document--revealing::view-transition-old(root),
+    .km-document--revealing::view-transition-new(root) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+
+    .km-document--revealing::view-transition-new(root) {
+        z-index: 0;
+    }
+
+    .km-document--revealing::view-transition-old(root) {
+        z-index: 1;
+        opacity: 1;
+        mask-image:
+            linear-gradient(#000, #000),
+            radial-gradient(
+                circle closest-side,
+                #000 calc(100% - var(--km-reveal-feather, 400px) * 1),
+                rgb(0 0 0 / 0.956)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.9),
+                rgb(0 0 0 / 0.835)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.8),
+                rgb(0 0 0 / 0.667)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.7),
+                rgb(0 0 0 / 0.487)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.6),
+                rgb(0 0 0 / 0.325)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.5),
+                rgb(0 0 0 / 0.198)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.4),
+                rgb(0 0 0 / 0.11)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.3),
+                rgb(0 0 0 / 0.056)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.2),
+                rgb(0 0 0 / 0.026)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.1),
+                transparent 100%
+            );
+        mask-repeat: no-repeat;
+        mask-size: 100% 100%, 0 0;
+        mask-position: 0 0, 0 0;
+        mask-composite: exclude;
     }
 }

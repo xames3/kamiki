@@ -59,6 +59,11 @@ A new colour mode sends km:colormode on the document::
     const CALM_TIMEOUT_MS = 1500;
     const COLOR_KEY = 'km-color-mode';
     const COLOR_MODES = ['light', 'dark', 'system'];
+    const REVEAL_FEATHER_SHARE = 0.5;
+    const REVEAL_FEATHER_MIN_PX = 280;
+    const REVEAL_FEATHER_MAX_PX = 900;
+    const REVEAL_STRETCH = 2.2;
+    const REVEAL_HIDDEN_SHARE = 0.035;
 
     /* Core. */
     function attempt(fn) {
@@ -138,17 +143,18 @@ A new colour mode sends km:colormode on the document::
         return 1 - springAt(spring, time).left;
     }
 
-    function springEasing(spring) {
+    function springEasing(spring, until = 1) {
         if (!SPRING_LINEAR) {
             return getComputedStyle(root)
                 .getPropertyValue('--km-ease-smooth').trim();
         }
-        const settled = springProgressAt(spring, spring.settleMs);
+        const span = spring.settleMs * until;
+        const settled = springProgressAt(spring, span);
         const samples = [];
         for (let i = 0; i <= SPRING_POINTS; i += 1) {
             samples.push(springProgressAt(
                 spring,
-                (spring.settleMs * i) / SPRING_POINTS,
+                (span * i) / SPRING_POINTS,
             ) / settled);
         }
         samples[0] = 0;
@@ -168,8 +174,20 @@ A new colour mode sends km:colormode on the document::
         };
     }
 
-    function motionEasing(settleMs) {
-        return springEasing(makeSpring(Math.max(1, settleMs)));
+    function motionEasing(settleMs, until = 1) {
+        return springEasing(makeSpring(Math.max(1, settleMs)), until);
+    }
+
+    function motionWhen(settleMs, progress) {
+        const curve = motionCurve(settleMs);
+        let low = 0;
+        let high = 1;
+        for (let i = 0; i < 40; i += 1) {
+            const middle = (low + high) / 2;
+            if (curve(middle) < progress) low = middle;
+            else high = middle;
+        }
+        return high;
     }
 
     function motionMs(name) {
@@ -797,8 +815,9 @@ A new colour mode sends km:colormode on the document::
             button.title = name;
         };
 
-        const apply = (mode) => {
-            const held = !root.classList.contains('km-document--recoloring');
+        const apply = (mode, still = true) => {
+            const held = still
+                && !root.classList.contains('km-document--recoloring');
             if (held) root.classList.add('km-document--recoloring');
             root.setAttribute('data-km-mode', mode);
             paint(mode);
@@ -811,11 +830,83 @@ A new colour mode sends km:colormode on the document::
             }
         };
 
-        button.addEventListener('click', () => {
+        let turns = 0;
+        const fadeTo = (mode) => {
+            const turn = ++turns;
+            root.classList.add('km-document--fading');
+            apply(mode, false);
+            window.setTimeout(() => requestAnimationFrame(() => {
+                if (turn === turns) {
+                    root.classList.remove('km-document--fading');
+                }
+            }), motionMs('press'));
+        };
+
+        const feather = (reach) => Math.round(clamp(
+            reach * REVEAL_FEATHER_SHARE,
+            REVEAL_FEATHER_MIN_PX,
+            REVEAL_FEATHER_MAX_PX,
+        ));
+        const reveal = (mode, event) => {
+            if (prefersReducedMotion()) {
+                fadeTo(mode);
+                return;
+            }
+            if (!document.startViewTransition) {
+                apply(mode);
+                return;
+            }
+            const turn = ++turns;
+            const spot = button.getBoundingClientRect();
+            const keyed = event.detail === 0;
+            const x = keyed ? spot.left + spot.width / 2 : event.clientX;
+            const y = keyed ? spot.top + spot.height / 2 : event.clientY;
+            const reach = Math.hypot(
+                Math.max(x, window.innerWidth - x),
+                Math.max(y, window.innerHeight - y),
+            );
+            const soft = feather(reach);
+            const across = 2 * (reach + soft);
+            const total = motionMs('content') * REVEAL_STRETCH;
+            const cut = motionWhen(
+                total,
+                1 - (soft * REVEAL_HIDDEN_SHARE) / (reach + soft / 2),
+            );
+            const end = soft + (across - soft) * motionCurve(total)(cut);
+            root.style.setProperty('--km-reveal-feather', `${soft}px`);
+            root.classList.add('km-document--revealing');
+            const change = document.startViewTransition(() => apply(mode));
+            change.ready.then(() => root.animate(
+                {
+                    maskSize: [
+                        `100% 100%, ${soft}px ${soft}px`,
+                        `100% 100%, ${end}px ${end}px`,
+                    ],
+                    maskPosition: [
+                        `0px 0px, ${x - soft / 2}px ${y - soft / 2}px`,
+                        `0px 0px, ${x - end / 2}px ${y - end / 2}px`,
+                    ],
+                },
+                {
+                    duration: total * cut,
+                    easing: motionEasing(total, cut),
+                    fill: 'forwards',
+                    pseudoElement: '::view-transition-old(root)',
+                },
+            )).catch(() => {});
+            change.finished.catch(() => {}).finally(() => {
+                if (turn === turns) {
+                    root.classList.remove('km-document--revealing');
+                    root.style.removeProperty('--km-reveal-feather');
+                }
+            });
+        };
+
+        button.addEventListener('click', (event) => {
             const next = COLOR_MODES[
                 (COLOR_MODES.indexOf(colorMode()) + 1) % COLOR_MODES.length
             ];
-            apply(next);
+            reveal(next, event);
             attempt(() => window.localStorage.setItem(COLOR_KEY, next));
         });
 

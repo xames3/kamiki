@@ -4,7 +4,7 @@ Kamiki Open Graph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 14 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -36,6 +36,7 @@ from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.contracts import is_path
+from kamiki.machinery.dates import Dates
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.site import Site
 
@@ -102,6 +103,9 @@ class OpenGraph(Config):
     :cvar locale: The language and the region, for example `en_GB`.
     :cvar site: The name of the site, else the site title.
     :cvar twitter: The handle of the site on X, for example `@xames3`.
+
+    A page of the type `article` also gives the day of its last change
+    as `article:modified_time`.
     """
 
     image = Url(paths=True, metadata=True)
@@ -156,12 +160,14 @@ class OpenGraph(Config):
             image = f"{home.rstrip('/')}/" + quote(
                 image.lstrip("/"), safe="/%?=&#:"
             )
+        modified = self.type == "article" and Dates.current.day(self.pagename)
         tags = {
             "og:type": self.type,
             "og:site_name": self.site or Site.current.title,
             "og:locale": self.locale,
             "og:image": image,
             "og:image:alt": alt if image else "",
+            "article:modified_time": modified.isoformat() if modified else "",
             "twitter:card": self.card if image else "summary",
             "twitter:site": self.twitter,
         }

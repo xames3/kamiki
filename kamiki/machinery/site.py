@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 13 December 2026
+Last updated on: 14 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -42,6 +42,7 @@ A page changes its own values in its metadata, above its title::
 
     :km-page-title: slowtorch.Tensor
     :km-page-robots: noindex, nofollow
+    :km-page-updated: 02 Mar 2026
     :km-nav-tagline-hide: false
 """
 
@@ -58,6 +59,7 @@ from kamiki.machinery import toctree
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
+from kamiki.machinery.contracts import Date
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
@@ -560,11 +562,14 @@ class Page(Config):
     :cvar robots: What a search engine does with the page, for example
         `noindex, nofollow`. A page with `noindex` or `none` is not in
         the search of the site.
+    :cvar updated: The day of the last change of the page, in the date
+        format of the site. It replaces the day of git.
     """
 
     title = Text(max=120, config=False, metadata=True)
     description = Text(min=50, metadata=True)
     robots = List(Choice(*ROBOTS), config=False, metadata=True)
+    updated = Date(config=False, metadata=True)
 
     if t.TYPE_CHECKING:
         pagename: str

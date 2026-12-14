@@ -1,0 +1,32 @@
+{#
+Kamiki Search Box
+=================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 12 December 2026
+Last updated on: 12 December 2026
+
+The form that sends its words to the search page. The place of the box
+is its modifier: km-search--header or km-search--sidebar.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- macro km_searchbox(place) -%}
+    <form action="{{ pathto('search')|e }}"
+          method="get"
+          role="search"
+          class="km-search km-search--{{ place }}">
+        <label class="km-search__label">
+            <span class="km-sr-only">{{ _("Search") }}</span>
+            <input class="km-search__input"
+                   type="search"
+                   name="q"
+                   autocomplete="on"
+                   placeholder="{{ _('Search') }}" />
+        </label>
+        <button class="km-search__submit"
+                type="submit">
+            {{ km_glyph(kamiki.search.icons.submit) }}
+            <span class="km-sr-only">{{ _("Submit search") }}</span>
+        </button>
+    </form>
+{%- endmacro -%}

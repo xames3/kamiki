@@ -126,18 +126,16 @@ def listed(
     return f"{', '.join(first)} or {last}" if first else last
 
 
-def either(names: list[t.Any], form: Form = repr, got: object = None) -> str:
-    """Return names for the expected part of a message.
+def either(names: list[t.Any], form: Form = repr) -> str:
+    """Return up to `SHOWN` names for the expected part of a message.
 
     :param names: The names that are correct, in the order of the
         list.
     :param form: How each name is written, as in `listed`.
-    :param got: The name that was given, as in `listed`.
-    :return: For example `either 'a', 'b' or 'c'`, or a long list as
-        `listed` gives it.
+    :return: For example `either 'a', 'b' or 'c'`, or `'a'` alone.
     """
-    text = listed(names, form, got)
-    return f"either {text}" if 1 < len(names) <= SHOWN else text
+    text = listed(names, form)
+    return f"either {text}" if len(names) > 1 else text
 
 
 def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
@@ -147,24 +145,22 @@ def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
         list.
     :param got: The value that was given.
     :param form: How each value is written, as in `listed`.
-    :return: The message, with the closest value if one is near, for
-        example `expected either 'a' or 'b', got 'bb' instead; did you
-        mean 'b'?`.
+    :return: The message, as `unknown` gives it, with the values in
+        their order, for example `expected either 'a' or 'b', got 'bb'
+        instead; did you mean 'b'?`.
     """
-    names = list(names)
-    return (
-        f"expected {either(names, form, got)}, got {form(got)} instead"
-        f"{suggestion(got, names, form)}"
-    )
+    return unknown("a valid value", got, names, form, sort=False)
 
 
 def unknown(
     kind: str,
-    got: str,
+    got: object,
     names: t.Iterable[str],
     form: Form = repr,
     fix: str | None = None,
     cutoff: float = CUTOFF,
+    *,
+    sort: bool = True,
 ) -> str:
     """Return the message for a name that a container does not have.
 
@@ -181,13 +177,15 @@ def unknown(
         names of one container. A large set gives a fix or nothing.
     :param cutoff: How near a name must be for a suggestion, as in
         `suggestion`.
+    :param sort: Whether the names are sorted. A list of choices keeps
+        the order of its declaration.
     :return: For example `expected a valid value, got algn instead;
         did you mean align?`.
     """
-    names = sorted(names)
+    names = sorted(names) if sort else list(names)
     hint = suggestion(got, names, form, cutoff)
     if 0 < len(names) <= SHOWN:
-        kind = either(names, form, got)
+        kind = either(names, form)
         hint = hint or fix or ""
     elif not hint and fix is not None:
         hint = fix

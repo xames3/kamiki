@@ -24,6 +24,7 @@ from docutils import nodes
 
 from kamiki.machinery import config
 from kamiki.machinery import events
+from kamiki.machinery.config import line_of
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import option
@@ -33,6 +34,7 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 PREFIX: t.Final[str] = "km-"
+ROBOTS: t.Final[str] = "km-page-robots"
 
 fields: t.Final[dict[str, tuple[type[config.Config], str]]] = {}
 off_fields: t.Final[dict[str, str]] = {}
@@ -78,6 +80,9 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     each `km-` field out of the page and puts its checked value in
     `env.metadata`. Sphinx then reads the other fields.
 
+    The robots of `.. meta::` are the robots of the page too, so a page
+    gives them in one place only.
+
     :param app: The Sphinx application.
     :param doctree: The page, just read.
     :raises KamikiError: For a field below the title, a field given
@@ -85,11 +90,15 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
         or a value that its contract refuses.
     """
     found = app.env.metadata[app.env.docname]
+    places: dict[str, tuple[str, int]] = {}
     for field in tuple(doctree.findall(nodes.field)):
         name = field[0].astext()
         if not name.startswith(PREFIX):
             continue
-        place = field.source or doctree["source"], field.line or 0
+        place = places[name] = (
+            field.source or doctree["source"],
+            field.line or 0,
+        )
         if not isinstance(field.parent, nodes.docinfo):
             raise KamikiError(
                 f":{name}: expected above the title, got below the title"
@@ -124,3 +133,20 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
         except (TypeError, ValueError) as error:
             raise KamikiError(f":{name}: {error}", *place) from None
         field.parent.remove(field)
+    for meta in doctree.findall(nodes.meta):
+        if meta.get("name") != "robots":
+            continue
+        if ROBOTS in places:
+            raise KamikiError(
+                f":{ROBOTS}: expected once, got twice instead; remove it or"
+                " the robots of .. meta::",
+                *places[ROBOTS],
+            )
+        source = doctree["source"]
+        cls, value = fields[ROBOTS]
+        try:
+            found[ROBOTS] = cls.spec.values[value].parse(meta["content"])
+        except (TypeError, ValueError) as error:
+            raise KamikiError(
+                f"meta: :robots: {error}", source, line_of(source, ":robots")
+            ) from None

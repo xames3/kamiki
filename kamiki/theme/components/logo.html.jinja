@@ -1,0 +1,36 @@
+{#
+Kamiki Logo
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 10 December 2026
+Last updated on: 12 December 2026
+
+The logo and the title of the site. A pair of logos has one image for
+each colour mode. One logo from `html_logo` gets the class
+`km-logo--single`, so the script can invert it.
+#}
+{%- macro km_logo() -%}
+    {%- set km_size = kamiki.site.logo_size -%}
+    {%- set km_style = {"style": "--km-logo-size: %dpx" % km_size if km_size} -%}
+    {%- if kamiki.site.logos.light -%}
+        {%- for km_mode in ["light", "dark"] -%}
+            <img class="km-logo km-logo--{{ km_mode }}"
+                 src="{{ pathto('_static/' + kamiki.site.logos[km_mode], 1) }}"
+                 alt=""
+                 width="16"
+                 height="16"
+                 {{ km_style|xmlattr }} />
+        {%- endfor -%}
+    {%- elif logo_url -%}
+        <img class="km-logo km-logo--single"
+             src="{{ logo_url }}"
+             alt=""
+             width="16"
+             height="16"
+             {{ km_style|xmlattr }} />
+    {%- endif -%}
+{%- endmacro -%}
+{%- macro km_title() -%}
+    {{- kamiki.site.title -}}
+{%- endmacro -%}

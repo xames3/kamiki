@@ -1,0 +1,13 @@
+{#
+Kamiki Search in the Sidebar
+============================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 12 December 2026
+Last updated on: 12 December 2026
+
+The search box below the title of the sidebar, where the header has no
+room for it.
+#}
+{%- from "search/searchbox.html.jinja" import km_searchbox with context %}
+{%- if not kamiki.search.hide %}{{ km_searchbox("sidebar") }}{%- endif %}

@@ -18,6 +18,12 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Breadcrumbs"
+msgstr ""
+
+msgid "Last updated on"
+msgstr ""
+
 msgid "Search"
 msgstr ""
 
@@ -44,10 +50,6 @@ msgstr ""
 
 #, python-format
 msgid "<a href=\"%(path)s\">Copyright</a> %(copyright)s"
-msgstr ""
-
-#, python-format
-msgid "Last updated on %(updated_on)s"
 msgstr ""
 
 msgid ""

@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 16 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -97,6 +97,9 @@ BASIC_FILES: t.Final[tuple[str, ...]] = (
 )
 NOTICE: t.Final[re.Pattern[str]] = re.compile(r"/\*!.*?\*/", re.DOTALL)
 COMMENT: t.Final[re.Pattern[str]] = re.compile(r"/\*.*?\*/", re.DOTALL)
+HEADER: t.Final[re.Pattern[str]] = re.compile(
+    r"\A\s*/\*(?!!).*?\*/\s*", re.DOTALL
+)
 BLOCK: t.Final[re.Pattern[str]] = re.compile(
     r"\.km-([a-z0-9]+(?:-[a-z0-9]+)*)(--)?"
 )
@@ -215,8 +218,11 @@ def read(file: str) -> str:
 def inline(file: str) -> str:
     """Return the text of a head script, which goes in `<script>`.
 
+    Each page carries the script, so its header comment stays in the
+    file. A `/*!` notice stays in the page.
+
     :param file: The `head.js` of a plugin.
-    :return: The text.
+    :return: The text, with no header comment.
     :raises KamikiError: For a text that closes the element, which
         would end the script early.
     """
@@ -227,7 +233,7 @@ def inline(file: str) -> str:
             file,
             text.count("\n", 0, at) + 1,
         )
-    return text
+    return HEADER.sub("", text, count=1)
 
 
 @events.on("builder-inited", html=True)

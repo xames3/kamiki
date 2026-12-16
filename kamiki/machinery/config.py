@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 13 December 2026
+Last updated on: 16 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -1175,7 +1175,11 @@ def refuse_flat_names(
             raise KamikiError(
                 f"{given}: "
                 + unknown(
-                    "a valid Kamiki config value", name, flat_names, str, ""
+                    "a valid Kamiki config value",
+                    name,
+                    flat_names,
+                    str,
+                    disabled_fix(),
                 ),
                 *place,
             )
@@ -1313,10 +1317,10 @@ def check_name(group: str, name: str, entry: Entry) -> None:
 
 
 def disabled_fix() -> str:
-    """Return the plugins in `plugins.disabled` as a fix, or nothing.
+    """Return the disabled plugins from outside Kamiki as a fix.
 
     Their classes do not import, so their names are not known. An error
-    for an unknown name adds the fix.
+    for an unknown name adds the fix, or nothing when there are none.
     """
     if not disabled:
         return ""

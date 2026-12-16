@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 11 December 2026
+Last updated on: 16 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -15,11 +15,13 @@ A plugin is a package of Kamiki classes that names itself in the
 Each installed plugin loads, unless the site turns it off with
 `kamiki.conf.plugins.disabled`. A plugin whose classes declare
 `load = False` starts off, and `kamiki.conf.plugins.enabled` turns it
-on. A disabled plugin does not import, so a site can turn off a plugin
-that fails at import. Each other plugin imports, because `load` is on
-its classes. Only an active plugin loads: its classes get their config
-values, their instances and their handlers, and Sphinx gets it as an
-extension with a `setup` that the machinery makes.
+on. A disabled plugin from outside Kamiki does not import, so a site
+can turn off a plugin that fails at import. Each other plugin imports,
+because `load` is on its classes. A disabled built-in plugin imports
+too, so an error for one of its names says that it is off. Only an
+active plugin loads: its classes get their config values, their
+instances and their handlers, and Sphinx gets it as an extension with
+a `setup` that the machinery makes.
 
 A class that is not in a plugin, in conf.py or in a module that conf.py
 imports, is part of the site. It always loads.
@@ -67,8 +69,8 @@ class Plugins(Config):
 
     :cvar enabled: The plugins that start off and that the site turns
         on.
-    :cvar disabled: The plugins that the site turns off. They do not
-        import.
+    :cvar disabled: The plugins that the site turns off. Only the
+        built-in plugins of them import.
     """
 
     enabled = List(Text(), default=())
@@ -159,7 +161,7 @@ def load(app: Sphinx) -> bool:
     imported = [
         load_module(name, point)
         for name, point in installed.items()
-        if name not in disabled.names
+        if name not in disabled.names or point.module.startswith(BUILT_IN)
     ]
     owners = {
         group: owner(cls, installed) for group, cls in config.classes.items()
@@ -175,12 +177,17 @@ def load(app: Sphinx) -> bool:
     active = {
         name
         for name, _ in imported
-        if loads.get(name, True) or name in enabled.names
+        if name not in disabled.names
+        and (loads.get(name, True) or name in enabled.names)
     }
     config.groups.clear()
     config.off_groups.clear()
     config.instances.clear()
-    config.disabled[:] = disabled.names
+    config.disabled[:] = [
+        name
+        for name in disabled.names
+        if not installed[name].module.startswith(BUILT_IN)
+    ]
     plugin_names.clear()
     folders.clear()
     for group, plugin in owners.items():

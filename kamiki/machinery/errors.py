@@ -4,7 +4,7 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 10 December 2026
+Last updated on: 16 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
@@ -173,8 +173,8 @@ def unknown(
     :param got: The name that was given.
     :param names: The names of the container.
     :param form: How each name is written, as in `listed`.
-    :param fix: What follows when no name is near. `None` lists the
-        names of one container. A large set gives a fix or nothing.
+    :param fix: What follows the message, also after a near name.
+        `None` lists the names of one container when no name is near.
     :param cutoff: How near a name must be for a suggestion, as in
         `suggestion`.
     :param sort: Whether the names are sorted. A list of choices keeps
@@ -186,12 +186,9 @@ def unknown(
     hint = suggestion(got, names, form, cutoff)
     if 0 < len(names) <= SHOWN:
         kind = either(names, form)
-        hint = hint or fix or ""
-    elif not hint and fix is not None:
-        hint = fix
-    elif not hint and names:
+    elif not hint and fix is None and names:
         hint = f"; it takes {listed(names, form, got)}"
-    return f"expected {kind}, got {form(got)} instead{hint}"
+    return f"expected {kind}, got {form(got)} instead{hint}{fix or ''}"
 
 
 def suggestion(

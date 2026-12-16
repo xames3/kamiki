@@ -10,7 +10,7 @@ The page of each document. The eyebrow above the title gives the day
 of the last change, the section and the trail of the page, in this
 order. The day and the trail are parts of their plugins, so a plugin
 that is off adds nothing. The parts of `kamiki.parts.after`, for
-example the feedback box, come after the content.
+example the feedback box, come after the content, then the pager.
 #}
 {%- extends "layout.html" %}
 {%- block body %}
@@ -48,5 +48,6 @@ example the feedback box, come after the content.
         {%- for km_part in kamiki.parts.after %}
             {%- include km_part %}
         {%- endfor %}
+        {%- include "components/pager.html.jinja" %}
     </div>
 {%- endblock body %}

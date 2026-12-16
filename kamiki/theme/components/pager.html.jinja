@@ -1,0 +1,85 @@
+{#
+Kamiki Pager
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The way to other pages after the content: a strip of cards, or the
+previous and the next arrows. Both kinds take one height. With no
+script the strip starts at its first card, and its arrows stay hidden.
+A missing previous or next page is an arrow that is off.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- set km_pager = kamiki.pager %}
+{%- if km_pager.kind == "cards" %}
+    {%- set km_cards = km_pager.cards %}
+    {%- if km_cards %}
+        <section class="km-pager km-strip"
+                 aria-labelledby="km-pager-title"
+                 data-km-strip
+                 data-km-strip-start="{{ km_pager.start }}">
+            <div class="km-pager__head">
+                <h2 class="km-pager__title"
+                    id="km-pager-title">{{ (km_pager.title or _("Read next"))|e }}</h2>
+                {%- if km_pager.arrows %}
+                    <div class="km-strip__arrows">
+                        {%- for km_way, km_label in [("previous", _("Previous cards")), ("next", _("Next cards"))] %}
+                            <button type="button"
+                                    class="km-strip__arrow km-strip__arrow--{{ km_way }}"
+                                    data-km-strip-step="{{ -1 if km_way == 'previous' else 1 }}">
+                                {{ km_glyph(km_pager.icons[km_way]) }}
+                                <span class="km-sr-only">{{ km_label }}</span>
+                            </button>
+                        {%- endfor %}
+                    </div>
+                {%- endif %}
+            </div>
+            <div class="km-strip__track">
+                {%- for km_card in km_cards %}
+                    <a href="{{ km_card.url|e }}"
+                       class="km-pager__card">
+                        <span class="km-pager__cover"
+                              aria-hidden="true"></span>
+                        {%- if km_card.updated or km_card.section %}
+                            <span class="km-pager__eyebrow">
+                                {%- if km_card.updated %}
+                                    <time datetime="{{ km_card.iso }}">{{ km_card.updated|e }}</time>
+                                {%- endif %}
+                                {%- if km_card.updated and km_card.section %}
+                                    <span aria-hidden="true">{{ "&middot;"|safe }}</span>
+                                {%- endif %}
+                                {%- if km_card.section %}
+                                    <span class="km-pager__section">{{ km_card.section }}</span>
+                                {%- endif %}
+                            </span>
+                        {%- endif %}
+                        <span class="km-pager__name">{{ km_card.title|e }}</span>
+                    </a>
+                {%- endfor %}
+            </div>
+        </section>
+    {%- endif %}
+{%- elif prev or next %}
+    <nav class="km-pager km-pager--pagination km-pager--{{ km_pager.align }}"
+         aria-label="{{ _('Pagination') }}">
+        {%- for km_way, km_page, km_label in [("previous", prev, _("Previous page")), ("next", next, _("Next page"))] %}
+            {%- if km_page %}
+                <a href="{{ km_page.link|e }}"
+                   class="km-pager__arrow"
+                   rel="{{ 'prev' if km_way == 'previous' else 'next' }}">
+                    {{ km_glyph(km_pager.icons[km_way]) }}
+                    <span class="km-sr-only">{{ km_label }}: {{ km_page.title|striptags|e }}</span>
+                </a>
+            {%- else %}
+                <a role="link"
+                   class="km-pager__arrow"
+                   aria-disabled="true">
+                    {{ km_glyph(km_pager.icons[km_way]) }}
+                    <span class="km-sr-only">{{ km_label }}</span>
+                </a>
+            {%- endif %}
+        {%- endfor %}
+    </nav>
+{%- endif %}

@@ -41,6 +41,9 @@ msgstr ""
 msgid "Last updated on"
 msgstr ""
 
+msgid "Back to top"
+msgstr ""
+
 msgid "Search"
 msgstr ""
 
@@ -91,6 +94,24 @@ msgid "Colour mode"
 msgstr ""
 
 msgid "Primary navigation"
+msgstr ""
+
+msgid "Read next"
+msgstr ""
+
+msgid "Previous cards"
+msgstr ""
+
+msgid "Next cards"
+msgstr ""
+
+msgid "Pagination"
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "Next page"
 msgstr ""
 
 msgid "Close menu"

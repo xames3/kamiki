@@ -4,11 +4,11 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 13 December 2026
+Last updated on: 14 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core,
-header, nav, sidebar and colour modes. The core helpers are shared on
+header, nav, sidebar, colour modes and strip. The core helpers are shared on
 window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
@@ -200,18 +200,18 @@ A new colour mode sends km:colormode on the document::
         return parseFloat(speed) || 1;
     }
 
-    let stopGlide = null;
+    const glideStops = new Map();
 
-    function everyFrame(step) {
-        stopGlide?.();
+    function everyFrame(step, scroller = window) {
+        glideStops.get(scroller)?.();
         return new Promise((resolve) => {
             let frame = 0;
             const finish = (arrived) => {
                 cancelAnimationFrame(frame);
                 GLIDE_STOPS.forEach((type) => (
-                    window.removeEventListener(type, stop, true)
+                    scroller.removeEventListener(type, stop, true)
                 ));
-                stopGlide = null;
+                glideStops.delete(scroller);
                 resolve(arrived);
             };
             const stop = (event) => {
@@ -225,8 +225,8 @@ A new colour mode sends km:colormode on the document::
                 if (step(now)) finish(true);
                 else frame = requestAnimationFrame(tick);
             };
-            stopGlide = stop;
-            GLIDE_STOPS.forEach((type) => window.addEventListener(
+            glideStops.set(scroller, stop);
+            GLIDE_STOPS.forEach((type) => scroller.addEventListener(
                 type,
                 stop,
                 { capture: true, passive: true },
@@ -235,16 +235,11 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
-    function glideTo(targetY) {
-        const start = window.scrollY;
-        const end = clamp(
-            targetY,
-            0,
-            Math.max(0, root.scrollHeight - window.innerHeight),
-        );
+    function glide(scroller, side, start, far, target) {
+        const end = clamp(target, 0, Math.max(0, far));
         if (Math.abs(end - start) < 1) return Promise.resolve(true);
         if (prefersReducedMotion()) {
-            window.scrollTo({ top: end });
+            scroller.scrollTo({ [side]: end });
             return Promise.resolve(true);
         }
         const duration = clamp(
@@ -260,11 +255,36 @@ A new colour mode sends km:colormode on the document::
                 0,
                 1,
             );
-            window.scrollTo({
-                top: start + (end - start) * share,
+            scroller.scrollTo({
+                [side]: start + (end - start) * share,
                 behavior: 'instant',
             });
             return share === 1;
+        }, scroller);
+    }
+
+    function glideTo(targetY) {
+        return glide(
+            window,
+            'top',
+            window.scrollY,
+            root.scrollHeight - window.innerHeight,
+            targetY,
+        );
+    }
+
+    function glideAcross(element, left) {
+        element.style.scrollSnapType = 'none';
+        return glide(
+            element,
+            'left',
+            element.scrollLeft,
+            element.scrollWidth - element.clientWidth,
+            left,
+        ).finally(() => {
+            if (!glideStops.has(element)) {
+                element.style.removeProperty('scroll-snap-type');
+            }
         });
     }
 
@@ -929,12 +949,107 @@ A new colour mode sends km:colormode on the document::
             });
     }
 
+    /* Strip. */
+    function initStrips() {
+        document.querySelectorAll('[data-km-strip]').forEach((strip) => {
+            const track = strip.querySelector('.km-strip__track');
+            if (!track) return;
+            const arrows = strip.querySelectorAll('[data-km-strip-step]');
+            const items = () => Array.from(track.children)
+                .filter((item) => item.offsetWidth > 0);
+            const room = () => track.scrollWidth - track.clientWidth;
+            const stopOf = (item) => Math.min(
+                item.offsetLeft - track.firstElementChild.offsetLeft,
+                room(),
+            );
+            let aim = null;
+            const goTo = (left) => {
+                aim = left;
+                return glideAcross(track, left).then(() => {
+                    if (aim === left) aim = null;
+                });
+            };
+            const step = (way) => {
+                const at = aim ?? track.scrollLeft;
+                const stops = items().map(stopOf);
+                return way > 0
+                    ? goTo(stops.find((stop) => stop > at + 1) ?? room())
+                    : goTo(stops.findLast((stop) => stop < at - 1) ?? 0);
+            };
+            const name = () => strip.getAttribute('aria-label')
+                || document.getElementById(
+                    strip.getAttribute('aria-labelledby'),
+                )?.textContent.trim() || '';
+            const update = () => {
+                const left = room();
+                const at = track.scrollLeft;
+                const still = left <= 1;
+                strip.classList.toggle('km-strip--still', still);
+                if (still) {
+                    track.removeAttribute('tabindex');
+                    track.removeAttribute('role');
+                    track.removeAttribute('aria-label');
+                } else {
+                    track.setAttribute('tabindex', '0');
+                    track.setAttribute('role', 'group');
+                    track.setAttribute('aria-label', name());
+                }
+                arrows.forEach((arrow) => arrow.setAttribute(
+                    'aria-disabled',
+                    String(Number(arrow.dataset.kmStripStep) < 0
+                        ? at <= 1
+                        : at >= left - 1),
+                ));
+            };
+            arrows.forEach((arrow) => arrow.addEventListener('click', () => {
+                if (arrow.getAttribute('aria-disabled') === 'true') return;
+                step(Number(arrow.dataset.kmStripStep));
+            }));
+            track.addEventListener('keydown', (event) => {
+                if (event.target !== track || event.altKey || event.ctrlKey
+                    || event.metaKey || event.shiftKey) return;
+                if (event.key === 'ArrowRight') step(1);
+                else if (event.key === 'ArrowLeft') step(-1);
+                else return;
+                event.preventDefault();
+            });
+            track.addEventListener('focusin', (event) => {
+                if (!event.target.matches(':focus-visible')) return;
+                const item = items().find(
+                    (each) => each.contains(event.target),
+                );
+                if (!item) return;
+                const at = track.scrollLeft;
+                const start = stopOf(item);
+                if (start < at - 1
+                    || start + item.offsetWidth > at + track.clientWidth + 1) {
+                    track.scrollTo({ left: start, behavior: 'instant' });
+                }
+            });
+            const cards = items();
+            const opening = cards[Math.min(
+                Number(strip.dataset.kmStripStart) || 0,
+                cards.length - 1,
+            )];
+            if (opening) {
+                track.scrollTo({ left: stopOf(opening), behavior: 'instant' });
+            }
+            const soon = rafThrottle(update);
+            track.addEventListener('scroll', soon, { passive: true });
+            new ResizeObserver(soon).observe(track);
+            document.fonts.ready.then(update);
+            update();
+            strip.dataset.kmReady = '';
+        });
+    }
+
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
         attempt,
         clamp,
         fade,
+        glideAcross,
         glideTo,
         headerHeight,
         isLightMode,
@@ -952,6 +1067,7 @@ A new colour mode sends km:colormode on the document::
         initSidebar,
         initColorModes,
         initDeviceScheme,
+        initStrips,
     ]) {
         try {
             init();

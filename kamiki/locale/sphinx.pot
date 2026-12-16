@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-14 17:11-0600\n"
+"POT-Creation-Date: 2026-12-14 17:37-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -38,6 +38,9 @@ msgid "Tell us how this page can be improved."
 msgstr ""
 
 msgid "Last updated on"
+msgstr ""
+
+msgid "Back to top"
 msgstr ""
 
 msgid "Search"
@@ -90,6 +93,24 @@ msgid "Colour mode"
 msgstr ""
 
 msgid "Primary navigation"
+msgstr ""
+
+msgid "Read next"
+msgstr ""
+
+msgid "Previous cards"
+msgstr ""
+
+msgid "Next cards"
+msgstr ""
+
+msgid "Pagination"
+msgstr ""
+
+msgid "Previous page"
+msgstr ""
+
+msgid "Next page"
 msgstr ""
 
 msgid "Close menu"

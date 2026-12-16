@@ -170,6 +170,14 @@ class Dates(Config):
         """
         if (day := self.day(self.pagename)) is None:
             return ""
+        return self.written(day)
+
+    def written(self, day: dt.date) -> str:
+        """Return a day for a reader, in the format and the language.
+
+        :param day: The day.
+        :return: The day, for example `02 Mar 2026`.
+        """
         return format_date(
             self._final,
             date=dt.datetime(day.year, day.month, day.day, tzinfo=dt.UTC),

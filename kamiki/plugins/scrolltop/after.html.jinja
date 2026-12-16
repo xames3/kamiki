@@ -1,0 +1,20 @@
+{#
+Kamiki Scroll to Top
+====================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 14 December 2026
+Last updated on: 14 December 2026
+
+The button that leads back to the top of the page. It stays hidden
+until the script shows it.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- if not kamiki.scrolltop.hide %}
+    <button type="button"
+            class="km-scrolltop km-scrolltop--hidden"
+            data-km-scrolltop>
+        {{ km_glyph(kamiki.scrolltop.icons.button) }}
+        <span class="km-sr-only">{{ _("Back to top") }}</span>
+    </button>
+{%- endif %}

@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 16 December 2026
+Last updated on: 17 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -25,15 +25,27 @@ a `setup` that the machinery makes.
 
 A class that is not in a plugin, in conf.py or in a module that conf.py
 imports, is part of the site. It always loads.
+
+A plugin names the files that it writes in the output folder, and
+puts `mark` at the top of each one::
+
+    class Sitemap(Config):
+        files = ("sitemap.xml", "robots.txt")
+
+When the plugin is off, the next build removes each of these files
+that has `MARK` in its first `SEEN` bytes. A file of the site stays.
 """
 
 import functools
 import importlib
 import importlib.metadata
 import itertools
+import os
 import os.path as p
 import re
 import typing as t
+
+from sphinx.util import logging
 
 from kamiki.machinery import config
 from kamiki.machinery.config import Config
@@ -43,6 +55,7 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import MACHINERY
+from kamiki.machinery.events import on
 from kamiki.machinery.events import place_of
 
 if t.TYPE_CHECKING:
@@ -57,6 +70,10 @@ BUILT_IN: t.Final[str] = "kamiki.plugins."
 VERSION: t.Final[re.Pattern[str]] = re.compile(
     r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?"
 )
+MARK: t.Final[str] = "Written by Kamiki"
+SEEN: t.Final[int] = 2048
+
+logger = logging.getLogger(__name__)
 
 
 class Plugins(Config):
@@ -294,18 +311,74 @@ def load_module(
             f"plugin {name!r}: expected a module in the entry point, got"
             f" {point.value!r} instead"
         )
-    off = f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
     try:
         return name, importlib.import_module(point.module)
     except KamikiError as error:
         raise KamikiError(
-            f"{error.message}; {off}", error.file, error.line
+            f"{error.message}; {off(name)}", error.file, error.line
         ) from None
     except Exception as error:
         raise KamikiError(
             f"plugin {name!r}: expected an import with no error, got"
-            f" {type(error).__name__}: {error} instead; {off}"
+            f" {type(error).__name__}: {error} instead; {off(name)}"
         ) from error
+
+
+def off(name: str) -> str:
+    """Return how a site turns a plugin off.
+
+    :param name: The name of the plugin, for example `sitemap`.
+    :return: The text, for example `turn it off with
+        kamiki.conf.plugins.disabled = ['sitemap']`.
+    """
+    return f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
+
+
+def mark(group: str) -> str:
+    """Return the mark at the top of each file that a plugin writes.
+
+    :param group: The group of a class of the active plugin.
+    :return: The text, without the comment signs of the file, for
+        example `Written by Kamiki; turn it off with
+        kamiki.conf.plugins.disabled = ['sitemap']`.
+    """
+    return f"{MARK}; {off(plugin_names[group])}"
+
+
+def marked(path: str) -> bool:
+    """Return whether Kamiki wrote a file.
+
+    :param path: The path of the file.
+    :return: Whether its first `SEEN` bytes have `MARK`. A file that
+        is not there gives `False`.
+    """
+    try:
+        with open(path, "rb") as f:
+            return MARK.encode() in f.read(SEEN)
+    except OSError:
+        return False
+
+
+@on("build-finished", html=True)
+def forget(app: Sphinx, exception: Exception | None) -> None:
+    """Remove the files that a plugin wrote before it was off.
+
+    :param app: The Sphinx application.
+    :param exception: What stopped the build, or `None`.
+    """
+    if exception:
+        return
+    gone: list[str] = []
+    for group in config.off_groups:
+        for name in config.classes[group].spec.files:
+            if marked(path := p.join(app.outdir, name)):
+                os.remove(path)
+                gone.append(name)
+    if gone:
+        logger.info(
+            "removed %s, which an earlier build wrote and this one doesn't",
+            ", ".join(gone),
+        )
 
 
 def owner(

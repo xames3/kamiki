@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 17 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -621,9 +621,17 @@ class Page(Config):
         :param _doctree: The page, just read. Its robots come from
             `:km-page-robots:` or from `.. meta::`.
         """
-        found = app.env.metadata[app.env.docname]
-        if HIDDEN & set(found.get(self.spec.fields["robots"], ())):
-            found["nosearch"] = ""
+        if self.hidden(name := app.env.docname):
+            app.env.metadata[name]["nosearch"] = ""
+
+    def hidden(self, pagename: str) -> bool:
+        """Return whether a page is not for search engines.
+
+        :param pagename: The page, for example `guide/intro`.
+        :return: Whether its robots have `noindex` or `none`.
+        """
+        found = self._app.env.metadata.get(pagename, {})
+        return bool(HIDDEN & set(found.get(self.spec.fields["robots"], ())))
 
 
 def elsewhere(url: str, own: frozenset[str]) -> bool:

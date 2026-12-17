@@ -161,6 +161,7 @@ class Spec(types.SimpleNamespace):
     blank: tuple[str, ...]
     free: types.MappingProxyType[str, str]
     head_order: int | None
+    files: tuple[str, ...]
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
@@ -250,6 +251,9 @@ class Config:
         fa-sun"`.
     :cvar head_order: The place of the `head.js` of the plugin in the
         head of each page, from 0 to 99.
+    :cvar files: The files that the plugin writes in the output folder,
+        for example `sitemap.xml`. When the plugin is off, the next
+        build removes each one that has the mark of Kamiki.
     :cvar current: The active instance of the group, which other code
         reads, for example `Icons.current.draw(icon)`.
     """
@@ -260,6 +264,7 @@ class Config:
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
     head_order = Attribute(Number(int, min=0, max=99))
+    files = Attribute(List(Text(), default=()))
     current = Current()
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
@@ -755,11 +760,12 @@ def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
 
 
 def check_parts(spec: Spec) -> None:
-    """Check the keys of the icons of a class.
+    """Check the keys of the icons and the files of a class.
 
     :param spec: The spec of the class.
-    :raises ValueError: For a key that is not a name in snake case, or
-        a key in `blank` that is not a key of `icons`.
+    :raises ValueError: For a key that is not a name in snake case, a
+        key in `blank` that is not a key of `icons`, or a file that is
+        not a name in the output folder.
     """
     for key in spec.icons:
         if not (key.isidentifier() and key.islower()):
@@ -770,6 +776,12 @@ def check_parts(spec: Spec) -> None:
         if key not in spec.icons:
             raise ValueError(
                 f"blank: {unknown('a valid key of icons', key, spec.icons)}"
+            )
+    for name in spec.files:
+        if p.basename(name) != name or name in {".", ".."}:
+            raise ValueError(
+                "files: expected a file name such as 'sitemap.xml', got"
+                f" {name!r} instead"
             )
 
 

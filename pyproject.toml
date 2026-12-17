@@ -73,6 +73,7 @@ last_updated = "kamiki.plugins.last_updated"
 open_graph = "kamiki.plugins.open_graph"
 search = "kamiki.plugins.search"
 scrolltop = "kamiki.plugins.scrolltop"
+sitemap = "kamiki.plugins.sitemap"
 
 [dependency-groups]
 sphinxlint = ["sphinx-lint==1.0.2"]

@@ -4,18 +4,22 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 18 December 2026
 
 The shell of each page.
 #}
 {%- from "components/helpers.html.jinja" import km_glyph, km_tab with context %}
 {%- from "components/logo.html.jinja" import km_logo, km_title with context %}
 {%- set km_mode = kamiki.appearance.mode %}
+{%- set km_motion = kamiki.motion %}
 <!DOCTYPE html>
 <html lang="{{ (language or 'en')|replace('_', '-') }}"
       class="km-document"
       data-content_root="{{ content_root }}"
-      {%- if km_mode != "dark" %} data-km-mode="{{ km_mode }}"{%- endif %}>
+      {%- if km_mode != "dark" %} data-km-mode="{{ km_mode }}"{%- endif %}
+      {%- if km_motion.reduce %} data-km-motion="reduce"{%- endif %}
+      {%- if km_motion.reduced %} data-km-reduced="{{ km_motion.reduced }}"{%- endif %}
+      {%- if km_motion.speed != 1 %} style="--km-motion-speed: {{ km_motion.speed }}"{%- endif %}>
     <head>
         <meta charset="utf-8" />
         {%- if 'name="viewport"' not in metatags %}

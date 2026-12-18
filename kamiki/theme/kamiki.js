@@ -4,12 +4,15 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 18 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core,
-header, nav, sidebar, colour modes and strip. The core helpers are shared on
-window.Kamiki, so a plugin reads them in its own script::
+header, nav, sidebar, colour modes and strip. The core also has the entrance:
+at a load the title comes in part by part, then the blocks in view, and each
+block below comes in when it comes into view. A glide finishes the entrance
+first, so the browser keeps its frames for the glide. The core helpers are
+shared on window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -57,6 +60,20 @@ A new colour mode sends km:colormode on the document::
     const DRAG_COAST_MS = 120;
     const DRAG_FINISH_MIN_MS = 120;
     const CALM_TIMEOUT_MS = 1500;
+    const GATE = ['km-document--loading', 'km-document--no-transitions'];
+    const ENTRANCE_AHEAD_MS = 1e9;
+    const ENTRANCE_CAP_MS = 2000;
+    const ENTRANCE_MARGIN = '0px 0px 10% 0px';
+    const ENTRANCE_EASE = 'cubic-bezier(0.22, 0.42, 0.62, 1)';
+    const ENTRANCE_FRAMES = [
+        [{ opacity: 0 }, { opacity: 1 }],
+        [
+            { filter: 'blur(var(--km-focus-blur))', composite: 'add' },
+            { filter: 'blur(0)', composite: 'add' },
+        ],
+    ];
+    const TITLE = '.km-page > section > h1';
+    const TITLE_NEXT = '.km-text--lead';
     const COLOR_KEY = 'km-color-mode';
     const COLOR_MODES = ['light', 'dark', 'system'];
     const REVEAL_FEATHER_SHARE = 0.5;
@@ -84,7 +101,13 @@ A new colour mode sends km:colormode on the document::
     }
 
     function prefersReducedMotion() {
-        return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        return root.getAttribute('data-km-motion') === 'reduce'
+            || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    }
+
+    function reduced(part) {
+        return prefersReducedMotion()
+            || root.matches(`[data-km-reduced~="${part}"]`);
     }
 
     function isLightMode() {
@@ -236,9 +259,10 @@ A new colour mode sends km:colormode on the document::
     }
 
     function glide(scroller, side, start, far, target) {
+        entrance.finish();
         const end = clamp(target, 0, Math.max(0, far));
         if (Math.abs(end - start) < 1) return Promise.resolve(true);
-        if (prefersReducedMotion()) {
+        if (reduced('glide')) {
             scroller.scrollTo({ [side]: end });
             return Promise.resolve(true);
         }
@@ -313,12 +337,276 @@ A new colour mode sends km:colormode on the document::
     }
 
     function calm(task) {
-        if ('requestIdleCallback' in window) {
-            return window.requestIdleCallback(task, {
-                timeout: CALM_TIMEOUT_MS,
+        entrance.done.then(() => {
+            if ('requestIdleCallback' in window) {
+                window.requestIdleCallback(task, { timeout: CALM_TIMEOUT_MS });
+            } else {
+                window.setTimeout(task, 1);
+            }
+        });
+    }
+
+    class Moment {
+        constructor() {
+            this.passed = false;
+            this.reached = new Promise((resolve) => {
+                this.pass = () => {
+                    this.passed = true;
+                    resolve();
+                };
             });
         }
-        return window.setTimeout(task, 1);
+
+        then(fn) {
+            return this.reached.then(fn);
+        }
+    }
+
+    const entrance = {
+        started: new Moment(),
+        done: new Moment(),
+        blocks: new Map(),
+        animations: [],
+        watch: null,
+        finish() {
+            entrance.watch?.disconnect();
+            entrance.animations.forEach((animation) => attempt(
+                () => animation.finish(),
+            ));
+            entrance.animations.length = 0;
+            entrance.blocks.forEach((moment) => moment.pass());
+            entrance.started.pass();
+            entrance.done.pass();
+        },
+    };
+
+    function arrival() {
+        return root.getAttribute('data-km-arrival');
+    }
+
+    function screenHeight() {
+        const probe = document.createElement('div');
+        probe.style.cssText = 'position: absolute; top: 0; width: 0; '
+            + 'height: 100lvh; visibility: hidden;';
+        document.body.append(probe);
+        const height = probe.getBoundingClientRect().height;
+        probe.remove();
+        return height || window.innerHeight;
+    }
+
+    function kept(node) {
+        return arrival() === 'link' && node.matches('.km-header, .km-footer');
+    }
+
+    function flowing(node) {
+        return getComputedStyle(node).position !== 'fixed';
+    }
+
+    function entranceBlocks(node) {
+        return Array.from(node?.children ?? []).flatMap((child) => (
+            child.matches('section:not([class*="km-"])')
+                ? entranceBlocks(child)
+                : [child]
+        ));
+    }
+
+    function titleParts() {
+        const heading = document.querySelector(TITLE);
+        if (!heading) return [];
+        return [
+            document.querySelector('.km-header'),
+            document.querySelector('.km-page__eyebrow'),
+            heading,
+            ...Array.from(heading.parentElement.children)
+                .filter((child) => child.matches(TITLE_NEXT)),
+        ].filter((part) => part && !kept(part));
+    }
+
+    function bodyBlocks(title) {
+        return [
+            document.querySelector('.km-header'),
+            ...entranceBlocks(document.querySelector('.km-page')),
+            document.querySelector('.km-footer'),
+        ].filter((block) => block && !title.includes(block) && !kept(block)
+            && flowing(block));
+    }
+
+    function clipper(fold) {
+        const known = new Map();
+        const clip = (node) => {
+            if (!node || node === document.body) return [0, fold];
+            if (!known.has(node)) {
+                let [top, bottom] = clip(node.parentElement);
+                if (getComputedStyle(node).overflowY !== 'visible') {
+                    const box = node.getBoundingClientRect();
+                    top = Math.max(top, box.top);
+                    bottom = Math.min(bottom, box.bottom);
+                }
+                known.set(node, [top, bottom]);
+            }
+            return known.get(node);
+        };
+        return clip;
+    }
+
+    function inView(block, clip) {
+        const box = block.getBoundingClientRect();
+        const [top, bottom] = clip(block.parentElement);
+        return (box.width > 0 || box.height > 0)
+            && box.bottom >= top && box.top < bottom;
+    }
+
+    function stage() {
+        const ahead = (document.timeline.currentTime ?? 0) + ENTRANCE_AHEAD_MS;
+        const duration = motionMs('focus');
+        const step = durationMs('--km-title-step');
+        const enter = (node) => ENTRANCE_FRAMES.map((frames) => {
+            const animation = node.animate(frames, {
+                duration,
+                easing: ENTRANCE_EASE,
+                fill: 'backwards',
+            });
+            animation.startTime = ahead;
+            entrance.animations.push(animation);
+            return animation;
+        });
+        const title = titleParts();
+        title.forEach((part, rank) => enter(part).forEach((animation) => (
+            animation.effect.updateTiming({ delay: step * rank })
+        )));
+        const blocks = new Map(bodyBlocks(title).map((block) => (
+            [block, enter(block)]
+        )));
+        for (const block of blocks.keys()) {
+            entrance.blocks.set(block, new Moment());
+        }
+        return {
+            blocks,
+            fold: Math.max(window.innerHeight, screenHeight()),
+            hold: step * title.length,
+            step,
+        };
+    }
+
+    function place({ blocks, fold, hold, step }) {
+        const clip = clipper(fold);
+        const shown = Array.from(blocks.keys())
+            .filter((block) => inView(block, clip));
+        const later = new Map();
+        blocks.forEach((parts, block) => {
+            if (shown.includes(block)) return;
+            later.set(block, parts);
+            entrance.blocks.get(block).pass();
+        });
+        const delays = new Map(shown.map((block, index) => (
+            [block, hold + index * step]
+        )));
+        delays.forEach((delay, block) => blocks.get(block).forEach(
+            (animation) => animation.effect.updateTiming({ delay }),
+        ));
+        const waiting = new Set([...later.values()].flat());
+        return {
+            live: entrance.animations.filter((animation) => (
+                !waiting.has(animation)
+            )),
+            delays,
+            later,
+            step,
+        };
+    }
+
+    function reveal(later, step) {
+        if (!later.size) return;
+        entrance.watch = new IntersectionObserver((entries) => {
+            const now = document.timeline.currentTime;
+            entries.filter((entry) => entry.isIntersecting)
+                .sort((a, b) => a.boundingClientRect.top
+                    - b.boundingClientRect.top)
+                .forEach(({ target }, index) => {
+                    later.get(target)?.forEach((animation) => {
+                        animation.effect.updateTiming({ delay: index * step });
+                        animation.startTime = now;
+                    });
+                    later.delete(target);
+                    entrance.watch.unobserve(target);
+                });
+            if (!later.size) entrance.watch.disconnect();
+        }, { rootMargin: ENTRANCE_MARGIN });
+        later.forEach((parts, block) => entrance.watch.observe(block));
+    }
+
+    function play({ live, delays, later, step }) {
+        if (entrance.done.passed) return;
+        reveal(later, step);
+        const now = document.timeline.currentTime;
+        live.forEach((animation) => {
+            animation.startTime = now;
+        });
+        delays.forEach((delay, block) => window.setTimeout(
+            () => entrance.blocks.get(block).pass(),
+            delay,
+        ));
+        entrance.started.pass();
+        Promise.allSettled(live.map((animation) => animation.finished))
+            .then(() => entrance.done.pass());
+    }
+
+    function abandon(error) {
+        entrance.animations.forEach((animation) => animation.cancel());
+        entrance.finish();
+        console.error(error);
+    }
+
+    function whenReady(fn) {
+        const fonts = arrival() ? null : document.fonts.ready;
+        const cap = new Promise((resolve) => window.setTimeout(
+            resolve,
+            Math.max(0, ENTRANCE_CAP_MS - performance.now()),
+        ));
+        requestAnimationFrame(() => Promise.race([fonts, cap]).then(fn));
+    }
+
+    function enterPage() {
+        let staged = null;
+        try {
+            if (root.classList.contains(GATE[0]) && !entrance.done.passed
+                && !reduced('entrance') && arrival() !== 'history') {
+                staged = stage();
+            }
+        } catch (error) {
+            abandon(error);
+        } finally {
+            root.classList.remove(...GATE);
+        }
+        if (!staged) {
+            entrance.finish();
+            return;
+        }
+        const guarded = (fn) => () => {
+            try {
+                fn();
+            } catch (error) {
+                abandon(error);
+            }
+        };
+        window.addEventListener('beforeprint', entrance.finish, { once: true });
+        whenReady(guarded(() => {
+            if (entrance.done.passed) return;
+            const placed = place(staged);
+            requestAnimationFrame(guarded(() => play(placed)));
+        }));
+    }
+
+    function initEntrance() {
+        const entry = performance.getEntriesByType('navigation')[0];
+        const loaded = entry ? entry.domContentLoadedEventStart > 0
+            : document.readyState === 'complete';
+        if (loaded) enterPage();
+        else {
+            document.addEventListener('DOMContentLoaded', enterPage, {
+                once: true,
+            });
+        }
     }
 
     const fades = [];
@@ -708,9 +996,9 @@ A new colour mode sends km:colormode on the document::
         };
         const finishDrag = (close, from, width) => {
             const target = close ? width : 0;
-            const duration = prefersReducedMotion() ? 0 : Math.max(
+            const duration = reduced('sidebar') ? 0 : Math.max(
                 DRAG_FINISH_MIN_MS,
-                motionMs('surface') * (Math.abs(target - from) / width),
+                motionMs('sidebar') * (Math.abs(target - from) / width),
             );
             const easing = motionEasing(duration);
             sidebar.style.visibility = 'visible';
@@ -859,7 +1147,7 @@ A new colour mode sends km:colormode on the document::
                 if (turn === turns) {
                     root.classList.remove('km-document--fading');
                 }
-            }), motionMs('press'));
+            }), motionMs('recolor'));
         };
 
         const feather = (reach) => Math.round(clamp(
@@ -868,7 +1156,7 @@ A new colour mode sends km:colormode on the document::
             REVEAL_FEATHER_MAX_PX,
         ));
         const reveal = (mode, event) => {
-            if (prefersReducedMotion()) {
+            if (reduced('reveal')) {
                 fadeTo(mode);
                 return;
             }
@@ -1068,6 +1356,7 @@ A new colour mode sends km:colormode on the document::
         initColorModes,
         initDeviceScheme,
         initStrips,
+        initEntrance,
     ]) {
         try {
             init();

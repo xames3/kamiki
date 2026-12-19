@@ -242,8 +242,9 @@ class Motion(Config):
         kamiki.conf.motion.sidebar = False
         kamiki.conf.motion.reduce = True
 
-    The setting of the reader always wins. With `reduce`, a part or
-    `speed` has no effect, so a site that sets one stops the build.
+    The setting of the reader for less motion has priority over the
+    values of the site. With `reduce`, a part or `speed` has no effect,
+    so a site that sets one stops the build.
 
     :cvar reduce: Whether each part takes its reduced form.
     :cvar speed: How quick each motion is, from 0.25 to 4. 2 is two

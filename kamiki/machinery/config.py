@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 16 December 2026
+Last updated on: 18 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -257,11 +257,7 @@ class Config:
     :cvar current: The active instance of the group, which other code
         reads, for example `Icons.current.draw(icon)`.
     :cvar given: Each value of the group that conf.py, `-D` or the
-        environment set, as the site wrote it. A rule reads it to know
-        that the site set a value, also when it is the default::
-
-            kamiki.conf.motion.hover = False    # "False"
-            -D kamiki_motion_hover=0            # "0"
+        environment set, as the site wrote it.
     """
 
     load = Attribute(Switch(default=True))

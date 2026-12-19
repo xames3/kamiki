@@ -74,6 +74,9 @@ A new colour mode sends km:colormode on the document::
     ];
     const TITLE = '.km-page > section > h1';
     const TITLE_NEXT = '.km-text--lead';
+    const OPENED = 'section:not([class*="km-"]), .km-pager, '
+        + '.km-pager > .km-strip__track';
+    const CARD = '.km-pager__card';
     const COLOR_KEY = 'km-color-mode';
     const COLOR_MODES = ['light', 'dark', 'system'];
     const REVEAL_FEATHER_SHARE = 0.5;
@@ -404,7 +407,7 @@ A new colour mode sends km:colormode on the document::
 
     function entranceBlocks(node) {
         return Array.from(node?.children ?? []).flatMap((child) => (
-            child.matches('section:not([class*="km-"])')
+            child.matches(OPENED)
                 ? entranceBlocks(child)
                 : [child]
         ));
@@ -434,32 +437,50 @@ A new colour mode sends km:colormode on the document::
     function clipper(fold) {
         const known = new Map();
         const clip = (node) => {
-            if (!node || node === document.body) return [0, fold];
+            if (!node || node === document.body) {
+                return [0, fold, -Infinity, Infinity];
+            }
             if (!known.has(node)) {
-                let [top, bottom] = clip(node.parentElement);
-                if (getComputedStyle(node).overflowY !== 'visible') {
-                    const box = node.getBoundingClientRect();
+                let [top, bottom, left, right] = clip(node.parentElement);
+                const { overflowX, overflowY } = getComputedStyle(node);
+                const box = node.getBoundingClientRect();
+                if (overflowY !== 'visible') {
                     top = Math.max(top, box.top);
                     bottom = Math.min(bottom, box.bottom);
                 }
-                known.set(node, [top, bottom]);
+                if (overflowX !== 'visible') {
+                    left = Math.max(left, box.left);
+                    right = Math.min(right, box.right);
+                }
+                known.set(node, [top, bottom, left, right]);
             }
             return known.get(node);
         };
         return clip;
     }
 
+    function aside(block, clip) {
+        const box = block.getBoundingClientRect();
+        const [, , left, right] = clip(block.parentElement);
+        return box.right <= left || box.left >= right;
+    }
+
     function inView(block, clip) {
         const box = block.getBoundingClientRect();
         const [top, bottom] = clip(block.parentElement);
         return (box.width > 0 || box.height > 0)
-            && box.bottom >= top && box.top < bottom;
+            && box.bottom >= top && box.top < bottom && !aside(block, clip);
+    }
+
+    function wait(block, step, cardStep) {
+        return block.matches(CARD) ? cardStep : step;
     }
 
     function stage() {
         const ahead = (document.timeline.currentTime ?? 0) + ENTRANCE_AHEAD_MS;
         const duration = motionMs('focus');
         const step = durationMs('--km-title-step');
+        const cardStep = durationMs('--km-card-step');
         const enter = (node) => ENTRANCE_FRAMES.map((frames) => {
             const animation = node.animate(frames, {
                 duration,
@@ -485,26 +506,36 @@ A new colour mode sends km:colormode on the document::
             fold: Math.max(window.innerHeight, screenHeight()),
             hold: step * title.length,
             step,
+            cardStep,
         };
     }
 
-    function place({ blocks, fold, hold, step }) {
+    function place({ blocks, fold, hold, step, cardStep }) {
         const clip = clipper(fold);
         const shown = Array.from(blocks.keys())
             .filter((block) => inView(block, clip));
         const later = new Map();
         blocks.forEach((parts, block) => {
             if (shown.includes(block)) return;
-            later.set(block, parts);
             entrance.blocks.get(block).pass();
+            if (aside(block, clip)) {
+                parts.forEach((animation) => animation.cancel());
+            } else {
+                later.set(block, parts);
+            }
         });
-        const delays = new Map(shown.map((block, index) => (
-            [block, hold + index * step]
-        )));
+        let at = hold - step;
+        const delays = new Map(shown.map((block) => {
+            at += wait(block, step, cardStep);
+            return [block, at];
+        }));
         delays.forEach((delay, block) => blocks.get(block).forEach(
             (animation) => animation.effect.updateTiming({ delay }),
         ));
         const waiting = new Set([...later.values()].flat());
+        entrance.animations = entrance.animations.filter((animation) => (
+            animation.playState !== 'idle'
+        ));
         return {
             live: entrance.animations.filter((animation) => (
                 !waiting.has(animation)
@@ -512,19 +543,23 @@ A new colour mode sends km:colormode on the document::
             delays,
             later,
             step,
+            cardStep,
         };
     }
 
-    function reveal(later, step) {
+    function reveal(later, step, cardStep) {
         if (!later.size) return;
         entrance.watch = new IntersectionObserver((entries) => {
             const now = document.timeline.currentTime;
+            let at = null;
             entries.filter((entry) => entry.isIntersecting)
                 .sort((a, b) => a.boundingClientRect.top
-                    - b.boundingClientRect.top)
-                .forEach(({ target }, index) => {
+                    - b.boundingClientRect.top
+                    || a.boundingClientRect.left - b.boundingClientRect.left)
+                .forEach(({ target }) => {
+                    at = at === null ? 0 : at + wait(target, step, cardStep);
                     later.get(target)?.forEach((animation) => {
-                        animation.effect.updateTiming({ delay: index * step });
+                        animation.effect.updateTiming({ delay: at });
                         animation.startTime = now;
                     });
                     later.delete(target);
@@ -535,9 +570,9 @@ A new colour mode sends km:colormode on the document::
         later.forEach((parts, block) => entrance.watch.observe(block));
     }
 
-    function play({ live, delays, later, step }) {
+    function play({ live, delays, later, step, cardStep }) {
         if (entrance.done.passed) return;
-        reveal(later, step);
+        reveal(later, step, cardStep);
         const now = document.timeline.currentTime;
         live.forEach((animation) => {
             animation.startTime = now;

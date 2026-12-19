@@ -22,7 +22,7 @@ msgid "Breadcrumbs"
 msgstr ""
 
 #, python-format
-msgid "Styled with the %(km_theme)s theme."
+msgid "Styled and extended with %(km_theme)s."
 msgstr ""
 
 #, python-format

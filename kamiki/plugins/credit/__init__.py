@@ -4,10 +4,10 @@ Kamiki Credit
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 18 December 2026
 
-The line "Styled with the Kamiki theme." in the footer, with a link to
-the docs of Kamiki. It is off until a site turns it on::
+The line "Styled and extended with Kamiki." in the footer, with a link
+to the docs of Kamiki. It is off until a site turns it on::
 
     kamiki.conf.plugins.enabled = ["credit"]
 

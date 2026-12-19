@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 17 December 2026
+Last updated on: 18 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -36,6 +36,8 @@ machinery, so they are always on::
     }
     kamiki.conf.links.hosts = ["mes3.dev"]
     kamiki.conf.appearance.mode = "system"
+    kamiki.conf.motion.speed = 1.5
+    kamiki.conf.motion.sidebar = False
     kamiki.conf.nav.tagline.hide = True
 
 A page changes its own values in its metadata, above its title::
@@ -81,6 +83,14 @@ if t.TYPE_CHECKING:
 
     from kamiki.machinery.errors import Form
 
+PARTS: t.Final[tuple[str, ...]] = (
+    "entrance",
+    "glide",
+    "sidebar",
+    "menu",
+    "hover",
+    "reveal",
+)
 ROBOTS: t.Final[tuple[str, ...]] = (
     "all",
     "follow",
@@ -219,6 +229,61 @@ class Appearance(Config):
         "lightbulb-slash": "fa-solid fa-moon",
         "hard-drive": "fa-solid fa-hard-drive",
     }
+
+
+class Motion(Config):
+    """The motion of the site.
+
+    Each part that moves has a switch. A part that is off takes the
+    form that a reader who asks for less motion gets, for example the
+    sidebar opens at once. `reduce` gives each part that form::
+
+        kamiki.conf.motion.speed = 1.5
+        kamiki.conf.motion.sidebar = False
+        kamiki.conf.motion.reduce = True
+
+    The setting of the reader for less motion has priority over the
+    values of the site. With `reduce`, a part or `speed` has no effect,
+    so a site that sets one stops the build.
+
+    :cvar reduce: Whether each part takes its reduced form.
+    :cvar speed: How quick each motion is, from 0.25 to 4. 2 is two
+        times as quick.
+    :cvar entrance: Whether the parts of a page come in at a load.
+    :cvar glide: Whether a link to a place on the page glides there.
+    :cvar sidebar: Whether the sidebar slides in and out.
+    :cvar menu: Whether the dropdowns of the top nav drop in.
+    :cvar hover: Whether colours change slowly on hover and press.
+    :cvar reveal: Whether a new colour mode comes in a circle.
+    """
+
+    reduce = Switch(default=False)
+    speed = Number(min=0.25, max=4, default=1.0)
+    entrance = Switch(default=True)
+    glide = Switch(default=True)
+    sidebar = Switch(default=True)
+    menu = Switch(default=True)
+    hover = Switch(default=True)
+    reveal = Switch(default=True)
+
+    @property
+    def reduced(self) -> str:
+        """Return the parts that are off, such as `sidebar hover`."""
+        return " ".join(part for part in PARTS if not getattr(self, part))
+
+    @rule(*PARTS, "speed", "reduce")
+    def ignored(self) -> str | None:
+        """Refuse a part or `speed` that is set with `reduce`."""
+        if not self.reduce:
+            return None
+        for name in (*PARTS, "speed"):
+            if name in self.given:
+                return (
+                    "expected no value with kamiki.conf.motion.reduce ="
+                    f" True, got {self.given[name]} instead; remove it or"
+                    " set reduce to False"
+                )
+        return None
 
 
 class Site(Config):

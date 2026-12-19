@@ -54,6 +54,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "directive",
         "doctree",
         "env",
+        "given",
         "ids",
         "lineno",
         "name",
@@ -468,12 +469,16 @@ class Number(Contract):
         return self.kind(value)
 
     def parse(self, text: str | None) -> float:
-        """Read digits, with a point for a float."""
+        """Read digits, with a point for a float.
+
+        A message shows the number as the site wrote it, so `5` stays
+        `5` and does not become `5.0`.
+        """
         value = (text or "").strip()
         pattern = INTEGER if self.kind is int else DECIMAL
         if not pattern.fullmatch(value):
             raise ValueError(self.refusal(text or "none", str))
-        return self.check(self.kind(value), str)
+        return self.check(self.kind(value), lambda _: value)
 
     def fits(self, value: float) -> bool:
         """Return whether a number is in the range."""

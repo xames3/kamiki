@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 18 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
@@ -227,6 +227,7 @@ short or no transitions.
     --km-site-speed: var(--km-motion-speed);
     --km-motion-press: calc(200ms / var(--km-motion-speed));
     --km-motion-surface: calc(340ms / var(--km-motion-speed));
+    --km-motion-sidebar: calc(340ms / var(--km-motion-speed));
     --km-motion-state: calc(450ms / var(--km-motion-speed));
     --km-motion-content: calc(450ms / var(--km-motion-speed));
     --km-motion-fade: calc(250ms / var(--km-motion-speed));
@@ -237,6 +238,11 @@ short or no transitions.
     --km-motion-swap: calc(600ms / var(--km-motion-speed));
     --km-motion-hover: calc(150ms / var(--km-motion-speed));
     --km-motion-menu: calc(150ms / var(--km-motion-speed));
+    --km-motion-edge: calc(200ms / var(--km-motion-speed));
+    --km-motion-recolor: calc(200ms / var(--km-motion-speed));
+    --km-title-step: calc(80ms / var(--km-motion-speed));
+    --km-card-step: calc(220ms / var(--km-motion-speed));
+    --km-focus-blur: 20px;
     --km-motion-drop: -0.5rem;
     --km-motion-shrink: 0.95;
     --km-motion-rise-small: 0.375rem;
@@ -261,6 +267,7 @@ short or no transitions.
     :root {
         --km-motion-press: 150ms;
         --km-motion-surface: 0.01ms;
+        --km-motion-sidebar: 0.01ms;
         --km-motion-state: 0.01ms;
         --km-motion-content: 0.01ms;
         --km-motion-fade: 150ms;
@@ -269,8 +276,80 @@ short or no transitions.
         --km-motion-unfocus: 0.01ms;
         --km-motion-stagger: 0.01ms;
         --km-motion-swap: 0.01ms;
+        --km-motion-edge: 150ms;
+        --km-motion-recolor: 150ms;
         --km-motion-drop: 0px;
         --km-motion-shrink: 1;
+    }
+}
+
+/*
+A site with kamiki.conf.motion.reduce gets the same times as a reader who asks
+for less motion. CSS cannot join a media query and a selector, so the times are
+here two times.
+*/
+:root[data-km-motion="reduce"] {
+    --km-motion-press: 150ms;
+    --km-motion-surface: 0.01ms;
+    --km-motion-sidebar: 0.01ms;
+    --km-motion-state: 0.01ms;
+    --km-motion-content: 0.01ms;
+    --km-motion-fade: 150ms;
+    --km-motion-enter: 0.01ms;
+    --km-motion-focus: 0.01ms;
+    --km-motion-unfocus: 0.01ms;
+    --km-motion-stagger: 0.01ms;
+    --km-motion-swap: 0.01ms;
+    --km-motion-edge: 150ms;
+    --km-motion-recolor: 150ms;
+    --km-motion-drop: 0px;
+    --km-motion-shrink: 1;
+}
+
+/*
+A part that a site turns off takes the times of its reduced form. Hover is the
+one exception: its colours change at once.
+*/
+:root[data-km-reduced~="sidebar"] {
+    --km-motion-sidebar: 0.01ms;
+}
+
+:root[data-km-reduced~="menu"] .km-header__nav {
+    --km-motion-surface: 0.01ms;
+    --km-motion-drop: 0px;
+    --km-motion-shrink: 1;
+}
+
+:root[data-km-reduced~="hover"] {
+    --km-motion-press: 0.01ms;
+    --km-motion-hover: 0.01ms;
+}
+
+/*
+The gate. Until the entrance starts, the head script holds the page: no
+transition runs and the parts of the page stay hidden. A page that a link of
+the site opened keeps its header and footer, which do not change. With less
+motion, or with the entrance off, the parts show at once.
+*/
+.km-document--no-transitions *,
+.km-document--no-transitions *::before,
+.km-document--no-transitions *::after {
+    transition: none !important;
+    animation: none !important;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .km-document--loading:not(
+        [data-km-motion="reduce"],
+        [data-km-reduced~="entrance"]
+    ) {
+        & .km-page > * {
+            opacity: 0;
+        }
+
+        &:not([data-km-arrival]) :is(.km-header, .km-footer) {
+            opacity: 0;
+        }
     }
 }
 
@@ -726,8 +805,8 @@ with Kamiki.fade(element, axis) in its script.
 
 .km-fade--live {
     transition:
-        --km-fade-start var(--km-motion-press) var(--km-ease-smooth),
-        --km-fade-end var(--km-motion-press) var(--km-ease-smooth),
+        --km-fade-start var(--km-motion-edge) var(--km-ease-smooth),
+        --km-fade-end var(--km-motion-edge) var(--km-ease-smooth),
         mask-image 0s var(--km-motion-fade) allow-discrete;
 }
 
@@ -1211,15 +1290,15 @@ target of the page.
     visibility: hidden;
     pointer-events: none;
     transition:
-        opacity var(--km-motion-surface) var(--km-ease-smooth),
-        visibility var(--km-motion-surface);
+        opacity var(--km-motion-sidebar) var(--km-ease-smooth),
+        visibility var(--km-motion-sidebar);
 }
 
 .km-sidebar__backdrop--open {
     opacity: 1;
     visibility: visible;
     pointer-events: auto;
-    transition-duration: var(--km-motion-surface), 0s;
+    transition-duration: var(--km-motion-sidebar), 0s;
 }
 
 .km-sidebar__backdrop--dragging {
@@ -1245,8 +1324,8 @@ target of the page.
     visibility: hidden;
     transform: translateX(100%);
     transition:
-        transform var(--km-motion-surface) var(--km-ease-smooth),
-        visibility var(--km-motion-surface);
+        transform var(--km-motion-sidebar) var(--km-ease-smooth),
+        visibility var(--km-motion-sidebar);
     touch-action: pan-y;
 }
 
@@ -1254,7 +1333,7 @@ target of the page.
 html:not(.km-document--scripted) .km-sidebar:target {
     visibility: visible;
     transform: translateX(0);
-    transition-duration: var(--km-motion-surface), 0s;
+    transition-duration: var(--km-motion-sidebar), 0s;
 }
 
 .km-sidebar--dragging {
@@ -1347,7 +1426,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
     grid-template-columns: minmax(0, 1fr);
     line-height: 1.25rem;
     overflow: hidden;
-    transition-duration: var(--km-motion-surface);
+    transition-duration: var(--km-motion-sidebar);
     transition-timing-function: var(--km-ease-smooth);
 }
 
@@ -1945,12 +2024,12 @@ the new page shows through. With reduced motion the colours fade instead.
 .km-document--fading *::before,
 .km-document--fading *::after {
     transition:
-        color var(--km-motion-press) var(--km-ease-smooth),
-        background-color var(--km-motion-press) var(--km-ease-smooth),
-        border-color var(--km-motion-press) var(--km-ease-smooth),
-        outline-color var(--km-motion-press) var(--km-ease-smooth),
-        fill var(--km-motion-press) var(--km-ease-smooth),
-        stroke var(--km-motion-press) var(--km-ease-smooth) !important;
+        color var(--km-motion-recolor) var(--km-ease-smooth),
+        background-color var(--km-motion-recolor) var(--km-ease-smooth),
+        border-color var(--km-motion-recolor) var(--km-ease-smooth),
+        outline-color var(--km-motion-recolor) var(--km-ease-smooth),
+        fill var(--km-motion-recolor) var(--km-ease-smooth),
+        stroke var(--km-motion-recolor) var(--km-ease-smooth) !important;
 }
 
 @media (prefers-reduced-motion: no-preference) {

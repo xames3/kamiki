@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 16 December 2026
+Last updated on: 18 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -256,6 +256,8 @@ class Config:
         build removes each one that has the mark of Kamiki.
     :cvar current: The active instance of the group, which other code
         reads, for example `Icons.current.draw(icon)`.
+    :cvar given: Each value of the group that conf.py, `-D` or the
+        environment set, as the site wrote it.
     """
 
     load = Attribute(Switch(default=True))
@@ -266,6 +268,7 @@ class Config:
     head_order = Attribute(Number(int, min=0, max=99))
     files = Attribute(List(Text(), default=()))
     current = Current()
+    given: types.MappingProxyType[str, str] = types.MappingProxyType({})
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,
@@ -1058,6 +1061,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
     sources: dict[tuple[str, str], Source] = {}
     for group, cls in groups.items():
         instance = instances[group]
+        written: dict[str, str] = {}
         for name, contract in cls.spec.values.items():
             if contract.config:
                 flat = flat_name(group, name)
@@ -1078,16 +1082,23 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                 config[flat] = plain(value)
                 if override is not None or flat in raw:
                     sources[group, name] = Source(f"-D {flat}", (), {})
+                    typed = raw[flat] if override is None else override
+                    written[name] = (
+                        typed if isinstance(typed, str) else repr(typed)
+                    )
                 elif entry:
                     sources[group, name] = Source(
                         f"kamiki.conf.{group}.{name}",
                         (entry.file, entry.line),
                         {key: line for key, (_, line) in entry.keys.items()},
                     )
+                    written[name] = repr(entry.value)
                 elif found:
                     sources[group, name] = Source(
                         variable(group, name), (), {}
                     )
+                    written[name] = found
+        vars(instance)["given"] = types.MappingProxyType(written)
     run_rules(sources)
 
 

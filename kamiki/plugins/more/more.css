@@ -1,0 +1,146 @@
+/*
+Kamiki Show More
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 19 December 2026
+Last updated on: 19 December 2026
+
+The fold of a long page. The content shows one screen of text, and its last
+lines fade into the page above the dock with the button. While the page is
+open, the dock stays at the bottom of the window until the end of the text. A
+page without the script, a printed page and a fold that failed show the full
+text with no dock.
+*/
+
+.km-more {
+    --km-more-room: max(20rem, calc(100dvh - 18rem));
+    --km-more-fade: min(11rem, 25svh);
+    --km-more-dock: 2rem;
+    --km-more-hold: 3000ms;
+}
+
+:root[data-km-reduced~="fold"] .km-more {
+    --km-motion-surface: 0.01ms;
+    --km-motion-content: 0.01ms;
+    --km-motion-enter: 0.01ms;
+}
+
+@media screen {
+    .km-document--scripted .km-more--folded:not(.km-more--failed)
+        > .km-more__content {
+        max-height: var(--km-more-room);
+    }
+
+    .km-document--scripted
+        :is(.km-more--folded, .km-more--folding):not(.km-more--failed)
+        > .km-more__content {
+        position: relative;
+        overflow-y: clip;
+        padding-bottom: 1px;
+    }
+
+    .km-more__dock {
+        position: sticky;
+        bottom: var(--km-more-dock);
+        z-index: var(--km-layer-more);
+        display: flex;
+        justify-content: center;
+        margin-top: var(--km-space-8);
+        pointer-events: none;
+        transition: opacity var(--km-motion-fade) var(--km-ease-smooth);
+    }
+
+    :is(.km-more--folded, .km-more--folding) > .km-more__dock {
+        margin-top: calc(-1 * var(--km-more-fade));
+        padding-top: var(--km-more-fade);
+    }
+
+    .km-more__dock::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 calc(-1 * var(--km-more-dock));
+        z-index: -1;
+        background:
+            linear-gradient(
+                to bottom,
+                hsl(var(--km-color-surface-baseline) / 0) 0,
+                hsl(var(--km-color-surface-baseline) / 0.9)
+                    calc(var(--km-more-fade) * 0.6),
+                hsl(var(--km-color-surface-baseline)) var(--km-more-fade)
+            );
+        opacity: 0;
+        transition: opacity var(--km-motion-content) var(--km-ease-smooth);
+    }
+
+    .km-more--folded > .km-more__dock::before {
+        opacity: 1;
+    }
+
+    .km-more__dock[hidden],
+    .km-more--failed > .km-more__dock,
+    html:not(.km-document--scripted) .km-more__dock {
+        display: none;
+    }
+}
+
+@media print {
+    .km-more__dock {
+        display: none;
+    }
+}
+
+.km-more__dock--idle {
+    opacity: 0;
+    transition: opacity var(--km-motion-enter) var(--km-ease-smooth);
+
+    & .km-more__button {
+        pointer-events: none;
+    }
+}
+
+.km-more__button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--km-glyph-gap);
+    padding: calc(var(--km-space-2) + 2px) calc(var(--km-space-4) + 2px);
+    border-radius: var(--km-radius-round);
+    background-color: hsl(var(--km-color-button-dark-bg));
+    font-size: var(--km-font-size-down-1);
+    font-weight: var(--km-weight-button);
+    color: hsl(var(--km-color-button-dark-fg));
+    pointer-events: auto;
+    touch-action: manipulation;
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-color-button-dark-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-color-button-dark-bg-active));
+    }
+}
+
+.km-more__icon {
+    font-size: var(--km-font-size-down-3);
+    transition: transform var(--km-motion-surface) var(--km-ease-smooth);
+}
+
+.km-more__button[aria-expanded="true"] .km-more__icon {
+    transform: rotateX(-180deg);
+}
+
+@media (width < 768px) {
+    .km-more {
+        --km-more-fade: min(7rem, 25svh);
+    }
+}
+
+@media (height <= 520px) {
+    .km-more {
+        --km-more-fade: 12svh;
+    }
+}

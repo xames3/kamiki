@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 18 December 2026
+Last updated on: 20 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core,
@@ -12,9 +12,11 @@ header, nav, sidebar, colour modes and strip. The core also has the entrance:
 at a load the title comes in part by part, then the blocks in view, and each
 block below comes in when it comes into view. In the pager, the head comes
 in first, then each card in the strip from left to right; a card outside the
-strip shows at once. A glide finishes the entrance first, so the browser
-keeps its frames for the glide. The core helpers are shared on window.Kamiki,
-so a plugin reads them in its own script::
+strip shows at once. The entrance looks into each Fold of a plugin, so the
+title and the blocks of folded content come in one by one. A glide finishes
+the entrance first, so the browser keeps its frames for the glide. The core
+helpers are shared on window.Kamiki, so a plugin reads them in its own
+script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -62,6 +64,12 @@ A new colour mode sends km:colormode on the document::
     const DRAG_COAST_MS = 120;
     const DRAG_FINISH_MIN_MS = 120;
     const CALM_TIMEOUT_MS = 1500;
+    const HASH_SETTLE_MS = 2600;
+    const HASH_STOPS = ['wheel', 'touchmove', 'keydown'];
+    const FOLD_STIRS = [
+        'pointermove', 'pointerdown', 'keydown', 'touchstart', 'focusin',
+        'scroll',
+    ];
     const GATE = ['km-document--loading', 'km-document--no-transitions'];
     const ENTRANCE_AHEAD_MS = 1e9;
     const ENTRANCE_CAP_MS = 2000;
@@ -74,7 +82,7 @@ A new colour mode sends km:colormode on the document::
             { filter: 'blur(0)', composite: 'add' },
         ],
     ];
-    const TITLE = '.km-page > section > h1';
+    const TITLE = 'section > h1';
     const TITLE_NEXT = '.km-text--lead';
     const OPENED = 'section:not([class*="km-"]), .km-pager, '
         + '.km-pager > .km-strip__track';
@@ -317,6 +325,29 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
+    function holdPlace(anchor, settled, share = 0) {
+        const point = () => {
+            const box = anchor.getBoundingClientRect();
+            return box.top + share * box.height;
+        };
+        const top = point();
+        return everyFrame(() => {
+            const drift = point() - top;
+            if (Math.abs(drift) >= 0.5) {
+                window.scrollBy({ top: drift, behavior: 'instant' });
+            }
+            return settled();
+        });
+    }
+
+    function animateLength(element, property, from, to, part) {
+        const duration = reduced(part) ? 1 : motionMs('content');
+        return element.animate(
+            [{ [property]: `${from}px` }, { [property]: `${to}px` }],
+            { duration, easing: motionEasing(duration), fill: 'both' },
+        );
+    }
+
     function markLoadedIcons() {
         const mark = () => {
             const loaded = Array.from(document.fonts).some((face) => (
@@ -367,6 +398,7 @@ A new colour mode sends km:colormode on the document::
         }
     }
 
+    const opened = new Set();
     const entrance = {
         started: new Moment(),
         done: new Moment(),
@@ -409,14 +441,15 @@ A new colour mode sends km:colormode on the document::
 
     function entranceBlocks(node) {
         return Array.from(node?.children ?? []).flatMap((child) => (
-            child.matches(OPENED)
+            child.matches(OPENED) || opened.has(child)
                 ? entranceBlocks(child)
                 : [child]
         ));
     }
 
     function titleParts() {
-        const heading = document.querySelector(TITLE);
+        const heading = entranceBlocks(document.querySelector('.km-page'))
+            .find((block) => block.matches(TITLE));
         if (!heading) return [];
         return [
             document.querySelector('.km-header'),
@@ -689,6 +722,256 @@ A new colour mode sends km:colormode on the document::
     function headerHeight() {
         const header = document.querySelector('.km-header');
         return header ? Math.ceil(header.getBoundingClientRect().height) : 0;
+    }
+
+    function decodeId(value) {
+        return attempt(() => decodeURIComponent(value)) ?? value;
+    }
+
+    function layoutTop(element) {
+        let top = 0;
+        for (let node = element; node; node = node.offsetParent) {
+            top += node.offsetTop;
+        }
+        return top;
+    }
+
+    function anchorTop(element) {
+        const top = element.offsetParent
+            ? layoutTop(element)
+            : window.scrollY + element.getBoundingClientRect().top;
+        const margin = parseFloat(getComputedStyle(element).scrollMarginTop);
+        return Math.max(0, top - Math.max(headerHeight(), margin || 0));
+    }
+
+    function settleHash() {
+        if (location.hash.length <= 1) return;
+        const target = document.getElementById(
+            decodeId(location.hash.slice(1)),
+        );
+        if (!target) return;
+        let stopped = false;
+        const apply = () => {
+            if (stopped) return;
+            const behavior = root.style.scrollBehavior;
+            root.style.scrollBehavior = 'auto';
+            window.scrollTo(0, anchorTop(target));
+            root.style.scrollBehavior = behavior;
+        };
+        const watch = new ResizeObserver(() => requestAnimationFrame(apply));
+        const stop = () => {
+            stopped = true;
+            watch.disconnect();
+        };
+        HASH_STOPS.forEach((type) => window.addEventListener(type, stop, {
+            passive: true,
+            once: true,
+        }));
+        requestAnimationFrame(apply);
+        watch.observe(root);
+        const finish = () => {
+            apply();
+            document.fonts.ready.then(apply);
+            window.setTimeout(stop, HASH_SETTLE_MS);
+        };
+        if (document.readyState === 'complete') finish();
+        else window.addEventListener('load', finish, { once: true });
+    }
+
+    const stirred = new Set();
+    let stableProbe = null;
+
+    function stirFolds() {
+        stirred.forEach((fold) => fold.stir());
+    }
+
+    function lengthOf(value) {
+        const number = parseFloat(value);
+        return value.trim().endsWith('rem')
+            ? number * parseFloat(getComputedStyle(root).fontSize)
+            : number;
+    }
+
+    function timeOf(value) {
+        const number = parseFloat(value);
+        return value.trim().endsWith('ms') ? number : number * 1000;
+    }
+
+    class Fold {
+        constructor(host, part, settled) {
+            const [block] = host.classList;
+            this.host = host;
+            this.part = part;
+            this.settled = settled;
+            this.block = block;
+            this.content = host.querySelector(`.${block}__content`);
+            this.dock = host.querySelector(`.${block}__dock`);
+            this.button = this.dock?.querySelector(`.${block}__button`);
+            [host, this.content, this.dock].forEach((node) => opened.add(node));
+            this.awake = () => false;
+            this.run = null;
+            this.frame = 0;
+            this.timer = 0;
+            this.moved = 0;
+        }
+
+        get still() {
+            return reduced(this.part);
+        }
+
+        get view() {
+            return window.visualViewport?.height || window.innerHeight;
+        }
+
+        get screen() {
+            if (!stableProbe) {
+                stableProbe = document.createElement('div');
+                stableProbe.setAttribute('aria-hidden', 'true');
+                stableProbe.style.cssText = 'position: absolute; top: 0; '
+                    + 'width: 0; height: 100svh; visibility: hidden; '
+                    + 'pointer-events: none;';
+                document.body.append(stableProbe);
+            }
+            return stableProbe.offsetHeight || window.innerHeight;
+        }
+
+        token(name) {
+            return getComputedStyle(this.host)
+                .getPropertyValue(`--${this.block}-${name}`);
+        }
+
+        get gap() {
+            return lengthOf(this.token('dock'));
+        }
+
+        get tail() {
+            return this.button.getBoundingClientRect().height + this.gap;
+        }
+
+        stop() {
+            cancelAnimationFrame(this.frame);
+            this.run?.cancel();
+            this.run = null;
+        }
+
+        settle(open) {
+            this.stop();
+            this.host.classList.remove(`${this.block}--folding`);
+            this.settled(!open);
+            this.content.style.maxHeight = '';
+        }
+
+        resize(open, from, to, frame) {
+            this.stop();
+            this.host.classList.toggle(`${this.block}--folded`, !open);
+            this.host.classList.add(`${this.block}--folding`);
+            const run = animateLength(
+                this.content,
+                'maxHeight',
+                from,
+                to,
+                this.part,
+            );
+            this.run = run;
+            const tick = () => {
+                if (this.run !== run) return;
+                frame();
+                this.frame = requestAnimationFrame(tick);
+            };
+            if (frame) this.frame = requestAnimationFrame(tick);
+            return run.finished.then(() => {
+                if (this.run !== run) return;
+                frame?.();
+                this.settle(open);
+            }, () => {});
+        }
+
+        open(from, to) {
+            return this.resize(true, from, to);
+        }
+
+        close(to) {
+            const box = this.content.getBoundingClientRect();
+            const held = this.dock.getBoundingClientRect().top;
+            const edge = Math.min(held, box.bottom);
+            const top = window.scrollY + box.top;
+            const from = Math.min(box.height, Math.max(to, edge - box.top));
+            if (from - to < 1) {
+                this.stop();
+                this.host.classList.add(`${this.block}--folded`);
+                this.settle(false);
+                return Promise.resolve();
+            }
+            return this.resize(false, from, to, () => {
+                window.scrollTo({
+                    top: Math.max(
+                        0,
+                        top + this.content.getBoundingClientRect().height
+                            - edge,
+                    ),
+                    behavior: 'instant',
+                });
+                const drift = this.dock.getBoundingClientRect().top - held;
+                if (Math.abs(drift) >= 0.5) {
+                    window.scrollBy({ top: drift, behavior: 'instant' });
+                }
+            });
+        }
+
+        keep(folded) {
+            const box = this.content.getBoundingClientRect();
+            const top = window.scrollY + box.top;
+            const target = Math.max(0, top + folded + this.tail - this.view);
+            if (window.scrollY > target) glideTo(target);
+        }
+
+        idle(awake) {
+            this.awake = awake;
+            if (!stirred.size) {
+                FOLD_STIRS.forEach((type) => window.addEventListener(
+                    type,
+                    stirFolds,
+                    { passive: true },
+                ));
+            }
+            stirred.add(this);
+        }
+
+        rest() {
+            window.clearTimeout(this.timer);
+            this.timer = 0;
+            this.dock.classList.remove(`${this.block}__dock--idle`);
+        }
+
+        doze() {
+            this.timer = 0;
+            if (!this.awake()) return;
+            const hold = timeOf(this.token('hold'));
+            const quiet = performance.now() - this.moved;
+            if (quiet < hold) {
+                this.timer = window.setTimeout(() => this.doze(), hold - quiet);
+                return;
+            }
+            if (this.button.matches(':hover, :focus-visible')) {
+                this.timer = window.setTimeout(() => this.doze(), hold);
+                return;
+            }
+            const riding = this.dock.getBoundingClientRect().bottom
+                > this.view - this.gap - 1;
+            if (riding) this.dock.classList.add(`${this.block}__dock--idle`);
+        }
+
+        stir() {
+            if (!this.awake()) return;
+            this.moved = performance.now();
+            this.dock.classList.remove(`${this.block}__dock--idle`);
+            if (!this.timer) {
+                this.timer = window.setTimeout(
+                    () => this.doze(),
+                    timeOf(this.token('hold')),
+                );
+            }
+        }
     }
 
     /* Header. */
@@ -1371,17 +1654,24 @@ A new colour mode sends km:colormode on the document::
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
+        Fold,
+        anchorTop,
         attempt,
+        calm,
         clamp,
+        decodeId,
+        entrance,
         fade,
         glideAcross,
         glideTo,
         headerHeight,
+        holdPlace,
         isLightMode,
         isModifiedClick,
-        motion: { ease: motionEasing, ms: motionMs },
+        motion: { ease: motionEasing, length: animateLength, ms: motionMs },
         prefersReducedMotion,
         rafThrottle,
+        settleHash,
     };
     for (const init of [
         markLoadedIcons,

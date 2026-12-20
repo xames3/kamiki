@@ -1,0 +1,32 @@
+{#
+Kamiki Show More
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 19 December 2026
+Last updated on: 19 December 2026
+
+The content of the page. A page that folds gets the fold around its
+content and the dock with the button below it. Each other page gets
+its content as it is.
+#}
+{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- if kamiki.more.folds %}
+    <div class="km-more km-more--folded">
+        <div id="km-more-content"
+             class="km-more__content">{{- km_body -}}</div>
+        <div class="km-more__dock">
+            <button type="button"
+                    class="km-more__button"
+                    aria-controls="km-more-content"
+                    aria-expanded="false"
+                    data-km-label-more="{{ _('Show more') }}"
+                    data-km-label-less="{{ _('Show less') }}">
+                <span class="km-more__label">{{ _("Show more") }}</span>
+                {{ km_glyph(kamiki.more.icons.button ~ " km-more__icon") }}
+            </button>
+        </div>
+    </div>
+{%- else -%}
+    {{ km_body }}
+{%- endif %}

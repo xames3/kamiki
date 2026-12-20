@@ -41,6 +41,12 @@ msgstr ""
 msgid "Last updated on"
 msgstr ""
 
+msgid "Show more"
+msgstr ""
+
+msgid "Show less"
+msgstr ""
+
 msgid "Back to top"
 msgstr ""
 

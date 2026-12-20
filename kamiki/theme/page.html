@@ -4,13 +4,15 @@ Kamiki Page
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 19 December 2026
 
 The page of each document. The eyebrow above the title gives the day
 of the last change, the section and the trail of the page, in this
 order. The day and the trail are parts of their plugins, so a plugin
-that is off adds nothing. The parts of `kamiki.parts.after`, for
-example the feedback box, come after the content, then the pager.
+that is off adds nothing. A part of `kamiki.parts.fold` writes the
+content, which it reads as `km_body`. The parts of
+`kamiki.parts.after`, for example the feedback box, come after the
+content, then the pager.
 #}
 {%- extends "layout.html" %}
 {%- block body %}
@@ -44,7 +46,12 @@ example the feedback box, come after the content, then the pager.
                 </div>
             {%- endif %}
         {%- endblock km_eyebrow %}
-        {{ body }}
+        {% if kamiki.parts.fold -%}
+            {%- set km_body = body|safe %}
+            {%- include kamiki.parts.fold[0] %}
+        {%- else -%}
+            {{ body }}
+        {%- endif %}
         {%- for km_part in kamiki.parts.after %}
             {%- include km_part %}
         {%- endfor %}

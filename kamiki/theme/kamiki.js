@@ -13,10 +13,11 @@ at a load the title comes in part by part, then the blocks in view, and each
 block below comes in when it comes into view. In the pager, the head comes
 in first, then each card in the strip from left to right; a card outside the
 strip shows at once. The entrance looks into each Fold of a plugin, so the
-title and the blocks of folded content come in one by one. A glide finishes
-the entrance first, so the browser keeps its frames for the glide. The core
-helpers are shared on window.Kamiki, so a plugin reads them in its own
-script::
+title and the blocks of folded content come in one by one. When a Fold opens,
+each block that waits in the window shows at once, so the text that the fold
+uncovers is sharp. A glide finishes the entrance first, so the browser keeps
+its frames for the glide. The core helpers are shared on window.Kamiki, so a
+plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -404,6 +405,7 @@ A new colour mode sends km:colormode on the document::
         done: new Moment(),
         blocks: new Map(),
         animations: [],
+        later: new Map(),
         watch: null,
         finish() {
             entrance.watch?.disconnect();
@@ -411,9 +413,22 @@ A new colour mode sends km:colormode on the document::
                 () => animation.finish(),
             ));
             entrance.animations.length = 0;
+            entrance.later.clear();
             entrance.blocks.forEach((moment) => moment.pass());
             entrance.started.pass();
             entrance.done.pass();
+        },
+        show(within, bottom) {
+            entrance.later.forEach((parts, block) => {
+                if (!within.contains(block)
+                    || block.getBoundingClientRect().top >= bottom) return;
+                parts.forEach((animation) => attempt(
+                    () => animation.finish(),
+                ));
+                entrance.later.delete(block);
+                entrance.watch?.unobserve(block);
+            });
+            if (!entrance.later.size) entrance.watch?.disconnect();
         },
     };
 
@@ -583,6 +598,7 @@ A new colour mode sends km:colormode on the document::
     }
 
     function reveal(later, step, cardStep) {
+        entrance.later = later;
         if (!later.size) return;
         entrance.watch = new IntersectionObserver((entries) => {
             const now = document.timeline.currentTime;
@@ -856,6 +872,7 @@ A new colour mode sends km:colormode on the document::
 
         settle(open) {
             this.stop();
+            if (open) entrance.show(this.content, this.view);
             this.host.classList.remove(`${this.block}--folding`);
             this.settled(!open);
             this.content.style.maxHeight = '';
@@ -887,6 +904,7 @@ A new colour mode sends km:colormode on the document::
         }
 
         open(from, to) {
+            entrance.show(this.content, this.view);
             return this.resize(true, from, to);
         }
 

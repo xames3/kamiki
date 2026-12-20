@@ -4,7 +4,7 @@ Kamiki
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 14 December 2026
+Last updated on: 19 December 2026
 
 Kamiki is a theme and an extension for Sphinx. It gives a site its
 layout, its styles, its directives and its roles.
@@ -29,6 +29,7 @@ from kamiki.machinery import events
 from kamiki.machinery import icons  # noqa: F401
 from kamiki.machinery import metadata
 from kamiki.machinery import pager  # noqa: F401
+from kamiki.machinery import reading  # noqa: F401
 from kamiki.machinery import site  # noqa: F401
 from kamiki.machinery import templates
 from kamiki.machinery.config import conf

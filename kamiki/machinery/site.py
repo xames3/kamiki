@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 18 December 2026
+Last updated on: 19 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -85,6 +85,7 @@ if t.TYPE_CHECKING:
 
 PARTS: t.Final[tuple[str, ...]] = (
     "entrance",
+    "fold",
     "glide",
     "sidebar",
     "menu",
@@ -250,6 +251,7 @@ class Motion(Config):
     :cvar speed: How quick each motion is, from 0.25 to 4. 2 is two
         times as quick.
     :cvar entrance: Whether the parts of a page come in at a load.
+    :cvar fold: Whether a long page opens and folds with a spring.
     :cvar glide: Whether a link to a place on the page glides there.
     :cvar sidebar: Whether the sidebar slides in and out.
     :cvar menu: Whether the dropdowns of the top nav drop in.
@@ -260,6 +262,7 @@ class Motion(Config):
     reduce = Switch(default=False)
     speed = Number(min=0.25, max=4, default=1.0)
     entrance = Switch(default=True)
+    fold = Switch(default=True)
     glide = Switch(default=True)
     sidebar = Switch(default=True)
     menu = Switch(default=True)

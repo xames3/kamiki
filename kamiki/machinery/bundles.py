@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 16 December 2026
+Last updated on: 19 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -39,8 +39,10 @@ header, `sidebar.html.jinja` below the title of the sidebar,
 `eyebrow.html.jinja` in the line above the title of a page,
 `after.html.jinja` after the content of a page and `footer.html.jinja`
 in the lines of the footer. Templates read them as
-`kamiki.parts.<place>`, for example `kamiki.parts.after`. A plugin
-that is off adds no CSS, no JS and no part.
+`kamiki.parts.<place>`, for example `kamiki.parts.after`. A part
+`fold.html.jinja` wraps the content of each page, which it reads as
+`km_body`; only one plugin can have it. A plugin that is off adds no
+CSS, no JS and no part.
 """
 
 import contextlib
@@ -77,7 +79,9 @@ PLACES: t.Final[tuple[str, ...]] = (
     "eyebrow",
     "after",
     "footer",
+    "fold",
 )
+ALONE: t.Final[frozenset[str]] = frozenset(("fold",))
 SUFFIXES: t.Final[tuple[str, ...]] = (".css", ".js")
 BROWSERS: t.Final[tuple[str, ...]] = (
     "chrome >= 120",
@@ -120,7 +124,8 @@ def collect() -> None:
 
     :raises KamikiError: For a `head.js` without `head_order`,
         `head_order` without a `head.js`, two plugins with one
-        `head_order`, or a head script that closes its element.
+        `head_order`, a head script that closes its element, or two
+        plugins with a part of a place for one plugin.
     """
     orders = head_orders()
     parts.clear()
@@ -155,6 +160,14 @@ def collect() -> None:
                 *cls.spec.place,
             )
         scripts[t.cast("int", order)] = inline(head)
+    for place in ALONE:
+        if len(found := places[place]) > 1:
+            first, second = (part.partition("/")[0] for part in found[:2])
+            raise KamikiError(
+                f"plugin {first!r}: expected one plugin with"
+                f" {place}.html.jinja, got {second!r} too",
+                p.join(plugins.folders[first], f"{place}.html.jinja"),
+            )
     theme = (inline(file),) if p.isfile(file := p.join(THEME, HEAD)) else ()
     Namespace.head = theme + tuple(scripts[order] for order in sorted(scripts))
     Namespace.parts = Values(

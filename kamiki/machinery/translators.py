@@ -1,0 +1,309 @@
+"""\
+Kamiki Translators
+==================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+`Translator` is the base of each part that a plugin adds to the HTML
+writer. A part declares the methods of the Sphinx translator that it
+changes. Each `visit_` and `depart_` method calls `super()`, so the
+parts below it and Sphinx still write their HTML::
+
+    class CodeExplainBlocks(Translator):
+        km_blocks: int = 0
+
+        def visit_literal_block(self, node):
+            self.km_blocks += 1
+            self.body.append(self.km_step())
+            super().visit_literal_block(node)
+
+        def km_step(self):
+            return f"<span>{self.km_blocks}</span>"
+
+A part reads the values of its plugin from its Config class, for
+example `CodeExplain.current.numbers`. Each new name of a part starts
+with `km_`, so a later Sphinx cannot take it. One part can replace a
+method of Sphinx other than a visitor with no `super()`, for example
+`add_permalink_ref`.
+
+When the builder starts, the machinery makes one translator from the
+parts of the site, then the parts of the active plugins by plugin
+name, then the translator of the builder. A subclass of a part takes
+the place of its parent. With the translator of Sphinx, this gives
+the class `KamikiHTML5Translator`.
+"""
+
+import importlib.metadata
+import typing as t
+
+from docutils import nodes
+from sphinx.writers.html5 import HTML5Translator
+
+from kamiki.machinery import events
+from kamiki.machinery import plugins
+from kamiki.machinery.config import NEAR
+from kamiki.machinery.config import origin
+from kamiki.machinery.config import path
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import suggestion
+
+if t.TYPE_CHECKING:
+    from sphinx.application import Sphinx
+
+    base = HTML5Translator
+else:
+    base = object
+
+SPHINX: t.Final[frozenset[str]] = frozenset(dir(HTML5Translator))
+VISITORS: t.Final[tuple[str, ...]] = tuple(
+    sorted(name for name in SPHINX if name.startswith(("visit_", "depart_")))
+)
+PREFIX: t.Final[str] = "km_"
+
+
+class Part(t.NamedTuple):
+    """The options object of a part, which its declaration gives.
+
+    :param place: The file and the line of the class statement.
+    :param own: The names that the Sphinx translator does not have.
+    :param replaces: The methods of Sphinx that it replaces with no
+        `super()`.
+    :param visits: Its `visit_` and `depart_` methods.
+    """
+
+    place: tuple[str, int]
+    own: tuple[str, ...]
+    replaces: tuple[str, ...]
+    visits: tuple[str, ...]
+
+
+parts: t.Final[dict[type[Translator], Part]] = {}
+
+
+class Translator(base):
+    """The base of each part of the HTML writer."""
+
+    def __init_subclass__(
+        cls, *, joined: bool = False, **keywords: t.Any
+    ) -> None:
+        """Check the part and record it.
+
+        :param joined: Whether the machinery makes the class from the
+            parts. It gets no checks.
+        :param keywords: What the parent class takes.
+        :raises KamikiError: For a visitor with no `super()`, or a new
+            name that does not start with `km_`.
+        """
+        super().__init_subclass__(**keywords)
+        if joined:
+            return
+        key = cls.__module__, cls.__qualname__
+        for old in [
+            old for old in parts if (old.__module__, old.__qualname__) == key
+        ]:
+            del parts[old]
+        parts[cls] = read(cls, origin())
+
+
+def read(cls: type, place: tuple[str, int]) -> Part:
+    """Return the options object of a part from its class body.
+
+    :param cls: The part.
+    :param place: The file and the line of its class statement.
+    :return: Its options object.
+    :raises KamikiError: For a visitor of Sphinx with no `super()`, or
+        a new name that does not start with `km_`.
+    """
+    own: list[str] = []
+    replaces: list[str] = []
+    visits: list[str] = []
+    for name, value in vars(cls).items():
+        if name.startswith("__"):
+            continue
+        visitor = name.startswith(("visit_", "depart_"))
+        if visitor:
+            visits.append(name)
+        if name not in SPHINX:
+            if not (visitor or name.startswith(PREFIX)):
+                raise KamikiError(
+                    f"{cls.__name__}.{name}: expected a name that starts with"
+                    f" {PREFIX}, got {name} instead; a later Sphinx can give"
+                    " the translator this name",
+                    *events.place_of(value),
+                )
+            own.append(name)
+        elif not calls_super(value):
+            if visitor:
+                raise KamikiError(
+                    f"{cls.__name__}.{name}: expected a call of super(), got"
+                    " none instead; call it so that the parts below run",
+                    *events.place_of(value),
+                )
+            replaces.append(name)
+    return Part(place, tuple(own), tuple(replaces), tuple(visits))
+
+
+def calls_super(value: object) -> bool:
+    """Return whether a method calls `super()`."""
+    code = getattr(value, "__code__", None)
+    return code is not None and (
+        "super" in code.co_names and "__class__" in code.co_freevars
+    )
+
+
+@events.on("builder-inited", html=True)
+def join(app: Sphinx) -> None:
+    """Put the active parts above the translator of the builder.
+
+    :param app: The Sphinx application.
+    :raises KamikiError: For a part that the build cannot run.
+    """
+    found = active()
+    if not found:
+        return
+    check(app, found)
+    current = app.builder.get_translator_class()
+    joined = type(
+        f"Kamiki{current.__name__}", (*found, current), {}, joined=True
+    )
+    app.set_translator(app.builder.name, joined, override=True)
+
+
+def active() -> list[type[Translator]]:
+    """Return the parts that join, in the order of the parents.
+
+    :return: The last subclass of each chain of the site, then of each
+        active plugin by plugin name.
+    :raises KamikiError: For a subclass outside a plugin that is off,
+        of a part of that plugin.
+    """
+    if not parts:
+        return []
+    installed = {
+        point.name: point
+        for point in importlib.metadata.entry_points(group=plugins.GROUP)
+    }
+    owners = {cls: owner(cls, installed) for cls in parts}
+    for cls, plugin in owners.items():
+        if (
+            plugin
+            and plugin not in plugins.active
+            and plugins.plugin_of(cls, installed) != plugin
+        ):
+            raise KamikiError(
+                f"{cls.__name__}: expected a subclass of a part of an active"
+                f" plugin, got one of plugin {plugin!r} instead, which is off",
+                *parts[cls].place,
+            )
+    kept = [
+        cls
+        for cls, plugin in owners.items()
+        if plugin is None or plugin in plugins.active
+    ]
+    last = [
+        cls
+        for cls in kept
+        if not any(
+            other is not cls and issubclass(other, cls) for other in kept
+        )
+    ]
+    return sorted(
+        last, key=lambda cls: (owners[cls] is not None, owners[cls] or "")
+    )
+
+
+def owner(
+    cls: type, installed: dict[str, importlib.metadata.EntryPoint]
+) -> str | None:
+    """Return the plugin of the first part in the chain of a part."""
+    for each in reversed(cls.__mro__):
+        if each in parts and (plugin := plugins.plugin_of(each, installed)):
+            return plugin
+    return None
+
+
+def check(app: Sphinx, found: list[type[Translator]]) -> None:
+    """Check the parts that join, together and with the builder.
+
+    :param app: The Sphinx application.
+    :param found: The parts that join.
+    :raises KamikiError: For a visitor that `app.add_node` hides, a
+        visitor of a node that does not exist, two parts with one new
+        name, or two parts that replace one method of Sphinx.
+    """
+    registry = app.registry.translation_handlers
+    handlers = registry.get(app.builder.name)
+    if handlers is None:
+        handlers = registry.get(app.builder.format, {})
+    names = node_names()
+    own: dict[str, type] = {}
+    replaced: dict[str, type] = {}
+    for cls in found:
+        for each in cls.__mro__:
+            if each not in parts:
+                continue
+            part = parts[each]
+            for name in part.visits:
+                node = name.partition("_")[2]
+                if node in handlers:
+                    raise KamikiError(
+                        f"{each.__name__}.{name}: expected a node with no"
+                        f" visitor of app.add_node, got {node} instead; that"
+                        " visitor hides this method",
+                        *part.place,
+                    )
+                if name not in SPHINX and node not in names:
+                    raise KamikiError(
+                        f"{each.__name__}.{name}: expected a visitor of a node"
+                        f" class, got {name} instead"
+                        + suggestion(name, VISITORS, str, NEAR),
+                        *part.place,
+                    )
+            for name in part.own:
+                once(own, name, each, "one part with this name", part.place)
+            for name in part.replaces:
+                once(
+                    replaced,
+                    name,
+                    each,
+                    "one part that replaces it with no super()",
+                    part.place,
+                )
+
+
+def once(
+    seen: dict[str, type],
+    name: str,
+    cls: type,
+    expected: str,
+    place: tuple[str, int],
+) -> None:
+    """Refuse a name in two parts that are not in one chain.
+
+    :param seen: The first part with each name.
+    :param name: The name, for example `km_step`.
+    :param cls: The part that has it.
+    :param expected: What the error expects.
+    :param place: The place of the class statement of the part.
+    :raises KamikiError: When a part in another chain has the name.
+    """
+    other = seen.setdefault(name, cls)
+    if not (issubclass(cls, other) or issubclass(other, cls)):
+        raise KamikiError(
+            f"{name}: expected {expected}, got {path(other)} and {path(cls)}"
+            " instead",
+            *place,
+        )
+
+
+def node_names() -> frozenset[str]:
+    """Return the name of each node class that is imported."""
+    found: set[str] = set()
+    todo: list[type] = [nodes.Node]
+    while todo:
+        cls = todo.pop()
+        found.add(cls.__name__)
+        todo.extend(cls.__subclasses__())
+    return frozenset(found)

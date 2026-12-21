@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 17 December 2026
+Last updated on: 21 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -158,6 +158,7 @@ def shipped() -> dict[str, type[Config]]:
 
 plugin_names: t.Final[dict[str, str]] = {}
 folders: t.Final[dict[str, str]] = {}
+active: t.Final[set[str]] = set()
 
 
 def load(app: Sphinx) -> bool:
@@ -191,12 +192,13 @@ def load(app: Sphinx) -> bool:
                 f" got {name!r} instead",
                 *enabled.place,
             )
-    active = {
+    active.clear()
+    active.update(
         name
         for name, _ in imported
         if name not in disabled.names
         and (loads.get(name, True) or name in enabled.names)
-    }
+    )
     config.groups.clear()
     config.off_groups.clear()
     config.instances.clear()

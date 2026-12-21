@@ -1314,6 +1314,22 @@ target of the page.
     transition: none;
 }
 
+/*
+A page that leaves with the sidebar open keeps the blur behind the sidebar: the
+blur moves from the backdrop to the parts below it. Each block of the page gets
+its own blur, so a fixed part, such as the button back to the top, stays in its
+place.
+*/
+.km-body--sidebar-leaving {
+    & .km-sidebar__backdrop {
+        backdrop-filter: none;
+    }
+
+    & :is(.km-header, .km-page > *, .km-footer) {
+        filter: blur(var(--km-backdrop-blur));
+    }
+}
+
 .km-sidebar {
     position: fixed;
     top: 0;
@@ -2047,6 +2063,85 @@ the new page shows through. With reduced motion the colours fade instead.
         outline-color var(--km-motion-recolor) var(--km-ease-smooth),
         fill var(--km-motion-recolor) var(--km-ease-smooth),
         stroke var(--km-motion-recolor) var(--km-ease-smooth) !important;
+}
+
+/*
+Page to page. The old page stays on screen until its content has gone out of
+focus, then the new page plays its own entrance. The header, the sidebar and the
+footer do not move. An open dropdown leaves with the content. After a click on
+a pager card, the script names each part in view and gives it its delay, so the
+parts leave one by one and the card goes last. A new colour mode
+(km-document--revealing) keeps its own circle.
+*/
+@keyframes km-nav-fade {
+    to {
+        opacity: 0;
+    }
+}
+
+@keyframes km-nav-sink {
+    to {
+        transform: translateY(var(--km-motion-rise-small));
+    }
+}
+
+@keyframes km-nav-unfocus {
+    to {
+        opacity: 0;
+        filter: blur(var(--km-focus-blur));
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root {
+        --km-nav-out: calc(var(--km-motion-fade) * 0.6);
+    }
+
+    .km-document--leaving .km-layout__content {
+        view-transition-name: km-content;
+    }
+
+    :root:not(.km-document--revealing) {
+        &::view-transition-group(root) {
+            animation: none;
+        }
+
+        &::view-transition-old(root),
+        &::view-transition-new(root) {
+            mix-blend-mode: normal;
+            animation: none;
+        }
+
+        &::view-transition-new(root) {
+            z-index: 0;
+        }
+
+        &::view-transition-old(root) {
+            z-index: 1;
+            animation: km-nav-fade var(--km-motion-unfocus) steps(1, end) both;
+        }
+    }
+
+    ::view-transition-old(km-content) {
+        animation: km-nav-unfocus var(--km-motion-unfocus)
+            var(--km-ease-unfocus) both;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(km-dropdown) {
+        animation:
+            km-nav-fade var(--km-nav-out) var(--km-ease-smooth) both,
+            km-nav-sink var(--km-nav-out) var(--km-ease-smooth) both;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-group(km-content) {
+        z-index: 1;
+    }
+
+    ::view-transition-group(km-dropdown) {
+        z-index: 2;
+    }
 }
 
 @media (prefers-reduced-motion: no-preference) {

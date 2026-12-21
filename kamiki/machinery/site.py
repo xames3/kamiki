@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 19 December 2026
+Last updated on: 21 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -58,6 +58,8 @@ from docutils import nodes
 from sphinx import addnodes
 
 from kamiki.machinery import toctree
+from kamiki.machinery.bundles import TRANSITIONS
+from kamiki.machinery.bundles import inline
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
@@ -73,6 +75,7 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.events import on
 from kamiki.machinery.icons import Icons
+from kamiki.machinery.templates import Namespace
 
 if t.TYPE_CHECKING:
     import markupsafe
@@ -85,6 +88,7 @@ if t.TYPE_CHECKING:
 
 PARTS: t.Final[tuple[str, ...]] = (
     "entrance",
+    "leave",
     "fold",
     "glide",
     "sidebar",
@@ -251,6 +255,8 @@ class Motion(Config):
     :cvar speed: How quick each motion is, from 0.25 to 4. 2 is two
         times as quick.
     :cvar entrance: Whether the parts of a page come in at a load.
+    :cvar leave: Whether a page leaves with a view transition when a
+        link opens another page of the site.
     :cvar fold: Whether a long page opens and folds with a spring.
     :cvar glide: Whether a link to a place on the page glides there.
     :cvar sidebar: Whether the sidebar slides in and out.
@@ -262,6 +268,7 @@ class Motion(Config):
     reduce = Switch(default=False)
     speed = Number(min=0.25, max=4, default=1.0)
     entrance = Switch(default=True)
+    leave = Switch(default=True)
     fold = Switch(default=True)
     glide = Switch(default=True)
     sidebar = Switch(default=True)
@@ -287,6 +294,19 @@ class Motion(Config):
                     " set reduce to False"
                 )
         return None
+
+    @on("config-inited", priority=120)
+    def hand(self, _app: Sphinx, _config: SphinxConfig) -> None:
+        """Give the pages the transitions script when `leave` is on.
+
+        Templates read it as `kamiki.transitions`. It is empty when
+        `leave` is off or `reduce` is on.
+
+        :param _app: The Sphinx application.
+        :param _config: The Sphinx configuration.
+        """
+        moves = self.leave and not self.reduce
+        Namespace.transitions = inline(TRANSITIONS) if moves else ""
 
 
 class Site(Config):

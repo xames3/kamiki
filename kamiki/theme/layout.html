@@ -4,7 +4,7 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 20 December 2026
+Last updated on: 21 December 2026
 
 The shell of each page.
 #}
@@ -45,6 +45,18 @@ The shell of each page.
                   content="dark" />
             <meta name="theme-color"
                   content="#000000" />
+        {%- endif %}
+        {%- if kamiki.transitions %}
+            <style>
+                @media (prefers-reduced-motion: no-preference) {
+                    @view-transition {
+                        navigation: auto;
+                    }
+                }
+            </style>
+            <script>
+                {{ kamiki.transitions }}
+            </script>
         {%- endif %}
         {%- for km_script in kamiki.head %}
             <script>

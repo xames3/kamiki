@@ -1,0 +1,175 @@
+/*
+Kamiki Admonition
+=================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+The box of a note, a tip or a warning. Each kind has its colour, and its icon
+stands at the left of the first line. The icon gives the title to the eye, so
+the title of a kind is for screen readers only. A box of .. admonition:: keeps
+its title. Dark is the value of each token; the light values are here two
+times, for data-km-mode="light" and for "system" on a device that is light.
+*/
+
+:root {
+    --km-color-admonition-base-bg: var(--km-color-surface-up-3);
+    --km-color-admonition-danger-bg: 0 54.44% 12.95%;
+    --km-color-admonition-danger-fg: 5.6 76.17% 57.5%;
+    --km-color-admonition-hint-bg: 285.39 73.16% 19.06%;
+    --km-color-admonition-hint-fg: 296.58 100% 73.25%;
+    --km-color-admonition-tip-bg: 141.89 55.64% 21.2%;
+    --km-color-admonition-tip-fg: 123.11 65.98% 42.78%;
+    --km-color-admonition-warning-bg: 28.89 100% 10.59%;
+    --km-color-admonition-warning-fg: 34.59 100% 50%;
+    --km-color-admonition-seealso-bg: 213.21 94% 15%;
+    --km-color-admonition-seealso-fg: 208.46 100% 64%;
+}
+
+:root[data-km-mode="light"] {
+    --km-color-admonition-base-bg: var(--km-color-surface-up-1);
+    --km-color-admonition-danger-bg: 0 85% 95%;
+    --km-color-admonition-danger-fg: 5 76% 40%;
+    --km-color-admonition-hint-bg: 285 70% 95%;
+    --km-color-admonition-hint-fg: 290 70% 35%;
+    --km-color-admonition-tip-bg: 142 55% 93%;
+    --km-color-admonition-tip-fg: 125 66% 26%;
+    --km-color-admonition-warning-bg: 29 100% 92%;
+    --km-color-admonition-warning-fg: 25 100% 32%;
+    --km-color-admonition-seealso-bg: 213 94% 94%;
+    --km-color-admonition-seealso-fg: 210 100% 36%;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] {
+        --km-color-admonition-base-bg: var(--km-color-surface-up-1);
+        --km-color-admonition-danger-bg: 0 85% 95%;
+        --km-color-admonition-danger-fg: 5 76% 40%;
+        --km-color-admonition-hint-bg: 285 70% 95%;
+        --km-color-admonition-hint-fg: 290 70% 35%;
+        --km-color-admonition-tip-bg: 142 55% 93%;
+        --km-color-admonition-tip-fg: 125 66% 26%;
+        --km-color-admonition-warning-bg: 29 100% 92%;
+        --km-color-admonition-warning-fg: 25 100% 32%;
+        --km-color-admonition-seealso-bg: 213 94% 94%;
+        --km-color-admonition-seealso-fg: 210 100% 36%;
+    }
+}
+
+.admonition {
+    --km-color-admonition-fg: var(--km-color-text-down-2);
+    --km-color-admonition-bg: var(--km-color-surface-up-3);
+    --km-color-admonition-bg-alpha: 0.5;
+    --km-color-admonition-border: hsl(var(--km-color-text-down-2) / 0.2);
+    --km-admonition-line: calc(var(--km-font-size-down-1) * 1.625);
+    margin: var(--km-space-16) auto;
+    padding: var(--km-space-4) var(--km-space-6);
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.625;
+    border-radius: var(--km-radius-normal);
+    background:
+        linear-gradient(
+            hsl(
+                var(--km-color-admonition-bg) /
+                    var(--km-color-admonition-bg-alpha)
+            )
+            0
+            0
+        )
+        hsl(var(--km-color-admonition-base-bg));
+    color: hsl(var(--km-color-admonition-fg));
+
+    & > p:not(.admonition-title) {
+        margin-top: 0;
+    }
+
+    & code {
+        background-color: transparent;
+        border-color: var(--km-color-admonition-border);
+    }
+
+    & :not(pre) > code,
+    & a code {
+        color: inherit;
+    }
+
+    & a code {
+        text-decoration-color: inherit;
+    }
+}
+
+.admonition:is(
+    .note, .seealso, .tip, .hint, .important, .danger, .error, .warning,
+    .caution, .attention
+) {
+    position: relative;
+    padding-left: var(--km-space-12);
+
+    & > .admonition-title {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    & > .km-admonition__icon {
+        position: absolute;
+        left: 1rem;
+        width: 28px;
+        height: var(--km-admonition-line);
+        line-height: var(--km-admonition-line);
+        text-align: center;
+        pointer-events: none;
+    }
+
+    @media (width < 768px) {
+        padding-left: var(--km-space-10);
+
+        & > .km-admonition__icon {
+            left: 0.5rem;
+        }
+    }
+}
+
+.admonition.note {
+    --km-color-admonition-bg-alpha: 1;
+}
+
+.admonition:is(
+    .seealso, .tip, .hint, .important, .danger, .error, .warning, .caution,
+    .attention
+) {
+    --km-color-admonition-bg-alpha: 0.4;
+    --km-color-admonition-border: hsl(var(--km-color-admonition-fg) / 0.3);
+}
+
+.admonition.seealso {
+    --km-color-admonition-fg: var(--km-color-admonition-seealso-fg);
+    --km-color-admonition-bg: var(--km-color-admonition-seealso-bg);
+}
+
+.admonition.tip {
+    --km-color-admonition-fg: var(--km-color-admonition-tip-fg);
+    --km-color-admonition-bg: var(--km-color-admonition-tip-bg);
+    --km-color-admonition-bg-alpha: 0.3;
+}
+
+.admonition:is(.hint, .important) {
+    --km-color-admonition-fg: var(--km-color-admonition-hint-fg);
+    --km-color-admonition-bg: var(--km-color-admonition-hint-bg);
+}
+
+.admonition:is(.danger, .error) {
+    --km-color-admonition-fg: var(--km-color-admonition-danger-fg);
+    --km-color-admonition-bg: var(--km-color-admonition-danger-bg);
+}
+
+.admonition:is(.warning, .caution, .attention) {
+    --km-color-admonition-fg: var(--km-color-admonition-warning-fg);
+    --km-color-admonition-bg: var(--km-color-admonition-warning-bg);
+}

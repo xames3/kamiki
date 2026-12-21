@@ -27,6 +27,14 @@ window.Kamiki, so a plugin reads them in its own script::
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
 
+A plugin reads its translated text with say, copies text with copyText and
+shows a short note above a control with flashTooltip, which also tells a
+screen reader::
+
+    copyText(url).then((copied) => flashTooltip(
+        link, say(copied ? 'permalink.copied' : 'permalink.failed'),
+    ));
+
 A new colour mode sends km:colormode on the document::
 
     document.addEventListener('km:colormode', repaint);
@@ -102,6 +110,7 @@ A new colour mode sends km:colormode on the document::
     const REVEAL_FEATHER_MAX_PX = 900;
     const REVEAL_STRETCH = 2.2;
     const REVEAL_HIDDEN_SHARE = 0.035;
+    const STRINGS = attempt(() => JSON.parse(root.dataset.kmStrings)) ?? {};
 
     /* Core. */
     function attempt(fn) {
@@ -388,6 +397,64 @@ A new colour mode sends km:colormode on the document::
                 window.setTimeout(task, 1);
             }
         });
+    }
+
+    function say(key) {
+        return STRINGS[key] ?? '';
+    }
+
+    function copyByHand(text) {
+        const field = document.createElement('textarea');
+        const active = document.activeElement;
+        field.value = text;
+        field.setAttribute('readonly', '');
+        field.style.cssText = 'position: fixed; top: 0; left: 0; opacity: 0; '
+            + 'pointer-events: none;';
+        document.body.append(field);
+        field.select();
+        const copied = attempt(() => document.execCommand('copy')) ?? false;
+        field.remove();
+        active?.focus?.({ preventScroll: true });
+        return copied;
+    }
+
+    function copyText(text) {
+        if (window.isSecureContext && navigator.clipboard?.writeText) {
+            return navigator.clipboard.writeText(text)
+                .then(() => true, () => copyByHand(text));
+        }
+        return Promise.resolve(copyByHand(text));
+    }
+
+    const liveRegion = document.createElement('div');
+    let announcing = 0;
+
+    function initAnnounce() {
+        liveRegion.className = 'km-sr-only';
+        liveRegion.setAttribute('role', 'status');
+        document.body.append(liveRegion);
+    }
+
+    function announce(message) {
+        window.clearTimeout(announcing);
+        liveRegion.textContent = message;
+        announcing = window.setTimeout(() => {
+            liveRegion.textContent = '';
+        }, durationMs('--km-tooltip-hold'));
+    }
+
+    const tooltips = new WeakMap();
+
+    function flashTooltip(element, message) {
+        announce(message);
+        window.clearTimeout(tooltips.get(element));
+        element.setAttribute('data-km-tooltip', message);
+        element.classList.add('km-tooltip');
+        void element.offsetWidth;
+        element.classList.add('km-tooltip--visible');
+        tooltips.set(element, window.setTimeout(() => {
+            element.classList.remove('km-tooltip--visible');
+        }, durationMs('--km-tooltip-hold')));
     }
 
     class Moment {
@@ -1840,12 +1907,15 @@ A new colour mode sends km:colormode on the document::
         FOCUSABLE,
         Fold,
         anchorTop,
+        announce,
         attempt,
         calm,
         clamp,
+        copyText,
         decodeId,
         entrance,
         fade,
+        flashTooltip,
         glideAcross,
         glideTo,
         headerHeight,
@@ -1855,9 +1925,11 @@ A new colour mode sends km:colormode on the document::
         motion: { ease: motionEasing, length: animateLength, ms: motionMs },
         prefersReducedMotion,
         rafThrottle,
+        say,
         settleHash,
     };
     for (const init of [
+        initAnnounce,
         markLoadedIcons,
         initHeaderHeight,
         initLogoInvert,

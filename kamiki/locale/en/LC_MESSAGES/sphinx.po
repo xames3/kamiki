@@ -47,6 +47,15 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
+msgid "Copy link"
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Copy failed"
+msgstr ""
+
 msgid "Back to top"
 msgstr ""
 

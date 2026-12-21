@@ -15,9 +15,11 @@ from kamiki.machinery.config import rule
 from kamiki.machinery.directives import Directive
 from kamiki.machinery.events import on
 from kamiki.machinery.roles import Role
+from kamiki.machinery.templates import N_
 from kamiki.machinery.translators import Translator
 
 __all__: list[str] = [
+    "N_",
     "Config",
     "Directive",
     "Role",

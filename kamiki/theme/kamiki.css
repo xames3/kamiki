@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 19 December 2026
+Last updated on: 21 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
@@ -78,6 +78,7 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-layout-container: 675px;
     --km-layout-shell: 1080px;
     --km-layout-header-height: 4rem;
+    --km-layout-header-fade: 8rem;
     --km-layout-anchor-offset: 0.75rem;
     --km-header-height: var(--km-layout-header-height);
     --km-code-pad: var(--km-space-4);
@@ -154,6 +155,7 @@ A token of one part comes with that part, in the CSS of its plugin.
 @media (width >= 1024px) {
     :root {
         --km-layout-header-height: 5rem;
+        --km-layout-header-fade: 6rem;
     }
 }
 
@@ -758,7 +760,10 @@ pre span.linenos {
     padding: 1px 0.5rem;
 }
 
-/* Focus. A ring shows the place of the keyboard on a link or a control. */
+/*
+Focus. A ring shows the place of the keyboard on a link or a control. A part
+that a script focuses, for example the target of a link, shows no ring.
+*/
 :focus-visible {
     outline: 2px solid hsl(var(--km-color-focus));
 }
@@ -782,6 +787,10 @@ pre span.linenos {
 
 :where(a, button, summary, table, [tabindex]):focus-visible {
     border-radius: 0.25rem;
+}
+
+[tabindex="-1"]:focus {
+    outline: none;
 }
 
 /*
@@ -896,7 +905,7 @@ with Kamiki.fade(element, axis) in its script.
         position: absolute;
         inset: 0 0 auto;
         z-index: -1;
-        height: 8rem;
+        height: var(--km-layout-header-fade);
         pointer-events: none;
         background-image: linear-gradient(
             hsl(var(--km-color-surface-baseline)),
@@ -908,7 +917,6 @@ with Kamiki.fade(element, axis) in its script.
 
     @media (width >= 1024px) {
         &::before {
-            height: 6rem;
             background-image: linear-gradient(
                 hsl(var(--km-color-surface-baseline) / 0.75),
                 transparent
@@ -1587,6 +1595,14 @@ html:not(.km-document--scripted) .km-sidebar:target {
     .km-sidebar__buttons {
         transition-property: none;
     }
+}
+
+/*
+Anchors. A link to a part of the page puts the part below the fade of the
+header, also on a load with its address and with no script.
+*/
+.km-page :where([id]) {
+    scroll-margin-top: var(--km-layout-header-fade);
 }
 
 /*

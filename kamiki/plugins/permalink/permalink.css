@@ -1,0 +1,39 @@
+/*
+Kamiki Permalink
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+A heading with a link. The script marks it, and a heading takes the pointer,
+as a click on its text clicks the link. The link has no content: its focus
+ring goes around the heading, and the note of a copy stands above the text.
+*/
+
+.km-permalink {
+    position: relative;
+
+    & > .headerlink {
+        position: static;
+        --km-tooltip-top: -0.25rem;
+
+        &:focus-visible {
+            outline: none;
+
+            &::before {
+                content: "";
+                position: absolute;
+                inset: 0;
+                border-radius: calc(var(--km-radius-normal) / 4);
+                outline: 2px solid hsl(var(--km-color-focus));
+                outline-offset: 2px;
+                pointer-events: none;
+            }
+        }
+    }
+}
+
+:is(h1, h2, h3, h4, h5, h6).km-permalink {
+    cursor: pointer;
+}

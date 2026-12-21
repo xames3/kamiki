@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 18 December 2026
+Last updated on: 21 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -68,7 +68,7 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
 NEAR: t.Final[float] = 0.8
 HYPHENS: t.Final[dict[int, int]] = str.maketrans("_.", "--")
 MEMBERS: t.Final[frozenset[str]] = frozenset(
-    ("directive", "head", "parts", "role")
+    ("directive", "head", "parts", "role", "strings")
 )
 REPLACEABLE: t.Final[frozenset[str]] = frozenset(("run",))
 METHODS: t.Final[tuple[type, ...]] = (
@@ -249,6 +249,9 @@ class Config:
         site without a kit. It is needed for a Pro name, and it also
         replaces a Free name, for example `"lightbulb": "fa-solid
         fa-sun"`.
+    :cvar strings: The text that the script of the plugin shows, by
+        its key. `N_` marks each text for the catalogue, and the
+        script reads it with `Kamiki.say("<group>.<key>")`.
     :cvar head_order: The place of the `head.js` of the plugin in the
         head of each page, from 0 to 99.
     :cvar files: The files that the plugin writes in the output folder,
@@ -265,6 +268,7 @@ class Config:
     icons = Attribute(Mapping(Text(), Icon(), default={}))
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
+    strings = Attribute(Mapping(Text(), Text(), default={}))
     head_order = Attribute(Number(int, min=0, max=99))
     files = Attribute(List(Text(), default=()))
     current = Current()

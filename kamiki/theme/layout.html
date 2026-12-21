@@ -16,6 +16,7 @@ The shell of each page.
 <html lang="{{ (language or 'en')|replace('_', '-') }}"
       class="km-document"
       data-content_root="{{ content_root }}"
+      {%- if kamiki.strings %} data-km-strings="{{ kamiki.strings|e }}"{%- endif %}
       {%- if km_mode != "dark" %} data-km-mode="{{ km_mode }}"{%- endif %}
       {%- if km_motion.reduce %} data-km-motion="reduce"{%- endif %}
       {%- if km_motion.reduced %} data-km-reduced="{{ km_motion.reduced }}"{%- endif %}

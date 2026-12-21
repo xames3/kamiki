@@ -8,9 +8,9 @@ Last updated on: 21 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css,
 before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, fade, shell, header, nav, logo, sidebar, eyebrow,
-strip, pager, footer and reveal. A site and a plugin read the tokens in their
-own CSS::
+motion, reset, base, focus, tooltip, fade, shell, header, nav, logo, sidebar,
+eyebrow, strip, pager, footer and reveal. A site and a plugin read the tokens
+in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -64,6 +64,7 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-color-title: var(--km-color-text-baseline);
     --km-color-secondary: var(--km-color-text-down-2);
     --km-color-meta: var(--km-color-text-down-4);
+    --km-color-tooltip-bg: var(--km-color-surface-up-3);
     --km-color-diff-added-bg: 142.1 70.6% 45.3% / 0.3;
     --km-color-diff-added-fg: 141 78.9% 85.1%;
     --km-color-diff-removed-bg: 0 84.2% 60.2% / 0.3;
@@ -150,6 +151,7 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-layer-sidebar: 1100;
     --km-layer-dropdown: 2000;
     --km-layer-enlarge: 3000;
+    --km-tooltip-hold: 1800ms;
 }
 
 @media (width >= 1024px) {
@@ -791,6 +793,42 @@ that a script focuses, for example the target of a link, shows no ring.
 
 [tabindex="-1"]:focus {
     outline: none;
+}
+
+/*
+Tooltip. A short note above a control, for example "Copied" after a copy. A
+script shows it with Kamiki.flashTooltip(element, message) for
+--km-tooltip-hold. It stands above the middle of the control, else at
+--km-tooltip-top and --km-tooltip-x, which the script of a plugin sets.
+*/
+.km-tooltip {
+    position: relative;
+
+    &::after {
+        content: attr(data-km-tooltip) / "";
+        position: absolute;
+        z-index: 1;
+        top: var(--km-tooltip-top, -25%);
+        left: var(--km-tooltip-x, 50%);
+        transform: translate(-50%, -100%);
+        padding: var(--km-space-0-5) var(--km-space-2);
+        white-space: nowrap;
+        pointer-events: none;
+        opacity: 0;
+        font-family: var(--km-font-sans);
+        font-size: var(--km-font-size-down-1);
+        font-weight: var(--km-weight-body);
+        line-height: 1.125rem;
+        --km-tracking: normal;
+        background: hsl(var(--km-color-tooltip-bg));
+        color: hsl(var(--km-color-text-baseline));
+        border-radius: calc(var(--km-radius-normal) / 4);
+        transition: opacity var(--km-motion-fade) var(--km-ease-smooth);
+    }
+}
+
+.km-tooltip--visible::after {
+    opacity: 1;
 }
 
 /*

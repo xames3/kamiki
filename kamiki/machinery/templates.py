@@ -48,6 +48,15 @@ All other names keep the form of docutils.
 docutils writes a mistake in rST as a message in the page and
 continues. The machinery stops the build at the first error.
 
+A plugin gives its script text in the class attribute `strings`, each
+text marked with `N_` for the catalogue. The machinery translates it
+when the build starts, and the script reads it with `Kamiki.say`::
+
+    class Permalink(Config):
+        strings = {"copied": N_("Copied")}
+
+    say("permalink.copied")
+
 A text in a template is translated with `_` and `ngettext`. A text
 with keywords is formatted, and each value is escaped in a `.jinja`
 template. `ngettext` always gives `num`::
@@ -63,6 +72,7 @@ the empty ones::
 
 import ast
 import difflib
+import json
 import logging
 import os
 import os.path as p
@@ -367,11 +377,15 @@ class Namespace:
     :cvar parts: The template parts of the active plugins, by the place
         in the page, for example `parts.head`. The machinery sets them
         one time for each build.
+    :cvar strings: The translated `strings` of the active groups as
+        JSON, by `<group>.<key>`, or empty when there are none. The
+        machinery sets them one time for each build.
     """
 
     head: tuple[str, ...] = ()
     transitions: str = ""
     parts: Values = Values(f"{NAME}.parts", {"head": ()})
+    strings: str = ""
     _pagename: str
     _doctree: nodes.document | None
 
@@ -518,6 +532,32 @@ def bridge(app: Sphinx) -> None:
     versions = f"{sphinx.__version__}-{app.extensions[NAME].version}"
     environment.bytecode_cache = jinja2.FileSystemBytecodeCache(
         folder, f"{versions}-%s.cache"
+    )
+
+
+def N_(text: str) -> str:  # noqa: N802
+    """Mark a text for the catalogue, which the machinery translates.
+
+    :param text: The text in English.
+    :return: The same text.
+    """
+    return text
+
+
+@events.on("builder-inited", html=True)
+def translate(_app: Sphinx) -> None:
+    """Translate the `strings` of the active groups one time.
+
+    :param _app: The Sphinx application.
+    """
+    gettext = get_translator().gettext
+    found = {
+        f"{group}.{key}": gettext(text)
+        for group, cls in groups.items()
+        for key, text in cls.spec.strings.items()
+    }
+    Namespace.strings = (
+        json.dumps(found, separators=(",", ":")) if found else ""
     )
 
 

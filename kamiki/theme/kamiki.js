@@ -17,8 +17,9 @@ at once. The entrance looks into each Fold of a plugin, so the title and the
 blocks of folded content come in one by one. When a Fold opens, each block that
 waits in the window shows at once, so the text that the fold uncovers is sharp.
 A glide finishes the entrance first, so the browser keeps its frames for the
-glide. The core helpers are shared on window.Kamiki, so a plugin reads them in
-its own script::
+glide. A link to a part of the page glides there, puts the part below the fade
+of the header and gives it the focus. The core helpers are shared on
+window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -374,10 +375,10 @@ A new colour mode sends km:colormode on the document::
         };
     }
 
-    function calm(task) {
+    function calm(task, timeout = CALM_TIMEOUT_MS) {
         entrance.done.then(() => {
             if ('requestIdleCallback' in window) {
-                window.requestIdleCallback(task, { timeout: CALM_TIMEOUT_MS });
+                window.requestIdleCallback(task, { timeout });
             } else {
                 window.setTimeout(task, 1);
             }
@@ -762,7 +763,10 @@ A new colour mode sends km:colormode on the document::
         return Math.max(0, top - Math.max(headerHeight(), margin || 0));
     }
 
+    let unsettle = () => {};
+
     function settleHash() {
+        unsettle();
         if (location.hash.length <= 1) return;
         const target = document.getElementById(
             decodeId(location.hash.slice(1)),
@@ -781,6 +785,7 @@ A new colour mode sends km:colormode on the document::
             stopped = true;
             watch.disconnect();
         };
+        unsettle = stop;
         HASH_STOPS.forEach((type) => window.addEventListener(type, stop, {
             passive: true,
             once: true,
@@ -794,6 +799,35 @@ A new colour mode sends km:colormode on the document::
         };
         if (document.readyState === 'complete') finish();
         else window.addEventListener('load', finish, { once: true });
+    }
+
+    function revisited() {
+        const entry = performance.getEntriesByType('navigation')[0];
+        return entry?.type === 'reload' || entry?.type === 'back_forward';
+    }
+
+    function focusTarget(target) {
+        if (!target.matches(FOCUSABLE)) target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+    }
+
+    function initAnchors() {
+        document.addEventListener('click', (event) => {
+            const link = event.target.closest?.('a[href^="#"]');
+            if (!link || event.defaultPrevented || isModifiedClick(event)) {
+                return;
+            }
+            const href = link.getAttribute('href');
+            const target = document.getElementById(decodeId(href.slice(1)));
+            if (!target) return;
+            event.preventDefault();
+            unsettle();
+            attempt(() => history.pushState(history.state, '', href));
+            glideTo(anchorTop(target)).then((arrived) => {
+                if (arrived && !target.contains(link)) focusTarget(target);
+            });
+        });
+        if (!revisited()) settleHash();
     }
 
     const stirred = new Set();
@@ -1703,6 +1737,7 @@ A new colour mode sends km:colormode on the document::
         initColorModes,
         initDeviceScheme,
         initStrips,
+        initAnchors,
         initEntrance,
     ]) {
         try {

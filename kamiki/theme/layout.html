@@ -4,7 +4,7 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 18 December 2026
+Last updated on: 20 December 2026
 
 The shell of each page.
 #}
@@ -164,6 +164,9 @@ The shell of each page.
         <div class="km-shell">
             <a href="#km-content"
                class="km-shell__skip-link">{{ _("Skip to content") }}</a>
+            {%- for km_part in kamiki.parts.shell %}
+                {%- include km_part %}
+            {%- endfor %}
             {%- block header %}
                 <header class="km-header">
                     {%- block km_header_before %}

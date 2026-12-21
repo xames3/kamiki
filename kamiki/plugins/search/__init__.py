@@ -4,7 +4,7 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 12 December 2026
+Last updated on: 20 December 2026
 
 The search box in the header and in the sidebar, Cmd/Ctrl+K and the
 search page. The box sends its words to the search page, where the
@@ -20,6 +20,9 @@ The search page and its link in the head stay, so a reader can still
 search the site. A site turns all of it off with
 `kamiki.conf.plugins.disabled = ["search"]`, and Sphinx then writes
 its own plain search page.
+
+After a click on a search result, a link at the top right of the page
+hides the search matches. Escape hides them too.
 """
 
 import typing as t

@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 19 December 2026
+Last updated on: 20 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -34,8 +34,9 @@ A file `head.js` goes in the head of each page, at the place that
 
 Templates read the head scripts as `kamiki.head`. A template next to
 the module with the name of a place goes in that place of each page:
-`head.html.jinja` in the head, `header.html.jinja` at the end of the
-header, `sidebar.html.jinja` below the title of the sidebar,
+`head.html.jinja` in the head, `shell.html.jinja` at the top of the
+page before the header, `header.html.jinja` at the end of the header,
+`sidebar.html.jinja` below the title of the sidebar,
 `eyebrow.html.jinja` in the line above the title of a page,
 `after.html.jinja` after the content of a page and `footer.html.jinja`
 in the lines of the footer. Templates read them as
@@ -74,6 +75,7 @@ STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = "head.js"
 PLACES: t.Final[tuple[str, ...]] = (
     "head",
+    "shell",
     "header",
     "sidebar",
     "eyebrow",

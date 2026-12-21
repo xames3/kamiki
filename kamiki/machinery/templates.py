@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 17 December 2026
+Last updated on: 21 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -361,12 +361,16 @@ class Namespace:
         `directive` or `role`, for its template.
     :cvar head: The text of each head script, in its order. The
         machinery sets it one time for each build.
+    :cvar transitions: The text of the transitions script, or empty
+        when page transitions are off. The machinery sets it one time
+        for each build.
     :cvar parts: The template parts of the active plugins, by the place
         in the page, for example `parts.head`. The machinery sets them
         one time for each build.
     """
 
     head: tuple[str, ...] = ()
+    transitions: str = ""
     parts: Values = Values(f"{NAME}.parts", {"head": ()})
     _pagename: str
     _doctree: nodes.document | None

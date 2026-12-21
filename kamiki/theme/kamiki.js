@@ -18,7 +18,10 @@ blocks of folded content come in one by one. When a Fold opens, each block that
 waits in the window shows at once, so the text that the fold uncovers is sharp.
 A glide finishes the entrance first, so the browser keeps its frames for the
 glide. A link to a part of the page glides there, puts the part below the fade
-of the header and gives it the focus. The core helpers are shared on
+of the header and gives it the focus. When a link opens another page of the
+site, the page leaves with a view transition: the content goes out of focus,
+and after a click on a pager card each part in view leaves in turn from the top,
+the card last. The core helpers are shared on
 window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
@@ -90,6 +93,8 @@ A new colour mode sends km:colormode on the document::
     const OPENED = 'section:not([class*="km-"]), .km-pager, '
         + '.km-pager > .km-strip__track';
     const CARD = '.km-pager__card';
+    const HANDING = 'data-km-handing';
+    const LEAVE_KEY = 'km-leave';
     const COLOR_KEY = 'km-color-mode';
     const COLOR_MODES = ['light', 'dark', 'system'];
     const REVEAL_FEATHER_SHARE = 0.5;
@@ -652,7 +657,23 @@ A new colour mode sends km:colormode on the document::
             resolve,
             Math.max(0, ENTRANCE_CAP_MS - performance.now()),
         ));
-        requestAnimationFrame(() => Promise.race([fonts, cap]).then(fn));
+        requestAnimationFrame(() => Promise.race([fonts, cap]).then(
+            () => whenHanded(fn),
+        ));
+    }
+
+    function whenHanded(fn) {
+        const held = () => root.hasAttribute(HANDING);
+        if (!held()) {
+            fn();
+            return;
+        }
+        const watch = new MutationObserver(() => {
+            if (held()) return;
+            watch.disconnect();
+            fn();
+        });
+        watch.observe(root, { attributes: true, attributeFilter: [HANDING] });
     }
 
     function enterPage() {
@@ -696,6 +717,115 @@ A new colour mode sends km:colormode on the document::
                 once: true,
             });
         }
+    }
+
+    function shown(node, clip, top) {
+        const box = node.getBoundingClientRect();
+        const [above, below, left, right] = clip(node.parentElement);
+        const area = {
+            top: Math.max(above, top),
+            right: Math.min(right, window.innerWidth),
+            bottom: Math.min(below, window.innerHeight),
+            left: Math.max(left, 0),
+        };
+        if (!(box.width || box.height)
+            || box.right <= area.left || box.left >= area.right
+            || box.bottom <= area.top || box.top >= area.bottom
+            || getComputedStyle(node).visibility === 'hidden') return null;
+        const inset = [
+            area.top - box.top,
+            box.right - area.right,
+            box.bottom - area.bottom,
+            area.left - box.left,
+        ].map((cut) => (cut > 0 ? `${cut}px` : '-100vmax')).join(' ');
+        return { top: box.top, left: box.left, inset };
+    }
+
+    function leave(card, url) {
+        const top = headerHeight();
+        const clip = clipper(window.innerHeight);
+        const found = [
+            ...entranceBlocks(document.querySelector('.km-page')),
+            document.querySelector('.km-footer'),
+        ].filter((node) => node && node !== card && flowing(node))
+            .map((node) => ({ node, seen: shown(node, clip, top) }))
+            .filter(({ seen }) => seen)
+            .sort((a, b) => a.seen.top - b.seen.top
+                || a.seen.left - b.seen.left);
+        const parts = found.map(({ node, seen }, at) => ({
+            node,
+            name: `km-leave-${at}`,
+            at,
+            inset: seen.inset,
+        }));
+        const own = shown(card, clip, top);
+        if (own) {
+            parts.push({
+                node: card,
+                name: 'km-leave-card',
+                at: found.length,
+                inset: own.inset,
+            });
+        }
+        parts.forEach(({ node, name }) => {
+            node.style.viewTransitionName = name;
+        });
+        attempt(() => sessionStorage.setItem(LEAVE_KEY, JSON.stringify({
+            url,
+            parts: parts.map(({ name, at, inset }) => ({ name, at, inset })),
+        })));
+        return parts.map(({ node }) => node);
+    }
+
+    function initLeave() {
+        const content = document.querySelector('.km-layout__content');
+        let picked = null;
+        let named = [];
+        document.addEventListener('click', (event) => {
+            picked = event.target.closest?.(CARD) ?? null;
+        });
+        window.addEventListener('pageswap', (event) => {
+            const change = event.viewTransition;
+            if (!change) return;
+            if (event.activation?.navigationType === 'traverse') {
+                change.ready.catch(() => {});
+                change.skipTransition();
+                return;
+            }
+            if (document.querySelector('.km-sidebar--open')) {
+                document.body.classList.add('km-body--sidebar-leaving');
+                return;
+            }
+            const url = event.activation?.entry?.url;
+            const card = picked;
+            picked = null;
+            if (card?.href === url) named = leave(card, url);
+            const menu = Array.from(document.querySelectorAll(
+                '.km-header__dropdown',
+            )).find((list) => getComputedStyle(list).visibility !== 'hidden');
+            if (menu) {
+                menu.style.viewTransitionName = 'km-dropdown';
+                named.push(menu);
+            }
+            if (content) {
+                const box = content.getBoundingClientRect();
+                const top = Math.max(0, headerHeight() - box.top);
+                const bottom = Math.max(0, box.bottom - window.innerHeight);
+                content.style.clipPath = `inset(${top}px -100vmax `
+                    + `${bottom}px -100vmax)`;
+            }
+            root.classList.add('km-document--leaving');
+        });
+        window.addEventListener('pageshow', (event) => {
+            if (!event.persisted) return;
+            root.classList.remove('km-document--leaving');
+            document.body.classList.remove('km-body--sidebar-leaving');
+            content?.style.removeProperty('clip-path');
+            named.forEach((node) => (
+                node.style.removeProperty('view-transition-name')
+            ));
+            named = [];
+        });
     }
 
     const fades = [];
@@ -1739,6 +1869,7 @@ A new colour mode sends km:colormode on the document::
         initStrips,
         initAnchors,
         initEntrance,
+        initLeave,
     ]) {
         try {
             init();

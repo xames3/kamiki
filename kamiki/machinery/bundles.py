@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 20 December 2026
+Last updated on: 21 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -73,6 +73,7 @@ if t.TYPE_CHECKING:
 
 STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = "head.js"
+TRANSITIONS: t.Final[str] = p.join(THEME, "transitions.js")
 PLACES: t.Final[tuple[str, ...]] = (
     "head",
     "shell",
@@ -236,7 +237,8 @@ def inline(file: str) -> str:
     Each page carries the script, so its header comment stays in the
     file. A `/*!` notice stays in the page.
 
-    :param file: The `head.js` of a plugin.
+    :param file: The head script, for example the `head.js` of a
+        plugin.
     :return: The text, with no header comment.
     :raises KamikiError: For a text that closes the element, which
         would end the script early.

@@ -4,20 +4,21 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 20 December 2026
+Last updated on: 21 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
-before the scripts of the active plugins. It has these sections: core,
-header, nav, sidebar, colour modes and strip. The core also has the entrance:
-at a load the title comes in part by part, then the blocks in view, and each
-block below comes in when it comes into view. In the pager, the head comes
-in first, then each card in the strip from left to right; a card outside the
-strip shows at once. The entrance looks into each Fold of a plugin, so the
-title and the blocks of folded content come in one by one. When a Fold opens,
-each block that waits in the window shows at once, so the text that the fold
-uncovers is sharp. A glide finishes the entrance first, so the browser keeps
-its frames for the glide. The core helpers are shared on window.Kamiki, so a
-plugin reads them in its own script::
+before the scripts of the active plugins. It has these sections: core, header,
+nav, sidebar, colour modes and strip. The core also has the entrance: at a load
+the title comes in part by part, then the blocks in view, and each block below
+comes in when it comes into view. Until then its entrance waits paused, so no
+animation runs while the page is still. In the pager, the head comes in first,
+then each card in the strip from left to right; a card outside the strip shows
+at once. The entrance looks into each Fold of a plugin, so the title and the
+blocks of folded content come in one by one. When a Fold opens, each block that
+waits in the window shows at once, so the text that the fold uncovers is sharp.
+A glide finishes the entrance first, so the browser keeps its frames for the
+glide. The core helpers are shared on window.Kamiki, so a plugin reads them in
+its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -571,6 +572,7 @@ A new colour mode sends km:colormode on the document::
             if (aside(block, clip)) {
                 parts.forEach((animation) => animation.cancel());
             } else {
+                parts.forEach((animation) => animation.pause());
                 later.set(block, parts);
             }
         });

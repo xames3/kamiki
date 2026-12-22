@@ -1418,7 +1418,7 @@ hover, on a click and with the arrow keys.
     color: hsl(var(--km-color-nav-fg-current));
 }
 
-.km-header__arrow {
+.km-header__trigger > .km-header__arrow {
     --fa-width: calc(447em / 512);
     width: var(--fa-width);
     height: 1em;

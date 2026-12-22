@@ -1,0 +1,274 @@
+/*
+Kamiki Code Colours
+===================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+The colours of the code in a code block and the bar of a highlighted line. The
+machinery writes this file to _static/code.css after the CSS of Pygments. The
+light values are here two times, as in kamiki.css. A site changes a colour in
+its own CSS::
+
+    :root {
+        --km-color-code-keyword: 190 80% 60%;
+    }
+
+A site can also replace the full file with a code.css in html_static_path.
+*/
+
+:root {
+    --km-color-code-object: 208.4 100% 73.79%;
+    --km-color-code-string: 207.33 100% 82.35%;
+    --km-color-code-function: 268.97 100% 82.94%;
+    --km-color-code-comment: 212 10% 58%;
+    --km-color-code-error: 357 92% 63%;
+    --km-color-code-keyword: 9 100% 73%;
+    --km-color-code-deleted: 10 100% 80%;
+    --km-color-code-generic-error: var(--km-color-code-deleted);
+    --km-color-code-traceback: var(--km-color-code-keyword);
+    --km-color-code-class: 27 84% 55%;
+    --km-color-code-entity: 30 100% 67%;
+    --km-color-code-tag: 131 74% 71%;
+    --km-color-code-whitespace: 213 12% 46%;
+    --km-color-code-output: var(--km-color-code-comment);
+    --km-color-code-marker: 210 100% 64%;
+    --km-code-bar-offset: var(--km-code-pad);
+    --km-code-bar-stop: var(--km-code-bar);
+    --km-code-bar-height: calc(1em * var(--km-code-line-height));
+}
+
+:root[data-km-mode="light"] {
+    --km-color-code-object: 212 93% 35%;
+    --km-color-code-string: 213 82% 22%;
+    --km-color-code-function: 262 63% 52%;
+    --km-color-code-comment: 212 10% 39%;
+    --km-color-code-error: 357 80% 42%;
+    --km-color-code-keyword: 355 70% 44%;
+    --km-color-code-deleted: 355 75% 38%;
+    --km-color-code-class: 24 100% 29%;
+    --km-color-code-entity: 24 100% 33%;
+    --km-color-code-tag: 135 80% 23%;
+    --km-color-code-whitespace: 213 10% 72%;
+    --km-color-code-marker: 212 93% 40%;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] {
+        --km-color-code-object: 212 93% 35%;
+        --km-color-code-string: 213 82% 22%;
+        --km-color-code-function: 262 63% 52%;
+        --km-color-code-comment: 212 10% 39%;
+        --km-color-code-error: 357 80% 42%;
+        --km-color-code-keyword: 355 70% 44%;
+        --km-color-code-deleted: 355 75% 38%;
+        --km-color-code-class: 24 100% 29%;
+        --km-color-code-entity: 24 100% 33%;
+        --km-color-code-tag: 135 80% 23%;
+        --km-color-code-whitespace: 213 10% 72%;
+        --km-color-code-marker: 212 93% 40%;
+    }
+}
+
+.highlight .hll {
+    background-color: hsl(var(--km-color-highlight));
+    box-shadow: var(--km-code-bar-offset) 0 0 hsl(var(--km-color-highlight));
+    position: relative;
+    display: block;
+    min-width: var(--km-code-width, 0px);
+}
+
+.highlight .hll::before {
+    content: " ";
+    position: absolute;
+    left: calc(var(--km-code-bar-offset) * -1);
+    width: var(--km-code-bar-offset);
+    height: var(--km-code-bar-height);
+    background:
+        linear-gradient(
+            to right,
+            hsl(var(--km-color-code-marker)),
+            hsl(var(--km-color-code-marker)) var(--km-code-bar-stop),
+            hsl(var(--km-color-highlight)) var(--km-code-bar-stop)
+        );
+}
+
+.highlight .hll:has(> .gi) {
+    --km-code-bar-color: var(--km-color-green);
+    --km-code-bar-tint: var(--km-color-diff-added-bg);
+}
+
+.highlight .hll:has(> .gd) {
+    --km-code-bar-color: var(--km-color-red);
+    --km-code-bar-tint: var(--km-color-diff-removed-bg);
+}
+
+.highlight .hll:has(> :is(.gi, .gd))::before {
+    background:
+        linear-gradient(
+            to right,
+            hsl(var(--km-code-bar-color)),
+            hsl(var(--km-code-bar-color)) var(--km-code-bar-stop),
+            transparent var(--km-code-bar-stop)
+        ),
+        linear-gradient(
+            hsl(var(--km-code-bar-tint)),
+            hsl(var(--km-code-bar-tint))
+        ),
+        hsl(var(--km-color-highlight));
+}
+
+.highlight .c,
+.highlight .ch,
+.highlight .cm,
+.highlight .c1,
+.highlight .cpf {
+    color: hsl(var(--km-color-code-comment));
+}
+
+.highlight .cp,
+.highlight .cs {
+    color: hsl(var(--km-color-code-comment));
+    font-weight: 500;
+    font-style: italic;
+}
+
+.highlight .err {
+    color: hsl(var(--km-color-code-error));
+    background-color: transparent;
+    border: 0;
+}
+
+.highlight {
+    color: hsl(var(--km-color-text-baseline));
+}
+
+.highlight :is(.c1, .cpf) {
+    font-style: italic;
+}
+
+.highlight :is(.ni, .nt, .si) {
+    font-weight: 700;
+}
+
+.highlight .esc,
+.highlight .g,
+.highlight .n,
+.highlight .x,
+.highlight .p,
+.highlight .pm,
+.highlight .na,
+.highlight .nx,
+.highlight .bp {
+    color: hsl(var(--km-color-text-baseline));
+}
+
+.highlight .k,
+.highlight .o,
+.highlight .kd,
+.highlight .kn,
+.highlight .kr,
+.highlight .kt,
+.highlight .ow,
+.highlight .gp {
+    color: hsl(var(--km-color-code-keyword));
+    font-weight: 500;
+}
+
+.highlight .l,
+.highlight .m,
+.highlight .s,
+.highlight .mb,
+.highlight .mf,
+.highlight .mh,
+.highlight .mi,
+.highlight .mo,
+.highlight .il,
+.highlight .sb,
+.highlight .sc,
+.highlight .sd,
+.highlight .s2,
+.highlight .si,
+.highlight .sx,
+.highlight .s1,
+.highlight .ss {
+    color: hsl(var(--km-color-code-string));
+}
+
+.highlight .kc,
+.highlight .kp,
+.highlight .ld,
+.highlight .no,
+.highlight .nl,
+.highlight .py,
+.highlight .nv,
+.highlight .vc,
+.highlight .vg,
+.highlight .vi,
+.highlight .vm,
+.highlight .sa,
+.highlight .dl,
+.highlight .se,
+.highlight .sh,
+.highlight .sr,
+.highlight .gh,
+.highlight .gu {
+    color: hsl(var(--km-color-code-object));
+    font-weight: 500;
+}
+
+.highlight .nb,
+.highlight .nd,
+.highlight .nf,
+.highlight .fm {
+    color: hsl(var(--km-color-code-function));
+    font-weight: 500;
+}
+
+.highlight .ge {
+    color: hsl(var(--km-color-text-baseline));
+    font-style: italic;
+}
+
+.highlight .ges {
+    color: hsl(var(--km-color-text-baseline));
+    font-weight: 500;
+    font-style: italic;
+}
+
+.highlight .gs,
+.highlight .nn {
+    color: hsl(var(--km-color-text-baseline));
+    font-weight: 500;
+}
+
+.highlight .gr {
+    color: hsl(var(--km-color-code-generic-error));
+}
+
+.highlight .go {
+    color: hsl(var(--km-color-code-output));
+}
+
+.highlight .gt {
+    color: hsl(var(--km-color-code-traceback));
+}
+
+.highlight .nc,
+.highlight .ne {
+    color: hsl(var(--km-color-code-class));
+    font-weight: 500;
+}
+
+.highlight .ni {
+    color: hsl(var(--km-color-code-entity));
+}
+
+.highlight .nt {
+    color: hsl(var(--km-color-code-tag));
+}
+
+.highlight .w {
+    color: hsl(var(--km-color-code-whitespace));
+}

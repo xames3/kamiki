@@ -8,9 +8,9 @@ Last updated on: 21 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
-reset, base, focus, tooltip, fade, table, shell, header, nav, logo, sidebar,
-eyebrow, strip, pager, footer and reveal. A site and a plugin read the tokens in
-their own CSS::
+reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo,
+sidebar, eyebrow, strip, pager, footer and reveal. A site and a plugin read the
+tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -49,6 +49,8 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-color-yellow: 38.9 100% 57.06%;
     --km-color-highlight: 211.25 97.96% 19.22%;
     --km-color-code-bg: var(--km-color-surface-up-2);
+    --km-color-code-caption-bg: var(--km-color-surface-up-3);
+    --km-color-literal: var(--km-color-orange);
     --km-color-menuselection-bg: var(--km-color-surface-up-3);
     --km-color-button-dark-bg: var(--km-color-surface-up-3);
     --km-color-button-dark-bg-hover: var(--km-color-surface-up-4);
@@ -83,6 +85,9 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-layout-anchor-offset: 0.75rem;
     --km-header-height: var(--km-layout-header-height);
     --km-code-pad: var(--km-space-4);
+    --km-code-bar: 3px;
+    --km-code-line-height: 1.7;
+    --km-code-caption: 2.25rem;
     --km-space-0-5: 0.125rem;
     --km-space-1: 0.25rem;
     --km-space-1-5: 0.375rem;
@@ -186,6 +191,7 @@ is light. Keep the two blocks the same.
     --km-color-text-down-4: 0 0% 40%;
     --km-color-focus: 0 0% 70%;
     --km-color-highlight: 211.25 97.96% 90%;
+    --km-color-literal: 22 100% 38%;
     --km-color-diff-added-bg: 142 71% 45% / 0.2;
     --km-color-diff-added-fg: 142 80% 17%;
     --km-color-diff-removed-bg: 0 84% 60% / 0.18;
@@ -212,6 +218,7 @@ is light. Keep the two blocks the same.
         --km-color-text-down-4: 0 0% 40%;
         --km-color-focus: 0 0% 70%;
         --km-color-highlight: 211.25 97.96% 90%;
+        --km-color-literal: 22 100% 38%;
         --km-color-diff-added-bg: 142 71% 45% / 0.2;
         --km-color-diff-added-fg: 142 80% 17%;
         --km-color-diff-removed-bg: 0 84% 60% / 0.18;
@@ -606,7 +613,27 @@ samp {
 }
 
 code {
+    font-size: var(--km-font-size-down-1);
+    font-weight: 400;
+    line-height: 1.25rem;
     white-space: nowrap;
+    color: hsl(var(--km-color-literal));
+}
+
+:is(h1, h2, h3, h4, h5, h6) code {
+    font-size: 0.85em;
+    line-height: 1.25;
+    padding: 0.1em;
+}
+
+a:has(> code) {
+    text-decoration-line: none;
+}
+
+a code {
+    text-decoration-line: underline;
+    text-decoration-color: hsl(var(--km-color-literal) / 0.35);
+    text-underline-offset: 2px;
 }
 
 .km-literal--long {
@@ -692,19 +719,9 @@ div.highlight {
     user-select: none;
 }
 
-.literal-block-wrapper pre {
-    margin-top: 0;
-    border-radius: 0 0 var(--km-radius-normal) var(--km-radius-normal);
-}
-
 code .ge,
 code em {
     font-weight: 700;
-}
-
-pre.literal-block {
-    padding-left: var(--km-code-pad);
-    padding-right: var(--km-code-pad);
 }
 
 code.highlight {
@@ -718,6 +735,7 @@ code.highlight {
 
 pre code {
     background-color: initial;
+    color: inherit;
     padding: 0;
     white-space: pre;
 }
@@ -890,7 +908,7 @@ with Kamiki.fade(element, axis) in its script.
         );
 }
 
-.km-fade--x:is(.km-fade--start, .km-fade--end) {
+.km-fade--x:not(.km-fade--code):is(.km-fade--start, .km-fade--end) {
     mask-image:
         linear-gradient(
             to right,
@@ -938,6 +956,176 @@ from its content.
 
     & .km-table > table > caption {
         width: auto;
+    }
+}
+
+/*
+Code. A code block scrolls in its box, and the edge with more to see fades to
+the background of the box, not to the page. The caption is a bar above the
+code. The colours of the code are in code.css. The script gives a block with a
+highlighted line its --km-code-width, so the line goes on to the end. In the
+entrance of the page a block has no scroll box, as Safari does not blur one.
+*/
+pre {
+    margin-top: var(--km-space-6);
+    padding: var(--km-code-pad);
+    max-height: 480px;
+    overflow: auto;
+    border-radius: var(--km-radius-normal);
+    background-color: hsl(var(--km-color-code-bg));
+    font-size: var(--km-font-size-down-2);
+    line-height: var(--km-code-line-height);
+    text-align: left;
+}
+
+li .highlight pre {
+    margin-bottom: var(--km-space-6);
+}
+
+.highlight pre {
+    isolation: isolate;
+}
+
+[data-km-entering] pre {
+    overflow: clip;
+}
+
+.highlight pre span.linenos {
+    position: sticky;
+    z-index: 1;
+    left: calc(-1 * var(--km-code-pad));
+    display: inline-block;
+    margin-left: calc(-1 * var(--km-code-pad));
+    padding-left: var(--km-code-pad);
+    background-color: inherit;
+}
+
+.highlight .hll::before {
+    z-index: 2;
+}
+
+.literal-block-wrapper {
+    margin-top: var(--km-space-6);
+
+    & pre {
+        margin-top: 0;
+        border-radius: 0 0 var(--km-radius-normal) var(--km-radius-normal);
+    }
+}
+
+.code-block-caption {
+    display: flex;
+    align-items: center;
+    height: var(--km-code-caption);
+    padding: 0 var(--km-space-4);
+    border-radius: var(--km-radius-normal) var(--km-radius-normal) 0 0;
+    background-color: hsl(var(--km-color-code-caption-bg));
+    color: hsl(var(--km-color-secondary));
+    font-family: var(--km-font-mono);
+    font-size: var(--km-font-size-down-2);
+    font-weight: var(--km-weight-body);
+    --km-tracking: normal;
+
+    & a {
+        color: inherit;
+    }
+
+    & .caption-text {
+        margin: calc(-1 * var(--km-space-1));
+        padding: var(--km-space-1);
+        min-width: 0;
+        overflow: hidden;
+        line-height: 1.25;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+
+        & i {
+            line-height: 1;
+        }
+    }
+}
+
+/* The table that html_codeblock_linenos_style = "table" gives a block. */
+.highlighttable {
+    margin: var(--km-space-6) 0 0;
+
+    .literal-block-wrapper & {
+        margin-top: 0;
+    }
+
+    & tbody tr {
+        border: 0;
+    }
+
+    & tbody td:is(.linenos, .code) {
+        padding: 0;
+    }
+
+    & .code {
+        width: 100%;
+        max-width: 0;
+    }
+
+    & pre {
+        margin-top: 0;
+        max-height: none;
+    }
+
+    & .linenos pre {
+        padding-right: 0;
+        border-start-end-radius: 0;
+        border-end-end-radius: 0;
+        color: hsl(var(--km-color-secondary));
+        user-select: none;
+    }
+
+    & .code pre {
+        border-start-start-radius: 0;
+        border-end-start-radius: 0;
+    }
+}
+
+.km-fade--code {
+    position: relative;
+
+    &::before,
+    &::after {
+        content: "";
+        position: absolute;
+        z-index: 1;
+        top: 0;
+        bottom: 0;
+        width: var(--km-fade-size);
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    &::before {
+        left: 0;
+        border-radius: var(--km-radius-normal) 0 0 var(--km-radius-normal);
+        background:
+            linear-gradient(
+                to right,
+                hsl(var(--km-color-code-bg)),
+                transparent
+            );
+    }
+
+    &::after {
+        right: 0;
+        border-radius: 0 var(--km-radius-normal) var(--km-radius-normal) 0;
+        background:
+            linear-gradient(to left, hsl(var(--km-color-code-bg)), transparent);
+    }
+
+    &.km-fade--live::before,
+    &.km-fade--live::after {
+        transition: opacity var(--km-motion-fade) var(--km-ease-smooth);
+    }
+
+    &.km-fade--start::before,
+    &.km-fade--end::after {
+        opacity: 1;
     }
 }
 

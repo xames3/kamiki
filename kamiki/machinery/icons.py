@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 13 December 2026
+Last updated on: 21 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -33,6 +33,11 @@ A site changes the icon of a part by the group and the key::
 
     kamiki.conf.icons.names = {"byline.time": "fa-solid fa-stopwatch"}
 
+`LANGUAGES` has the icon of each language, by one of its names in
+Pygments. A site adds a language or changes its icon::
+
+    kamiki.conf.icons.languages = {"zig": "bolt"}
+
 Each page links the CSS of the kit, or Free from jsDelivr with its
 Subresource Integrity hash. `FREE` has the names that each style of
 Free draws, with their aliases, so the machinery checks an icon
@@ -42,10 +47,15 @@ icons` reads the latest release and writes `FREE_VERSION`,
 `FREE_INTEGRITY` and `FREE` again.
 """
 
+import functools
 import re
 import types
 import typing as t
 from urllib.parse import urlsplit
+
+from pygments.lexers import find_lexer_class_by_name
+from pygments.lexers import find_lexer_class_for_filename
+from pygments.util import ClassNotFound
 
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import disabled_fix
@@ -96,6 +106,43 @@ FREE_CSS: t.Final[str] = (
 )
 FREE_INTEGRITY: t.Final[str] = (
     "sha384-qrALq7+6jBOZIQsNnT6xGkMDru64qD6uTlDra39xrt2SoXl4pO3FX6Roz/RpR/BS"
+)
+
+FILE: t.Final[str] = "file-lines"
+FORMS: t.Final[types.MappingProxyType[str, str]] = types.MappingProxyType(
+    {
+        "brackets-curly": "fa-solid fa-code",
+        "file-xml": "fa-regular fa-file-code",
+    }
+)
+LANGUAGES: t.Final[types.MappingProxyType[str, str]] = types.MappingProxyType(
+    {
+        "python": "python pycon",
+        "js": "javascript jsx",
+        "typescript": "typescript tsx",
+        "rust": "rust",
+        "golang": "go",
+        "java": "java",
+        "swift": "swift",
+        "r-project": "r",
+        "php": "php",
+        "erlang": "erlang erl",
+        "html5": "html",
+        "css3-alt": "css",
+        "sass": "sass scss",
+        "less": "less",
+        "markdown": "markdown",
+        "docker": "docker",
+        "vuejs": "vue",
+        "android": "kotlin",
+        "gem": "ruby",
+        "database": "mysql plpgsql postgresql sql sqlite3",
+        "terminal": "bash batch console doscon fish powershell",
+        "brackets-curly": "c cpp cuda json objective-c",
+        "file-lines": "rst text",
+        "file-xml": "xml",
+        "list": "ini toml yaml",
+    }
 )
 
 
@@ -778,12 +825,18 @@ class Icons(Config):
         group and the key of the part, for example `byline.time`.
     :cvar fallbacks: The Free icon of each Pro name, for a site without
         a kit.
+    :cvar languages: The icons that the site gives to languages, by a
+        name of the language, for example `py`.
+    :cvar marks: The drawn icon of each language, by its first name in
+        Pygments. The empty name has the plain file.
     """
 
     style = Choice(*STYLES, default="regular")
     kit = Kit(environ=True)
     names = Mapping(Text(), Part(), default={})
     fallbacks = Mapping(Text(), Free(), default={})
+    languages = Mapping(Text(), Icon(), default={})
+    marks: t.ClassVar[dict[str, str]] = {}
 
     @rule("style", "kit")
     def pro(self) -> str | None:
@@ -850,6 +903,39 @@ class Icons(Config):
             except ValueError as error:
                 raise ItemError(key, error) from None
 
+    @rule("languages", "fallbacks", "kit")
+    def drawn_languages(self) -> None:
+        """Check that the site can draw each icon of `languages`.
+
+        :raises ItemError: For an icon that the site cannot draw.
+        """
+        for name, icon in self.languages.items():
+            try:
+                self.draw(icon, FORMS)
+            except ValueError as error:
+                raise ItemError(name, error) from None
+
+    @on("config-inited", priority=110)
+    def draw_languages(self, _app: Sphinx, _config: SphinxConfig) -> None:
+        """Draw the icon of each language one time.
+
+        An icon of the site has priority over the icon of Kamiki, also
+        for another name of the same language.
+        """
+        icons = {
+            canonical(name): icon
+            for icon, names in LANGUAGES.items()
+            for name in names.split()
+        }
+        icons |= {
+            canonical(name): icon for name, icon in self.languages.items()
+        }
+        self.marks.clear()
+        self.marks.update(
+            {name: self.draw(icon, FORMS) for name, icon in icons.items()}
+        )
+        self.marks[""] = self.draw(FILE)
+
     @on("config-inited", priority=110)
     def draw_parts(self, _app: Sphinx, _config: SphinxConfig) -> None:
         """Draw the icons of each active class one time.
@@ -909,6 +995,21 @@ class Icons(Config):
             ),
             None,
         )
+
+    def language(self, name: str, file: str = "") -> str:
+        """Return the classes of the icon of a language.
+
+        :param name: The language, by a name that Pygments knows, for
+            example `py`.
+        :param file: The name of the file, for a language that has no
+            icon, for example `setup.cfg` for a diff.
+        :return: The icon of the language, else that of the file, else
+            a plain file.
+        """
+        for each in (canonical(name), language_of(file)):
+            if each and each in self.marks:
+                return self.marks[each]
+        return self.marks[""]
 
     def draw(self, icon: str, forms: t.Mapping[str, str] = NONE) -> str:
         """Return the classes of an icon, as the site can draw it.
@@ -971,6 +1072,30 @@ class Icons(Config):
             return style
         styles = FAMILY_STYLES[family]
         return styles[0] if not fixed and len(styles) == 1 else None
+
+
+@functools.cache
+def canonical(name: str) -> str:
+    """Return the one name of a language that has more than one.
+
+    :param name: A name, for example `py3`.
+    :return: The first name in Pygments, for example `python`, or the
+        same name for a language that Pygments does not have.
+    """
+    try:
+        return str(find_lexer_class_by_name(name.lower()).aliases[0])
+    except ClassNotFound:
+        return name.lower()
+
+
+@functools.cache
+def language_of(file: str) -> str | None:
+    """Return the language of a file, or nothing for an unknown file.
+
+    :param file: The name of the file, for example `xsnumpy/_core.py`.
+    """
+    lexer = find_lexer_class_for_filename(file)
+    return str(lexer.aliases[0]) if lexer and lexer.aliases else None
 
 
 def split(icon: str) -> tuple[list[str], str | None, str, list[str]]:

@@ -6,11 +6,11 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
 Last updated on: 21 December 2026
 
-The CSS of the theme. The machinery puts it first in _static/kamiki.css,
-before the CSS of the active plugins. It has these sections: tokens, light,
-motion, reset, base, focus, tooltip, fade, shell, header, nav, logo, sidebar,
-eyebrow, strip, pager, footer and reveal. A site and a plugin read the tokens
-in their own CSS::
+The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
+the CSS of the active plugins. It has these sections: tokens, light, motion,
+reset, base, focus, tooltip, fade, table, shell, header, nav, logo, sidebar,
+eyebrow, strip, pager, footer and reveal. A site and a plugin read the tokens in
+their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -605,6 +605,14 @@ samp {
     --km-tracking: normal;
 }
 
+code {
+    white-space: nowrap;
+}
+
+.km-literal--long {
+    white-space: normal;
+}
+
 table caption {
     color: hsl(var(--km-color-secondary));
 }
@@ -880,6 +888,54 @@ with Kamiki.fade(element, axis) in its script.
             #000 calc(100% - var(--km-fade-end)),
             transparent
         );
+}
+
+.km-fade--x:is(.km-fade--start, .km-fade--end) {
+    mask-image:
+        linear-gradient(
+            to right,
+            transparent,
+            #000 var(--km-fade-start),
+            #000 calc(100% - var(--km-fade-end)),
+            transparent
+        );
+}
+
+/* The mask would hide the focus ring, which is outside the part. */
+.km-fade:focus-visible {
+    mask-image: none;
+}
+
+/*
+Table. A wide table scrolls in its box, and its caption stays in view. A table
+in a cell takes its width from its content.
+*/
+.km-table {
+    margin: var(--km-space-8) 0;
+    max-width: 100%;
+    overflow-x: auto;
+    container-type: inline-size;
+
+    & > table {
+        margin: 0;
+    }
+
+    & > table > caption {
+        position: sticky;
+        left: 0;
+        width: min(100%, 100cqi);
+        margin-top: var(--km-space-4);
+        caption-side: bottom;
+        text-align: center;
+    }
+
+    & .km-table {
+        container-type: normal;
+    }
+
+    & .km-table > table > caption {
+        width: auto;
+    }
 }
 
 /* Shell. The frame of each page: skip link, header and main part. */
@@ -1657,6 +1713,46 @@ header, also on a load with its address and with no script.
 */
 .km-page :where([id]) {
     scroll-margin-top: var(--km-layout-header-fade);
+}
+
+/* The table of contents of a page, and a toctree in the page. */
+.contents,
+.toctree-wrapper {
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.25rem;
+
+    & :is(.caption, .topic-title) {
+        padding-top: 1.5rem;
+        font-weight: var(--km-weight-medium);
+    }
+
+    & :is(li, ul p) {
+        margin-left: var(--km-space-2-5);
+    }
+
+    & :is(li:not(:first-child), ul:not(:first-child) p) {
+        margin-top: var(--km-space-3);
+    }
+
+    & li ul {
+        padding-left: var(--km-space-4);
+    }
+
+    & ul:not(:last-child) {
+        padding-bottom: var(--km-space-2);
+    }
+
+    & li a.reference {
+        display: inline-block;
+        color: hsl(var(--km-color-nav-fg));
+        text-decoration-line: none;
+
+        @media (hover: hover) {
+            &:hover {
+                color: hsl(var(--km-color-nav-fg-hover));
+            }
+        }
+    }
 }
 
 /*

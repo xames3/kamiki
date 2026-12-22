@@ -18,6 +18,9 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Table"
+msgstr ""
+
 msgid "Breadcrumbs"
 msgstr ""
 

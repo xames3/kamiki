@@ -7,36 +7,40 @@ Created on: 21 December 2026
 Last updated on: 22 December 2026
 
 The words of an epigraph. They wait until the epigraph is 15% above the bottom
-of the window, and until the block above it has come in. Then they come into
-focus, and the block below waits until the last word is in focus. The number of
-words gives the time between two of them.
+of the window and its part of the page has come in. Then they come into focus.
+The content below comes in when the first two words are clear, or when the
+reader scrolls past the epigraph. The number of words gives the time between
+two of them.
 */
 
 (() => {
     'use strict';
 
     const WAITING = 'km-quote--waiting';
+    const WORDS_FIRST = 2;
     const {
         attempt,
         entranceDone,
-        holdUntil,
+        holdBelow,
         onVisible,
         prefersReducedMotion,
     } = window.Kamiki;
 
     function focus(quote) {
         quote.classList.replace(WAITING, 'km-quote--focusing');
-        return Promise.allSettled(
-            Array.from(quote.querySelectorAll('.km-quote__word'), (word) => (
-                word.getAnimations().map((animation) => animation.finished)
-            )).flat(),
-        );
+        const first = Array.from(quote.querySelectorAll('.km-quote__word'))
+            .filter((word) => (
+                word.style.getPropertyValue('--km-word') < WORDS_FIRST
+            ));
+        return Promise.allSettled(first.flatMap((word) => (
+            word.getAnimations().map((animation) => animation.finished)
+        )));
     }
 
     function initQuote() {
         if (prefersReducedMotion()) return;
         const quotes = document.querySelectorAll('.km-quote--epigraph');
-        const ends = new Map();
+        const releases = new Map();
         quotes.forEach((quote) => {
             const words = quote.querySelectorAll('.km-quote__word');
             quote.style.setProperty('--km-words', new Set(Array.from(
@@ -44,19 +48,20 @@ words gives the time between two of them.
                 (word) => word.style.getPropertyValue('--km-word'),
             )).size);
             quote.classList.add(WAITING);
-            let ended = null;
-            const over = new Promise((resolve) => {
-                ended = resolve;
-            });
-            const below = quote.nextElementSibling;
-            if (below) holdUntil(below, over);
-            ends.set(quote, { above: quote.previousElementSibling, ended });
+            releases.set(quote, holdBelow(quote));
         });
-        onVisible(quotes, (quote) => {
-            const { above, ended } = ends.get(quote);
-            const aboveDone = above ? entranceDone(above) : Promise.resolve();
-            aboveDone.then(() => ended(focus(quote)));
-        }, { rootMargin: '0px 0px -15% 0px' });
+        onVisible(quotes, (quote) => entranceDone(quote)
+            .then(() => focus(quote))
+            .then(releases.get(quote)), { rootMargin: '0px 0px -15% 0px' });
+        const passed = new IntersectionObserver((entries) => {
+            entries.filter(({ isIntersecting, boundingClientRect }) => (
+                !isIntersecting && boundingClientRect.bottom <= 0
+            )).forEach(({ target }) => {
+                passed.unobserve(target);
+                releases.get(target)();
+            });
+        });
+        quotes.forEach((quote) => passed.observe(quote));
     }
 
     attempt(initQuote);

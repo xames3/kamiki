@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 14 December 2026
+Last updated on: 21 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -848,13 +848,13 @@ class Url(Contract):
     With `paths=True`, a path from the root of the site is correct
     too::
 
-        class OpenGraph(Config):
+        class Preview(Config):
             image = Url(paths=True, metadata=True)
 
-        kamiki.conf.open_graph.image = (
+        kamiki.conf.preview.image = (
             "https://avatars.githubusercontent.com/u/90549089?v=4"
         )
-        :km-open-graph-image: _static/card.png
+        :km-preview-image: _static/card.png
 
     :param schemes: The schemes that the address can start with.
     :param paths: Whether a path with no scheme and no host is correct.

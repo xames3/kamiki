@@ -131,7 +131,7 @@ def shipped() -> dict[str, type[Config]]:
     The first call imports each built-in plugin one time, so
     `import kamiki` alone imports only the machinery.
 
-    :return: The classes, for example `{"OpenGraph": OpenGraph}`.
+    :return: The classes, for example `{"Preview": Preview}`.
     :raises KamikiError: For two built-in classes with one name.
     """
     found: dict[str, type[Config]] = {}

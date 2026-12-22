@@ -34,7 +34,7 @@ closest name.
 A plugin adds a part to the head of each page with a template
 `head.html.jinja` next to its module. The layout includes the part of
 each active plugin, from `kamiki.parts.head`. A site replaces the part
-of the open_graph plugin with `_templates/open_graph/head.html.jinja`.
+of the preview plugin with `_templates/preview/head.html.jinja`.
 
 docutils changes each class name in rST into the form of an id, so
 `km-byline__title` becomes `km-byline-title`. The machinery keeps each

@@ -1,25 +1,25 @@
 """\
-Kamiki Open Graph
-=================
+Kamiki Preview
+==============
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 14 December 2026
+Last updated on: 21 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
 
-    kamiki.conf.open_graph.image = (
+    kamiki.conf.preview.image = (
         "https://avatars.githubusercontent.com/u/90549089?v=4"
     )
-    kamiki.conf.open_graph.alt = "Akshay Mestry"
-    kamiki.conf.open_graph.locale = "en_GB"
-    kamiki.conf.open_graph.card = "summary"
+    kamiki.conf.preview.alt = "Akshay Mestry"
+    kamiki.conf.preview.locale = "en_GB"
+    kamiki.conf.preview.card = "summary"
 
 A page changes its own card above its title::
 
-    :km-open-graph-type: article
-    :km-open-graph-image: _static/card.png
+    :km-preview-type: article
+    :km-preview-image: _static/card.png
 
 The title and the description of the card are the values of the page
 group, so they stay when a site turns this plugin off.
@@ -90,7 +90,7 @@ class Locale(Text):
         return locale
 
 
-class OpenGraph(Config):
+class Preview(Config):
     """The card of each page in a link preview.
 
     :cvar image: The picture of the card, a full address or a path

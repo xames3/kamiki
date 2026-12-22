@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 21 December 2026
 
 The way from a page to other pages, after its content. It is a group
 of the machinery, so it is always on. A site picks its kind::
@@ -65,7 +65,7 @@ CARDS_ONLY: t.Final[tuple[str, ...]] = (
     "arrows",
     "skip",
 )
-LAST_UPDATED: t.Final[str] = "last_updated"
+UPDATED: t.Final[str] = "updated"
 OVERRIDE: t.Final[str] = "kamiki_pager_skip"
 
 
@@ -285,7 +285,7 @@ class Pager(Config):
 
         :param name: The page of the card.
         :return: The card, with the address from the page that shows
-            it. The day shows when the plugin last_updated is on and
+            it. The day shows when the plugin updated is on and
             the page of the card does not hide it.
         """
         builder = self._app.builder
@@ -294,7 +294,7 @@ class Pager(Config):
             builder.get_target_uri(self.pagename), builder.get_target_uri(name)
         )
         updated = iso = ""
-        shown = groups.get(LAST_UPDATED)
+        shown = groups.get(UPDATED)
         day = Dates.current.day(name)
         if shown and day and not shown.current.page(name).hide:
             updated = Dates.current.written(day)

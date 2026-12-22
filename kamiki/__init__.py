@@ -4,7 +4,7 @@ Kamiki
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 19 December 2026
+Last updated on: 21 December 2026
 
 Kamiki is a theme and an extension for Sphinx. It gives a site its
 layout, its styles, its directives and its roles.
@@ -16,7 +16,7 @@ Kamiki form.
 `import kamiki` imports only the machinery. The class of a built-in
 plugin imports the first time that conf.py asks for it::
 
-    from kamiki import OpenGraph
+    from kamiki import Preview
 """
 
 import typing as t
@@ -50,7 +50,7 @@ errors.install_handler()
 
 
 def __getattr__(name: str) -> type[config.Config]:
-    """Return the class of a built-in plugin, for example `OpenGraph`.
+    """Return the class of a built-in plugin, for example `Preview`.
 
     :raises AttributeError: For a name that no built-in class has.
     """

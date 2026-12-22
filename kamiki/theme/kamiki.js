@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 22 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -490,6 +490,7 @@ A new colour mode sends km:colormode on the document::
     }
 
     const opened = new Set();
+    const holds = new Map();
     const entrance = {
         started: new Moment(),
         done: new Moment(),
@@ -659,7 +660,7 @@ A new colour mode sends km:colormode on the document::
     function place({ blocks, fold, hold, step, cardStep }) {
         const clip = clipper(fold);
         const shown = Array.from(blocks.keys())
-            .filter((block) => inView(block, clip));
+            .filter((block) => !holds.has(block) && inView(block, clip));
         const later = new Map();
         blocks.forEach((parts, block) => {
             if (shown.includes(block)) return;
@@ -698,7 +699,6 @@ A new colour mode sends km:colormode on the document::
         entrance.later = later;
         if (!later.size) return;
         entrance.watch = new IntersectionObserver((entries) => {
-            const now = document.timeline.currentTime;
             let at = null;
             entries.filter((entry) => entry.isIntersecting)
                 .sort((a, b) => a.boundingClientRect.top
@@ -706,10 +706,14 @@ A new colour mode sends km:colormode on the document::
                     || a.boundingClientRect.left - b.boundingClientRect.left)
                 .forEach(({ target }) => {
                     at = at === null ? 0 : at + wait(target, step, cardStep);
-                    later.get(target)?.forEach((animation) => {
-                        animation.effect.updateTiming({ delay: at });
-                        animation.startTime = now;
+                    const parts = later.get(target) ?? [];
+                    const go = (delay) => parts.forEach((animation) => {
+                        animation.effect.updateTiming({ delay });
+                        animation.startTime = document.timeline.currentTime;
                     });
+                    const hold = holds.get(target);
+                    if (hold) hold.then(() => go(0));
+                    else go(at);
                     later.delete(target);
                     entrance.watch.unobserve(target);
                 });
@@ -732,6 +736,22 @@ A new colour mode sends km:colormode on the document::
         entrance.started.pass();
         Promise.allSettled(live.map((animation) => animation.finished))
             .then(() => entrance.done.pass());
+    }
+
+    function holdUntil(block, until) {
+        holds.set(block, until);
+    }
+
+    function entranceDone(node) {
+        return entrance.started.then(() => {
+            let block = node;
+            while (block && !entrance.blocks.has(block)) {
+                block = block.parentElement;
+            }
+            return entrance.blocks.get(block)?.reached;
+        }).then(() => Promise.allSettled(
+            node.getAnimations().map((animation) => animation.finished),
+        ));
     }
 
     function afterEntrance(node, fn) {
@@ -2005,12 +2025,14 @@ A new colour mode sends km:colormode on the document::
         copyText,
         decodeId,
         entrance,
+        entranceDone,
         fade,
         flashTooltip,
         glideAcross,
         glideTo,
         headerHeight,
         holdPlace,
+        holdUntil,
         isLightMode,
         isModifiedClick,
         motion: { ease: motionEasing, length: animateLength, ms: motionMs },

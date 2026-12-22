@@ -1660,6 +1660,56 @@ header, also on a load with its address and with no script.
 }
 
 /*
+Plain bullets and numbers, for a list that no plugin marks. The lists of a
+table of contents and of a toctree have none.
+*/
+.km-page :is(ul, ol):where(
+    :not([class*="km-"], .search, .contents *, .toctree-wrapper *)
+) {
+    margin-top: var(--km-space-6);
+    margin-left: var(--km-space-6);
+    list-style-type: disc;
+
+    &:is(ol) {
+        list-style-type: decimal;
+    }
+
+    &:is(.loweralpha) {
+        list-style-type: lower-alpha;
+    }
+
+    &:is(.upperalpha) {
+        list-style-type: upper-alpha;
+    }
+
+    &:is(.lowerroman) {
+        list-style-type: lower-roman;
+    }
+
+    &:is(.upperroman) {
+        list-style-type: upper-roman;
+    }
+
+    & :is(ul, ol) {
+        margin-top: var(--km-space-3);
+    }
+
+    & > li {
+        margin-left: var(--km-space-2-5);
+    }
+
+    & > li + li,
+    & > li > p + p {
+        margin-top: var(--km-space-3);
+    }
+}
+
+/* A plain indent, for a block quote that no plugin marks. */
+.km-page blockquote:where(:not([class*="km-"])) {
+    margin: var(--km-space-6) 0 var(--km-space-6) var(--km-space-6);
+}
+
+/*
 The eyebrow is one line above the title of a page: the day of the last change,
 the section and the trail. The first item keeps its full text. On a phone the
 line shows only the day and the page above, else the section.

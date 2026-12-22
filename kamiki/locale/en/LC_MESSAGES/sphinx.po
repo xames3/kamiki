@@ -18,10 +18,22 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Code"
+msgstr ""
+
 msgid "Table"
 msgstr ""
 
 msgid "Breadcrumbs"
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Copy failed"
+msgstr ""
+
+msgid "Copy the code"
 msgstr ""
 
 #, python-format
@@ -48,12 +60,6 @@ msgid "Show less"
 msgstr ""
 
 msgid "Copy link"
-msgstr ""
-
-msgid "Copied"
-msgstr ""
-
-msgid "Copy failed"
 msgstr ""
 
 msgid "Back to top"

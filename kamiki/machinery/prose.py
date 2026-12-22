@@ -10,7 +10,8 @@ The text of each page, as the HTML writer writes it. A table goes in a
 box of its own, so a wide table scrolls and the page does not. A long
 literal can wrap. A topic and a sidebar are part of the text, not
 landmarks. A toctree with nothing to show leaves no gap, and its
-caption has a heading level.
+caption has a heading level. `Prose` also has the name that a screen
+reader gives to a table or a code block that scrolls.
 
 These parts are always on. A site changes one with a part of its own,
 which runs before them::
@@ -42,7 +43,7 @@ HEADING: t.Final[str] = ' role="heading"'
 class Prose(Config):
     """The text of each page."""
 
-    strings = {"table": N_("Table")}
+    strings = {"code": N_("Code"), "table": N_("Table")}
 
 
 class ProseParts(Translator):

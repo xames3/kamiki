@@ -68,6 +68,7 @@ kamiki = "kamiki"
 [project.entry-points."kamiki.plugins"]
 admonition = "kamiki.plugins.admonition"
 breadcrumbs = "kamiki.plugins.breadcrumbs"
+code = "kamiki.plugins.code"
 credit = "kamiki.plugins.credit"
 feedback = "kamiki.plugins.feedback"
 lists = "kamiki.plugins.lists"
@@ -240,6 +241,10 @@ show_absolute_path = true
 show_column_numbers = true
 show_error_context = true
 warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = "pygments.*"
+ignore_missing_imports = true
 
 [tool.tox]
 requires = ["tox>=4.65.4"]

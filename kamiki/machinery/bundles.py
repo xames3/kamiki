@@ -24,8 +24,10 @@ the page, which the theme sets on `<html>`::
         opacity: 0;
     }
 
-The CSS of the theme styles no block of a plugin. `font.css` of the
-theme is its own file, minified and linked before the CSS of the site.
+The CSS of the theme styles no block of a plugin. `font.css` and
+`code.css` of the theme are their own files, minified and linked before
+`kamiki.css`. A site replaces one with a file of the same name in
+`html_static_path`.
 A file `head.js` goes in the head of each page, at the place that
 `head_order` gives::
 
@@ -95,7 +97,7 @@ BROWSERS: t.Final[tuple[str, ...]] = (
     "safari >= 17",
     "samsung >= 25",
 )
-SHEETS: t.Final[dict[str, int]] = {"font.css": 400}
+SHEETS: t.Final[dict[str, int]] = {"font.css": 400, "code.css": 600}
 BASIC_FILES: t.Final[tuple[str, ...]] = (
     "basic.css",
     "file.png",

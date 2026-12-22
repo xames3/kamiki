@@ -462,6 +462,17 @@ A new colour mode sends km:colormode on the document::
         }, durationMs('--km-tooltip-hold')));
     }
 
+    const copies = new WeakMap();
+
+    function showCopied(button, copied, message) {
+        announce(message);
+        window.clearTimeout(copies.get(button));
+        button.toggleAttribute('data-km-copied', copied);
+        copies.set(button, window.setTimeout(() => {
+            button.removeAttribute('data-km-copied');
+        }, durationMs('--km-tooltip-hold')));
+    }
+
     class Moment {
         constructor() {
             this.passed = false;
@@ -610,16 +621,22 @@ A new colour mode sends km:colormode on the document::
         const duration = motionMs('focus');
         const step = durationMs('--km-title-step');
         const cardStep = durationMs('--km-card-step');
-        const enter = (node) => ENTRANCE_FRAMES.map((frames) => {
-            const animation = node.animate(frames, {
-                duration,
-                easing: ENTRANCE_EASE,
-                fill: 'backwards',
+        const enter = (node) => {
+            const parts = ENTRANCE_FRAMES.map((frames) => {
+                const animation = node.animate(frames, {
+                    duration,
+                    easing: ENTRANCE_EASE,
+                    fill: 'backwards',
+                });
+                animation.startTime = ahead;
+                entrance.animations.push(animation);
+                return animation;
             });
-            animation.startTime = ahead;
-            entrance.animations.push(animation);
-            return animation;
-        });
+            node.setAttribute('data-km-entering', '');
+            Promise.allSettled(parts.map((part) => part.finished))
+                .then(() => node.removeAttribute('data-km-entering'));
+            return parts;
+        };
         const title = titleParts();
         title.forEach((part, rank) => enter(part).forEach((animation) => (
             animation.effect.updateTiming({ delay: step * rank })
@@ -1944,6 +1961,38 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
+    function initCodeBlocks() {
+        document.querySelectorAll(
+            '.highlight pre:not(.linenodiv *)',
+        ).forEach((pre) => {
+            const host = pre.closest('.code > div, .highlight');
+            const caption = pre.closest('.literal-block-wrapper')
+                ?.querySelector('.code-block-caption > .caption-text');
+            const name = caption?.textContent.trim() || say('prose.code');
+            const marked = pre.querySelector('.hll, .gi, .gd');
+            const mark = () => {
+                if (marked) {
+                    pre.style.removeProperty('--km-code-width');
+                    const { paddingLeft } = getComputedStyle(pre);
+                    pre.style.setProperty(
+                        '--km-code-width',
+                        `${pre.scrollWidth - 2 * parseFloat(paddingLeft)}px`,
+                    );
+                }
+                reachable(
+                    pre,
+                    pre.scrollWidth > pre.clientWidth + 1
+                        || pre.scrollHeight > pre.clientHeight + 1,
+                    name,
+                );
+            };
+            host.classList.add('km-fade--code');
+            fade(pre, 'x', host);
+            new ResizeObserver(rafThrottle(mark)).observe(pre);
+            document.fonts.ready.then(mark);
+        });
+    }
+
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
@@ -1970,6 +2019,7 @@ A new colour mode sends km:colormode on the document::
         rafThrottle,
         say,
         settleHash,
+        showCopied,
     };
     for (const init of [
         initAnnounce,
@@ -1983,6 +2033,7 @@ A new colour mode sends km:colormode on the document::
         initDeviceScheme,
         initStrips,
         initTables,
+        initCodeBlocks,
         initAnchors,
         initEntrance,
         initLeave,

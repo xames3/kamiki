@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-21 20:48-0600\n"
+"POT-Creation-Date: 2026-12-21 21:28-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -17,10 +17,22 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Generated-By: Babel 2.19.0\n"
 
+msgid "Code"
+msgstr ""
+
 msgid "Table"
 msgstr ""
 
 msgid "Breadcrumbs"
+msgstr ""
+
+msgid "Copied"
+msgstr ""
+
+msgid "Copy failed"
+msgstr ""
+
+msgid "Copy the code"
 msgstr ""
 
 #, python-format
@@ -47,12 +59,6 @@ msgid "Show less"
 msgstr ""
 
 msgid "Copy link"
-msgstr ""
-
-msgid "Copied"
-msgstr ""
-
-msgid "Copy failed"
 msgstr ""
 
 msgid "Back to top"

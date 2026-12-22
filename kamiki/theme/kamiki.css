@@ -83,6 +83,8 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-layout-header-height: 4rem;
     --km-layout-header-fade: 8rem;
     --km-layout-anchor-offset: 0.75rem;
+    --km-layout-drop:
+        clamp(7.5rem, 7.5rem + (100svh - 20rem) * 0.46, 22rem);
     --km-header-height: var(--km-layout-header-height);
     --km-code-pad: var(--km-space-4);
     --km-code-bar: 3px;
@@ -163,6 +165,19 @@ A token of one part comes with that part, in the CSS of its plugin.
     :root {
         --km-layout-header-height: 5rem;
         --km-layout-header-fade: 6rem;
+    }
+}
+
+@media (width < 768px), (height <= 520px) {
+    :root {
+        --km-layout-drop: 9rem;
+    }
+}
+
+@media (width < 768px) {
+    :root {
+        --km-weight-lead: 414;
+        --km-tracking-h2: -0.03em;
     }
 }
 
@@ -1173,6 +1188,15 @@ li .highlight pre {
     flex-direction: column;
 }
 
+.km-layout__content {
+    margin-top: var(--km-layout-drop);
+}
+
+.km-page {
+    max-width: var(--km-layout-container);
+    margin-inline: auto;
+}
+
 @media (width < 768px) {
     .km-container {
         padding-inline: var(--km-space-6);
@@ -1906,6 +1930,209 @@ header, also on a load with its address and with no script.
     scroll-margin-top: var(--km-layout-header-fade);
 }
 
+/*
+Text. The space above a heading is a margin, so the focus ring and the click
+of its link stay on the text. A section of a plugin has its own style. Each
+selector ends in its tag or class, so a browser finds the rule quickly.
+*/
+:where(.km-layout__content) h1 {
+    margin-bottom: var(--km-space-2);
+    font-size: 3.25rem;
+    font-weight: var(--km-weight-h1);
+    line-height: 1.1;
+    --km-tracking: var(--km-tracking-h1);
+    text-wrap: balance;
+
+    @media (width >= 1024px) {
+        font-size: 3.75rem;
+    }
+}
+
+:where(.km-page) {
+    & :where(section:not([class*="km-"])) > h2,
+    & .rubric {
+        margin-top: var(--km-space-16);
+        font-size: var(--km-font-size-up-4);
+        font-weight: var(--km-weight-h2);
+        line-height: 2.25rem;
+        --km-tracking: var(--km-tracking-h2);
+
+        @media (width >= 640px) {
+            font-size: var(--km-font-size-up-5);
+            line-height: 2.5rem;
+        }
+    }
+
+    & :where(section:not([class*="km-"])) > h2 {
+        margin-top: calc(var(--km-space-16) + var(--km-space-12));
+
+        @media (width < 768px) {
+            margin-top: var(--km-space-24);
+        }
+    }
+
+    & h3,
+    & h4,
+    & h5,
+    & h6 {
+        margin-top: var(--km-space-8);
+        font-weight: var(--km-weight-h3);
+        --km-tracking: var(--km-tracking-h3);
+        text-wrap: pretty;
+    }
+
+    & h3 {
+        font-size: var(--km-font-size-up-3);
+        line-height: 2rem;
+    }
+
+    & h4,
+    & h5,
+    & h6 {
+        font-size: var(--km-font-size-baseline);
+        line-height: 1.4;
+    }
+
+    & h4 {
+        font-size: var(--km-font-size-up-2);
+    }
+
+    & h5 {
+        font-size: var(--km-font-size-up-1);
+    }
+
+    & h2,
+    & h3,
+    & h4,
+    & h5,
+    & h6,
+    & .rubric {
+        clear: both;
+    }
+
+    & :where(section) > p,
+    & dl {
+        margin-top: var(--km-space-6);
+    }
+
+    & :where(section) > .km-text--lead {
+        width: 95%;
+        margin: 0 0 var(--km-space-4);
+        font-size: var(--km-font-size-up-1);
+        font-weight: var(--km-weight-lead);
+        line-height: 1.625;
+        --km-tracking: var(--km-tracking-lead);
+        color: hsl(var(--km-color-secondary));
+    }
+
+    & dt:where(:not(.sig)) {
+        margin-top: var(--km-space-6);
+        font-weight: var(--km-weight-medium);
+    }
+
+    & dt:where(:not(.sig):first-child) {
+        margin-top: 0;
+    }
+
+    & dd {
+        margin-left: var(--km-space-6);
+    }
+
+    & :where(dd) > p {
+        margin-block: var(--km-space-2);
+    }
+
+    & hr {
+        margin-block: var(--km-space-8);
+        border: 1px solid hsl(var(--km-color-border) / 0.5);
+
+        @media (width >= 768px) {
+            margin-block: var(--km-space-12);
+        }
+    }
+
+    & .centered,
+    & .align-center {
+        text-align: center;
+    }
+
+    & .align-right {
+        text-align: right;
+    }
+
+    & .property,
+    & .viewcode-link,
+    & .viewcode-back {
+        color: hsl(var(--km-color-secondary));
+    }
+
+    & .viewcode-link,
+    & .viewcode-back {
+        float: right;
+    }
+
+    & :where(.option) .sig-prename,
+    & :where(dt) .classifier {
+        font-style: italic;
+    }
+
+    & :where(dt) .classifier::before {
+        margin-right: var(--km-space-2);
+        content: ":";
+    }
+}
+
+/*
+Links of the text and of the footer. A thin line is below the link, and a
+full line covers it from left to right on hover and with the focus. A link
+with code has the line of the code.
+*/
+.km-footer__text a,
+:where(
+    .km-layout__content :is(p, li, dd, td, th, figcaption, blockquote)
+) a:where(
+    :not(
+        [class*="km-"], .headerlink, .toc-backref, .highlight-link *,
+        :has(> code)
+    )
+) {
+    --km-link-line: hsl(var(--km-link-hue, var(--km-color-link)));
+    color: var(--km-link-line);
+    text-decoration-line: none;
+    background-image:
+        linear-gradient(var(--km-link-line), var(--km-link-line)),
+        linear-gradient(
+            hsl(var(--km-link-hue, var(--km-color-link)) / 0.35),
+            hsl(var(--km-link-hue, var(--km-color-link)) / 0.35)
+        );
+    background-repeat: no-repeat;
+    background-size: 0 1px, 100% 1px;
+    background-position: 100% 100%, 0 100%;
+    transition:
+        background-size calc(var(--km-motion-surface) * 0.6)
+            var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-size: 100% 1px, 100% 1px;
+            background-position: 0 100%, 0 100%;
+        }
+    }
+
+    &:focus-visible {
+        background-size: 100% 1px, 100% 1px;
+        background-position: 0 100%, 0 100%;
+    }
+
+    &:active {
+        color: hsl(var(--km-color-text-down-1));
+    }
+}
+
+.km-footer__text a {
+    color: hsl(var(--km-color-text-baseline));
+}
+
 /* The table of contents of a page, and a toctree in the page. */
 .contents,
 .toctree-wrapper {
@@ -2278,7 +2505,7 @@ at most two lines.
 
 /*
 The footer ends each page with the copyright and the licence of the site. A
-link in it draws its line from right to left on hover. On a site of mode
+link in it draws its line from left to right on hover. On a site of mode
 system it holds the mode switch, which needs the script. While the mode
 changes, no colour moves on its own.
 */
@@ -2372,41 +2599,6 @@ changes, no colour moves on its own.
 
 .km-footer__text {
     color: hsl(var(--km-color-meta));
-
-    & a {
-        --km-link-hue: var(--km-color-link);
-        --km-link-line: hsl(var(--km-link-hue));
-        color: hsl(var(--km-color-text-baseline));
-        text-decoration-line: none;
-        background-image:
-            linear-gradient(var(--km-link-line), var(--km-link-line)),
-            linear-gradient(
-                hsl(var(--km-link-hue) / 0.35),
-                hsl(var(--km-link-hue) / 0.35)
-            );
-        background-repeat: no-repeat;
-        background-size: 0 1px, 100% 1px;
-        background-position: 100% 100%, 0 100%;
-        transition:
-            background-size calc(var(--km-motion-surface) * 0.6)
-                var(--km-ease-smooth);
-
-        @media (hover: hover) {
-            &:hover {
-                background-size: 100% 1px, 100% 1px;
-                background-position: 0 100%, 0 100%;
-            }
-        }
-
-        &:focus-visible {
-            background-size: 100% 1px, 100% 1px;
-            background-position: 0 100%, 0 100%;
-        }
-
-        &:active {
-            color: hsl(var(--km-color-text-down-1));
-        }
-    }
 }
 
 @media (width >= 768px) {

@@ -59,6 +59,7 @@ times, for data-km-mode="light" and for "system" on a device that is light.
 
 .admonition {
     --km-color-admonition-fg: var(--km-color-text-down-2);
+    --km-link-hue: var(--km-color-admonition-fg);
     --km-color-admonition-bg: var(--km-color-surface-up-3);
     --km-color-admonition-bg-alpha: 0.5;
     --km-color-admonition-border: hsl(var(--km-color-text-down-2) / 0.2);

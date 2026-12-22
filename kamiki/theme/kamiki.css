@@ -85,6 +85,7 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-layout-anchor-offset: 0.75rem;
     --km-layout-drop:
         clamp(7.5rem, 7.5rem + (100svh - 20rem) * 0.46, 22rem);
+    --km-layout-section: 7rem;
     --km-header-height: var(--km-layout-header-height);
     --km-code-pad: var(--km-space-4);
     --km-code-bar: 3px;
@@ -176,6 +177,7 @@ A token of one part comes with that part, in the CSS of its plugin.
 
 @media (width < 768px) {
     :root {
+        --km-layout-section: 6rem;
         --km-weight-lead: 414;
         --km-tracking-h2: -0.03em;
     }
@@ -1949,7 +1951,7 @@ selector ends in its tag or class, so a browser finds the rule quickly.
 }
 
 :where(.km-page) {
-    & :where(section:not([class*="km-"])) > h2,
+    & :where(section:not([class*="km-"]), hgroup) > h2,
     & .rubric {
         margin-top: var(--km-space-16);
         font-size: var(--km-font-size-up-4);
@@ -1964,11 +1966,7 @@ selector ends in its tag or class, so a browser finds the rule quickly.
     }
 
     & :where(section:not([class*="km-"])) > h2 {
-        margin-top: calc(var(--km-space-16) + var(--km-space-12));
-
-        @media (width < 768px) {
-            margin-top: var(--km-space-24);
-        }
+        margin-top: var(--km-layout-section);
     }
 
     & h3,

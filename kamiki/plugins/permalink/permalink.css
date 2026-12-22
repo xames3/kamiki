@@ -8,7 +8,7 @@ Last updated on: 21 December 2026
 
 A heading with a link. The script marks it, and a heading takes the pointer,
 as a click on its text clicks the link. The link has no content: its focus
-ring goes around the heading, and the note of a copy stands above the text.
+ring goes around the text, and the note of a copy stands above it.
 */
 
 .km-permalink {
@@ -20,18 +20,24 @@ ring goes around the heading, and the note of a copy stands above the text.
 
         &:focus-visible {
             outline: none;
-
-            &::before {
-                content: "";
-                position: absolute;
-                inset: 0;
-                border-radius: calc(var(--km-radius-normal) / 4);
-                outline: 2px solid hsl(var(--km-color-focus));
-                outline-offset: 2px;
-                pointer-events: none;
-            }
         }
     }
+
+    & > .caption-text {
+        display: inline-block;
+        max-width: 100%;
+    }
+
+    &:not(:has(> .caption-text)):has(> .headerlink:focus-visible),
+    &:has(> .headerlink:focus-visible) > .caption-text {
+        border-radius: calc(var(--km-radius-normal) / 4);
+        outline: 2px solid hsl(var(--km-color-focus));
+        outline-offset: 2px;
+    }
+}
+
+:is(h1, h2, h3, h4, h5, h6, dt).km-permalink {
+    width: fit-content;
 }
 
 :is(h1, h2, h3, h4, h5, h6).km-permalink {

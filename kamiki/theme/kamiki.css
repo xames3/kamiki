@@ -907,11 +907,13 @@ with Kamiki.fade(element, axis) in its script.
 }
 
 /*
-Table. A wide table scrolls in its box, and its caption stays in view. A table
-in a cell takes its width from its content.
+Table. A wide table scrolls in its box, and its caption stays in view. The box
+has room for the focus ring of the caption. A table in a cell takes its width
+from its content.
 */
 .km-table {
-    margin: var(--km-space-8) 0;
+    margin: var(--km-space-8) 0 calc(var(--km-space-8) - var(--km-space-1));
+    padding-bottom: var(--km-space-1);
     max-width: 100%;
     overflow-x: auto;
     container-type: inline-size;
@@ -925,6 +927,7 @@ in a cell takes its width from its content.
         left: 0;
         width: min(100%, 100cqi);
         margin-top: var(--km-space-4);
+        padding: 0 var(--km-space-1);
         caption-side: bottom;
         text-align: center;
     }

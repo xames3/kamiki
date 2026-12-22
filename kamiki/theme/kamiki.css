@@ -4,13 +4,13 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 22 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
 reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo,
-sidebar, eyebrow, strip, pager, footer and reveal. A site and a plugin read the
-tokens in their own CSS::
+sidebar, images, eyebrow, strip, pager, footer and reveal. A site and a plugin
+read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -2129,6 +2129,90 @@ with code has the line of the code.
 
 .km-footer__text a {
     color: hsl(var(--km-color-text-baseline));
+}
+
+/*
+Images. An image and a figure are as wide as their container, and a size that
+the author gives has priority. An image with a size stays in its sentence. With
+km-wide, both are as wide as the header from 1024 px.
+*/
+:where(.km-page) {
+    & .km-image {
+        display: block;
+        margin: var(--km-space-16) auto;
+        border-radius: var(--km-radius-normal);
+    }
+
+    & .km-image:not(.km-image--sized) {
+        width: 100%;
+    }
+
+    & .km-image[width] {
+        height: auto;
+    }
+
+    & .km-image:not([width]) {
+        object-fit: contain;
+    }
+
+    & .km-image--inline {
+        display: inline-block;
+        margin: 0;
+        border-radius: 0;
+        vertical-align: middle;
+    }
+
+    & figure {
+        position: relative;
+        max-width: 100%;
+        margin: var(--km-space-16) auto;
+    }
+
+    & :where(figure) .km-image {
+        margin-block: 0;
+    }
+
+    & figcaption {
+        margin-block: var(--km-space-4) var(--km-space-8);
+        color: hsl(var(--km-color-secondary));
+        font-size: var(--km-font-size-down-1);
+        text-align: center;
+    }
+
+    & .km-image.align-left,
+    & figure.align-left {
+        float: left;
+        margin: var(--km-space-2) var(--km-space-6) var(--km-space-4) 0;
+    }
+
+    & .km-image.align-right,
+    & figure.align-right {
+        float: right;
+        margin: var(--km-space-2) 0 var(--km-space-4) var(--km-space-6);
+    }
+
+    & a:has(> .km-image):focus-visible {
+        outline: none;
+
+        & > .km-image {
+            outline: 2px solid hsl(var(--km-color-focus));
+            outline-offset: 2px;
+        }
+    }
+
+    @media (width >= 1024px) {
+        & :where(section, section > a) > figure.km-wide,
+        & :where(section, section > a)
+            > .km-image.km-wide:not(.km-image--sized) {
+            --km-image-wide: calc(
+                min(var(--km-layout-shell), 100vw) - var(--km-space-8) * 2
+            );
+            float: none;
+            width: var(--km-image-wide);
+            max-width: none;
+            margin-inline: calc((100% - var(--km-image-wide)) / 2);
+        }
+    }
 }
 
 /* The table of contents of a page, and a toctree in the page. */

@@ -4,13 +4,15 @@ Kamiki Prose
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 22 December 2026
 
 The text of each page, as the HTML writer writes it. A table goes in a
 box of its own, so a wide table scrolls and the page does not. A long
 literal can wrap. A topic and a sidebar are part of the text, not
 landmarks. A toctree with nothing to show leaves no gap, and its
-caption has a heading level. `Prose` also has the name that a screen
+caption has a heading level. An image loads when it is near the window,
+and it is as wide as its container if it has no size. A link to another
+host opens in a new tab. `Prose` also has the name that a screen
 reader gives to a table or a code block that scrolls.
 
 These parts are always on. A site changes one with a part of its own,
@@ -30,14 +32,19 @@ import typing as t
 
 from docutils import nodes
 from sphinx import addnodes
+from sphinx.util.images import get_image_size
 
 from kamiki.machinery.config import Config
+from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.site import REL
+from kamiki.machinery.site import Links
 from kamiki.machinery.templates import N_
 from kamiki.machinery.translators import Translator
 
 LONG: t.Final[int] = 20
 ASIDE: t.Final[re.Pattern[str]] = re.compile(r"\A(</?)aside\b")
 HEADING: t.Final[str] = ' role="heading"'
+SIZES: t.Final[tuple[str, ...]] = ("width", "height", "scale")
 
 
 class Prose(Config):
@@ -74,6 +81,75 @@ class ProseParts(Translator):
         if len(node.astext()) > LONG:
             node["classes"].append("km-literal--long")
         super().visit_literal(node)
+
+    def visit_reference(self, node: nodes.Element) -> None:
+        """Open a link, in a new tab if it goes to another host.
+
+        :param node: The link.
+        """
+        url = node.get("refuri", "")
+        if not node.get("internal") and Links.current.opens(url):
+            node["target"] = "_blank"
+            node["rel"] = REL
+        super().visit_reference(node)
+
+    def visit_image(self, node: nodes.image) -> None:
+        """Write an image, which loads when it is near the window.
+
+        :param node: The image. With no size it is as wide as its
+            container. `:loading: link` loads it with the page.
+        :raises KamikiError: For an image with no `alt`.
+        """
+        outer = node.parent
+        if isinstance(outer, nodes.reference):
+            outer = outer.parent
+        if "alt" not in node:
+            kind = "figure" if isinstance(outer, nodes.figure) else "image"
+            raise KamikiError(
+                f"{kind}: expected :alt: with a text, or an empty :alt: for a"
+                " picture that only decorates, got none instead",
+                node.source or "",
+                node.line or 0,
+            )
+        node["classes"].append("km-image")
+        if any(name in node for name in SIZES):
+            node["classes"].append("km-image--sized")
+            if isinstance(outer, nodes.TextElement):
+                node["classes"].append("km-image--inline")
+        for name in SIZES[:2]:
+            if name in node:
+                node[name] = node[name].removesuffix("px").strip()
+        given = all(name in node for name in SIZES[:2])
+        if not given and node["uri"] in self.builder.images:
+            node["km_size"] = get_image_size(self.builder.srcdir / node["uri"])
+        if self.image_loading == "link":
+            self.image_loading = "lazy"
+        super().visit_image(node)
+
+    def image_size(self, node: nodes.image) -> t.Any:
+        """Return the size of an image, so the page keeps its space.
+
+        :param node: The image. The author gives a size, one side of it
+            or none, and the real size of a local file gives the rest.
+        :return: The attributes of the size.
+        """
+        size = t.cast("dict[str, str]", super().image_size(node))
+        wide, high = size.get("width"), size.get("height")
+        real = node.get("km_size")
+        if wide and high:
+            if not real:
+                size["style"] = f"aspect-ratio: {wide} / {high};"
+        elif real:
+            width, height = real
+            if wide:
+                size["height"] = f"{round(int(wide) * height / width)}"
+            elif high:
+                size["width"] = f"{round(int(high) * width / height)}"
+            else:
+                size |= {"width": f"{width}", "height": f"{height}"}
+                if size.get("style", "").startswith("height"):
+                    size["style"] = f"width: auto; {size['style']}"
+        return size
 
     def visit_topic(self, node: nodes.topic) -> None:
         """Open a topic as a `div`.

@@ -38,9 +38,6 @@ msgstr ""
 msgid "Tell us how this page can be improved."
 msgstr ""
 
-msgid "Last updated on"
-msgstr ""
-
 msgid "Show more"
 msgstr ""
 
@@ -69,6 +66,9 @@ msgid "Search every page on this site."
 msgstr ""
 
 msgid "Submit search"
+msgstr ""
+
+msgid "Last updated on"
 msgstr ""
 
 msgid "Skip to content"

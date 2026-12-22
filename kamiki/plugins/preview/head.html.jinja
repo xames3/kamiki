@@ -1,10 +1,10 @@
 {#
-Kamiki Open Graph
-=================
+Kamiki Preview
+==============
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 12 December 2026
+Last updated on: 21 December 2026
 
 The card of the page in a link preview.
 #}
@@ -18,7 +18,7 @@ The card of the page in a link preview.
     <meta property="og:description"
           content="{{ km_summary }}" />
 {%- endif %}
-{%- for km_name, km_content in kamiki.open_graph.tags.items() %}
+{%- for km_name, km_content in kamiki.preview.tags.items() %}
     {%- set km_kind = "name" if km_name.startswith("twitter:") else "property" %}
     <meta {{ km_kind }}="{{ km_name }}"
           content="{{ km_content }}" />

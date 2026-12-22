@@ -29,10 +29,10 @@ method of Sphinx other than a visitor with no `super()`, for example
 `add_permalink_ref`.
 
 When the builder starts, the machinery makes one translator from the
-parts of the site, then the parts of the active plugins by plugin
-name, then the translator of the builder. A subclass of a part takes
-the place of its parent. With the translator of Sphinx, this gives
-the class `KamikiHTML5Translator`.
+parts of the site, then the parts of the active plugins by plugin name,
+then the parts of the theme, then the translator of the builder. A
+subclass of a part takes the place of its parent. With the translator
+of Sphinx, this gives the class `KamikiHTML5Translator`.
 """
 
 import importlib.metadata
@@ -61,6 +61,7 @@ VISITORS: t.Final[tuple[str, ...]] = tuple(
     sorted(name for name in SPHINX if name.startswith(("visit_", "depart_")))
 )
 PREFIX: t.Final[str] = "km_"
+MACHINERY: t.Final[str] = f"{__package__}."
 
 
 class Part(t.NamedTuple):
@@ -175,7 +176,7 @@ def active() -> list[type[Translator]]:
     """Return the parts that join, in the order of the parents.
 
     :return: The last subclass of each chain of the site, then of each
-        active plugin by plugin name.
+        active plugin by plugin name, then of the theme.
     :raises KamikiError: For a subclass outside a plugin that is off,
         of a part of that plugin.
     """
@@ -210,7 +211,12 @@ def active() -> list[type[Translator]]:
         )
     ]
     return sorted(
-        last, key=lambda cls: (owners[cls] is not None, owners[cls] or "")
+        last,
+        key=lambda cls: (
+            cls.__module__.startswith(MACHINERY),
+            owners[cls] is not None,
+            owners[cls] or "",
+        ),
     )
 
 

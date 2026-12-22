@@ -8,21 +8,21 @@ Last updated on: 21 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
-nav, sidebar, colour modes and strip. The core also has the entrance: at a load
-the title comes in part by part, then the blocks in view, and each block below
-comes in when it comes into view. Until then its entrance waits paused, so no
-animation runs while the page is still. In the pager, the head comes in first,
-then each card in the strip from left to right; a card outside the strip shows
-at once. The entrance looks into each Fold of a plugin, so the title and the
-blocks of folded content come in one by one. When a Fold opens, each block that
-waits in the window shows at once, so the text that the fold uncovers is sharp.
-A glide finishes the entrance first, so the browser keeps its frames for the
-glide. A link to a part of the page glides there, puts the part below the fade
-of the header and gives it the focus. When a link opens another page of the
-site, the page leaves with a view transition: the content goes out of focus,
-and after a click on a pager card each part in view leaves in turn from the top,
-the card last. The core helpers are shared on
-window.Kamiki, so a plugin reads them in its own script::
+nav, sidebar, colour modes, strip and table. The core also has the entrance: at
+a load the title comes in part by part, then the blocks in view, and each block
+below comes in when it comes into view. Until then its entrance waits paused, so
+no animation runs while the page is still. In the pager, the head comes in
+first, then each card in the strip from left to right; a card outside the strip
+shows at once. The entrance looks into each Fold of a plugin, so the title and
+the blocks of folded content come in one by one. When a Fold opens, each block
+that waits in the window shows at once, so the text that the fold uncovers is
+sharp. A glide finishes the entrance first, so the browser keeps its frames for
+the glide. A link to a part of the page glides there, puts the part below the
+fade of the header and gives it the focus. When a link opens another page of the
+site, the page leaves with a view transition: the content goes out of focus, and
+after a click on a pager card each part in view leaves in turn from the top, the
+card last. The core helpers are shared on window.Kamiki, so a plugin reads them
+in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -961,6 +961,15 @@ A new colour mode sends km:colormode on the document::
         calm(() => host.classList.add('km-fade--live'));
     }
 
+    function reachable(scroller, scrolls, name) {
+        const values = { tabindex: '0', role: 'group', 'aria-label': name };
+        Object.entries(values).forEach(([key, value]) => (
+            scrolls
+                ? scroller.setAttribute(key, value)
+                : scroller.removeAttribute(key)
+        ));
+    }
+
     function headerHeight() {
         const header = document.querySelector('.km-header');
         return header ? Math.ceil(header.getBoundingClientRect().height) : 0;
@@ -1870,15 +1879,7 @@ A new colour mode sends km:colormode on the document::
                 const at = track.scrollLeft;
                 const still = left <= 1;
                 strip.classList.toggle('km-strip--still', still);
-                if (still) {
-                    track.removeAttribute('tabindex');
-                    track.removeAttribute('role');
-                    track.removeAttribute('aria-label');
-                } else {
-                    track.setAttribute('tabindex', '0');
-                    track.setAttribute('role', 'group');
-                    track.setAttribute('aria-label', name());
-                }
+                reachable(track, !still, name());
                 arrows.forEach((arrow) => arrow.setAttribute(
                     'aria-disabled',
                     String(Number(arrow.dataset.kmStripStep) < 0
@@ -1928,6 +1929,21 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
+    function initTables() {
+        document.querySelectorAll('.km-table').forEach((box) => {
+            const caption = box.querySelector(
+                ':scope > table > caption > .caption-text',
+            );
+            const name = caption?.textContent.trim() || say('prose.table');
+            const mark = () => reachable(
+                box, box.scrollWidth > box.clientWidth + 1, name,
+            );
+            fade(box, 'x');
+            new ResizeObserver(rafThrottle(mark)).observe(box);
+            document.fonts.ready.then(mark);
+        });
+    }
+
     window.Kamiki = {
         ...window.Kamiki,
         FOCUSABLE,
@@ -1966,6 +1982,7 @@ A new colour mode sends km:colormode on the document::
         initColorModes,
         initDeviceScheme,
         initStrips,
+        initTables,
         initAnchors,
         initEntrance,
         initLeave,

@@ -29,6 +29,7 @@ from kamiki.machinery import events
 from kamiki.machinery import icons  # noqa: F401
 from kamiki.machinery import metadata
 from kamiki.machinery import pager  # noqa: F401
+from kamiki.machinery import prose  # noqa: F401
 from kamiki.machinery import reading  # noqa: F401
 from kamiki.machinery import site  # noqa: F401
 from kamiki.machinery import templates

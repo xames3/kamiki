@@ -1,0 +1,80 @@
+/*
+Kamiki Quote
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+A block quote. The words of an epigraph wait out of view until the script sees
+the quote. Then they come into focus one after the other, 180 ms apart. In a
+long quote they are closer, so all of them start in 2.4 s. The source follows
+the quote.
+*/
+
+.km-quote {
+    margin-block: var(--km-space-6);
+    padding: var(--km-space-20) var(--km-space-12);
+    text-align: center;
+    line-height: 1.75rem;
+    font-size: var(--km-font-size-up-3);
+    font-family: var(--km-font-quote);
+    font-style: italic;
+
+    & .attribution {
+        text-align: right;
+        font-size: var(--km-font-size-baseline);
+        line-height: 1.25rem;
+        font-weight: var(--km-weight-medium);
+        margin-top: var(--km-space-6);
+
+        & em {
+            font-weight: 400;
+            color: hsl(var(--km-color-secondary));
+        }
+    }
+
+    @media (width < 768px) {
+        padding: var(--km-space-8) 0;
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .km-quote--waiting .km-quote__word {
+        opacity: 0;
+    }
+
+    .km-quote--focusing {
+        --km-quote-focus: calc(1300ms / var(--km-motion-speed));
+        --km-quote-rest: calc(300ms / var(--km-motion-speed));
+        --km-quote-step:
+            calc(
+                min(180ms, 2400ms / var(--km-words)) / var(--km-motion-speed)
+            );
+
+        & .km-quote__word {
+            animation: km-quote-focus var(--km-quote-focus) ease-in-out
+                calc(var(--km-word) * var(--km-quote-step)) backwards;
+        }
+
+        & .attribution .km-quote__word {
+            animation-delay:
+                calc(
+                    (var(--km-word) - 1) * var(--km-quote-step) +
+                        var(--km-quote-focus) + var(--km-quote-rest)
+                );
+        }
+    }
+}
+
+@keyframes km-quote-focus {
+    from {
+        opacity: 0;
+        filter: blur(7px);
+    }
+
+    to {
+        opacity: 1;
+        filter: blur(0);
+    }
+}

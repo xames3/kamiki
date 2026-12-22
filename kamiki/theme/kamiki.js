@@ -35,6 +35,11 @@ screen reader::
         link, say(copied ? 'permalink.copied' : 'permalink.failed'),
     ));
 
+A plugin that starts a motion when a part comes into view uses onVisible, which
+also waits for the entrance of the part::
+
+    onVisible(quotes, focus, { rootMargin: '0px 0px -15% 0px' });
+
 A new colour mode sends km:colormode on the document::
 
     document.addEventListener('km:colormode', repaint);
@@ -710,6 +715,27 @@ A new colour mode sends km:colormode on the document::
         entrance.started.pass();
         Promise.allSettled(live.map((animation) => animation.finished))
             .then(() => entrance.done.pass());
+    }
+
+    function afterEntrance(node, fn) {
+        entrance.started.then(() => {
+            let block = node;
+            while (block && !entrance.blocks.has(block)) {
+                block = block.parentElement;
+            }
+            return entrance.blocks.get(block)?.reached;
+        }).then(() => fn(node));
+    }
+
+    function onVisible(nodes, fn, options) {
+        const observer = new IntersectionObserver((entries) => {
+            entries.filter((entry) => entry.isIntersecting)
+                .forEach(({ target }) => {
+                    observer.unobserve(target);
+                    afterEntrance(target, fn);
+                });
+        }, options);
+        nodes.forEach((node) => observer.observe(node));
     }
 
     function abandon(error) {
@@ -1923,6 +1949,7 @@ A new colour mode sends km:colormode on the document::
         isLightMode,
         isModifiedClick,
         motion: { ease: motionEasing, length: animateLength, ms: motionMs },
+        onVisible,
         prefersReducedMotion,
         rafThrottle,
         say,

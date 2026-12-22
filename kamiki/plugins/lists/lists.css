@@ -1,0 +1,115 @@
+/*
+Kamiki Lists
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 21 December 2026
+Last updated on: 21 December 2026
+
+A list of the text. The tick of a bullet and the ring of a number stand at the
+left of the first line. The number is the counter of the browser, so it knows
+the start of the list. A line joins each ring to the next one. In a box of the
+admonition plugin, the tick takes the colour of the box.
+*/
+
+:root {
+    --km-color-lists-ring: 0 0% 29%;
+}
+
+:root[data-km-mode="light"] {
+    --km-color-lists-ring: 0 0% 80%;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] {
+        --km-color-lists-ring: 0 0% 80%;
+    }
+}
+
+.km-lists {
+    --km-lists-space: 1.25rem;
+    margin-top: var(--km-space-6);
+
+    & .km-lists {
+        margin-top: var(--km-lists-space);
+    }
+}
+
+.admonition .km-lists {
+    --km-lists-space: 0.75rem;
+}
+
+.km-lists__item {
+    position: relative;
+    padding-left: 2.25em;
+
+    & + & {
+        margin-top: var(--km-lists-space);
+    }
+
+    & > :first-child {
+        margin-top: 0;
+    }
+
+    & > p + p {
+        margin-top: var(--km-space-3);
+    }
+}
+
+.km-lists__item > .km-lists__tick,
+ol > .km-lists__item::before {
+    position: absolute;
+    top: 0;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 2.1538em;
+    height: 2.1538em;
+    line-height: 1;
+}
+
+.km-lists__item > .km-lists__tick {
+    --fa-width: auto;
+    font-size: 0.875em;
+    font-weight: 900;
+    color:
+        hsl(var(--km-color-admonition-fg, var(--km-color-text-down-2)));
+}
+
+ol > .km-lists__item {
+    &::before {
+        content: counter(list-item);
+        border: 1px solid hsl(var(--km-color-lists-ring));
+        border-radius: 50%;
+        font-size: 0.8125em;
+        font-weight: var(--km-weight-medium);
+        font-variant-numeric: tabular-nums;
+        color: hsl(var(--km-color-text-baseline));
+    }
+
+    &:not(:last-child)::after {
+        content: "";
+        position: absolute;
+        top: 1.73em;
+        bottom: calc(-1 * var(--km-lists-space));
+        left: calc(0.875em - 0.5px);
+        width: 1px;
+        background-color: hsl(var(--km-color-lists-ring) / 0.75);
+    }
+}
+
+.loweralpha > .km-lists__item::before {
+    content: counter(list-item, lower-alpha);
+}
+
+.upperalpha > .km-lists__item::before {
+    content: counter(list-item, upper-alpha);
+}
+
+.lowerroman > .km-lists__item::before {
+    content: counter(list-item, lower-roman);
+}
+
+.upperroman > .km-lists__item::before {
+    content: counter(list-item, upper-roman);
+}

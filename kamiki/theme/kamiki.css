@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 22 December 2026
+Last updated on: 23 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
@@ -47,6 +47,10 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-color-orange: 22 100% 52%;
     --km-color-red: 357.87 68.98% 57%;
     --km-color-yellow: 38.9 100% 57.06%;
+    --km-color-tone-green: var(--km-color-green);
+    --km-color-tone-blue: var(--km-color-blue);
+    --km-color-tone-red: var(--km-color-red);
+    --km-color-tone-yellow: var(--km-color-yellow);
     --km-color-highlight: 211.25 97.96% 19.22%;
     --km-color-code-bg: var(--km-color-surface-up-2);
     --km-color-code-caption-bg: var(--km-color-surface-up-3);
@@ -207,6 +211,10 @@ is light. Keep the two blocks the same.
     --km-color-text-down-3: 0 0% 34%;
     --km-color-text-down-4: 0 0% 40%;
     --km-color-focus: 0 0% 70%;
+    --km-color-tone-green: 142 70% 31%;
+    --km-color-tone-blue: 210 100% 36%;
+    --km-color-tone-red: 0 70% 45%;
+    --km-color-tone-yellow: 40 90% 32%;
     --km-color-highlight: 211.25 97.96% 90%;
     --km-color-literal: 22 100% 38%;
     --km-color-diff-added-bg: 142 71% 45% / 0.2;
@@ -234,6 +242,10 @@ is light. Keep the two blocks the same.
         --km-color-text-down-3: 0 0% 34%;
         --km-color-text-down-4: 0 0% 40%;
         --km-color-focus: 0 0% 70%;
+        --km-color-tone-green: 142 70% 31%;
+        --km-color-tone-blue: 210 100% 36%;
+        --km-color-tone-red: 0 70% 45%;
+        --km-color-tone-yellow: 40 90% 32%;
         --km-color-highlight: 211.25 97.96% 90%;
         --km-color-literal: 22 100% 38%;
         --km-color-diff-added-bg: 142 71% 45% / 0.2;
@@ -1418,6 +1430,11 @@ hover, on a click and with the arrow keys.
     color: hsl(var(--km-color-nav-fg-current));
 }
 
+/* The bar shows only the words of a page title. */
+.km-header__trigger > [aria-hidden]:not(.km-header__arrow) {
+    display: none;
+}
+
 .km-header__trigger > .km-header__arrow {
     --fa-width: calc(447em / 512);
     width: var(--fa-width);
@@ -2078,6 +2095,23 @@ selector ends in its tag or class, so a browser finds the rule quickly.
         margin-right: var(--km-space-2);
         content: ":";
     }
+}
+
+/* A tone colours an icon or a paragraph. */
+.km-tone--red {
+    color: hsl(var(--km-color-tone-red));
+}
+
+.km-tone--yellow {
+    color: hsl(var(--km-color-tone-yellow));
+}
+
+.km-tone--green {
+    color: hsl(var(--km-color-tone-green));
+}
+
+.km-tone--blue {
+    color: hsl(var(--km-color-tone-blue));
 }
 
 /*

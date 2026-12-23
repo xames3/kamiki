@@ -4,7 +4,7 @@ Kamiki Code
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 23 December 2026
 
 The copy button of a code block and the language icon of its caption. A
 site turns each one off, or changes the icon of a language::
@@ -30,6 +30,7 @@ from kamiki.machinery import Config
 from kamiki.machinery import Translator
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.icons import Icons
+from kamiki.plugins.glyph import km_glyph
 
 END: t.Final[str] = "</div>\n</div>\n"
 
@@ -71,7 +72,8 @@ class CodeParts(Translator):
     def visit_caption(self, node: nodes.caption) -> None:
         """Open a caption, with the language icon of a code block.
 
-        :param node: The caption.
+        :param node: The caption. One that starts with an icon of its
+            own gets no other icon.
         """
         super().visit_caption(node)
         parent = node.parent
@@ -79,6 +81,7 @@ class CodeParts(Translator):
             Code.current.language
             and isinstance(parent, nodes.container)
             and parent.get("literal_block")
+            and not isinstance(node[0], km_glyph)
         ):
             return
         block = next(parent.findall(nodes.literal_block))

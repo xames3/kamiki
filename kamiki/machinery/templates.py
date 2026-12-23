@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 21 December 2026
+Last updated on: 22 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -1112,9 +1112,16 @@ def unknown_markup(kind: str, name: str) -> str:
     kind = "directive" if kind == "directive" else "role"
     for group, plugin in off_groups.items():
         cls = config.classes[group]
-        if issubclass(cls, Markup) and (cls._kind, cls.spec.name) == (
-            kind,
-            name,
+        if (
+            issubclass(cls, Markup)
+            and cls._kind == kind
+            and (
+                cls.spec.name == name
+                or (
+                    getattr(cls.spec, "domain", "")
+                    and name.startswith(f"{cls.spec.name}:")
+                )
+            )
         ):
             return (
                 f"{name}: expected a {kind} of an active plugin, got one of"
@@ -1125,6 +1132,13 @@ def unknown_markup(kind: str, name: str) -> str:
         *getattr(module, f"_{kind}_registry", {}),
         *getattr(module, f"_{kind}s", {}),
     ]
+    if kind == "role":
+        for cls, _, _ in registered["role"].values():
+            value = cls.spec.values.get(cls.spec.domain)
+            names += [
+                f"{cls.spec.name}:{each}"
+                for each in getattr(value, "choices", ())
+            ]
     form = str if kind == "directive" else option
     return f"{kind}: " + unknown(
         f"a known {kind}", name, set(names), form, disabled_fix(), NEAR

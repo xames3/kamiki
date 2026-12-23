@@ -273,7 +273,7 @@ short or no transitions.
     --km-motion-content: calc(450ms / var(--km-motion-speed));
     --km-motion-fade: calc(250ms / var(--km-motion-speed));
     --km-motion-enter: calc(700ms / var(--km-motion-speed));
-    --km-motion-focus: calc(800ms / var(--km-motion-speed));
+    --km-motion-focus: calc(1400ms / var(--km-motion-speed));
     --km-motion-unfocus: calc(450ms / var(--km-motion-speed));
     --km-motion-stagger: calc(60ms / var(--km-motion-speed));
     --km-motion-swap: calc(600ms / var(--km-motion-speed));
@@ -281,9 +281,11 @@ short or no transitions.
     --km-motion-menu: calc(150ms / var(--km-motion-speed));
     --km-motion-edge: calc(200ms / var(--km-motion-speed));
     --km-motion-recolor: calc(200ms / var(--km-motion-speed));
-    --km-title-step: calc(80ms / var(--km-motion-speed));
+    --km-title-step: calc(120ms / var(--km-motion-speed));
+    --km-leave-step: calc(80ms / var(--km-motion-speed));
     --km-card-step: calc(220ms / var(--km-motion-speed));
-    --km-focus-blur: 20px;
+    --km-focus-blur: 30px;
+    --km-leave-blur: 20px;
     --km-motion-drop: -0.5rem;
     --km-motion-shrink: 0.95;
     --km-motion-rise-small: 0.375rem;
@@ -2771,7 +2773,7 @@ parts leave one by one and the card goes last. A new colour mode
 @keyframes km-nav-unfocus {
     to {
         opacity: 0;
-        filter: blur(var(--km-focus-blur));
+        filter: blur(var(--km-leave-blur));
     }
 }
 

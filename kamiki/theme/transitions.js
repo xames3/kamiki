@@ -6,13 +6,14 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
 Last updated on: 23 December 2026
 
-The script of the theme for page transitions, in the head of each page of a
-site with kamiki.conf.motion.leave on. It runs before the head script of the
-theme. While the old page leaves, it holds the new page with data-km-handing,
-so the entrance of the new page waits; it lets the page go when the old content
-has left, or after 4.5 s. It gives each part that the old page named its delay,
-so the parts leave one by one. A page that the reader opens from the history
-shows at once, with no transition.
+The script of the theme for page transitions, in the head of each page of a site
+with kamiki.conf.motion.leave on. It runs before the head script of the theme.
+While the old page leaves, it holds the new page with data-km-handing, so the
+entrance of the new page waits; it lets the page go when the old content has
+left, or after 4.5 s. It gives each part that the old page named its delay and
+its blur, so the parts leave one by one. It cuts a part at the edge of its strip
+before the blur, so the cut goes soft with the part, and at the header after it.
+A page that the reader opens from the history shows at once, with no transition.
 */
 
 (() => {
@@ -26,9 +27,10 @@ shows at once, with no transition.
     const LEAVE_KEY = 'km-leave';
     const LEFT = '::view-transition-old(root)';
     const CONTENT = '::view-transition-old(km-content)';
-    const LEAVING = '::view-transition-old(km-leave-';
+    const LEAVING = '::view-transition-image-pair(km-leave-';
     const NAME = /^km-leave-(\d+|card)$/;
     const INSET = /^(-?[\d.]+px|-100vmax)( (-?[\d.]+px|-100vmax)){3}$/;
+    const BLUR = /^[\d.]+[a-z]+$/;
     let revealed = false;
     let timer = 0;
 
@@ -52,8 +54,9 @@ shows at once, with no transition.
             if (found?.url !== location.href || !Array.isArray(found.parts)) {
                 return [];
             }
-            return found.parts.filter(({ name, at, inset }) => (
-                NAME.test(name) && Number.isInteger(at) && INSET.test(inset)
+            return found.parts.filter(({ name, at, blur, cut, edge }) => (
+                NAME.test(name) && Number.isInteger(at) && BLUR.test(blur)
+                    && INSET.test(cut) && INSET.test(edge)
             ));
         } catch {
             return [];
@@ -63,12 +66,16 @@ shows at once, with no transition.
     function stagger(parts) {
         if (!parts.length) return;
         const sheet = document.createElement('style');
-        sheet.textContent = parts.map(({ name, at, inset }) => (
-            `::view-transition-group(${name}) { z-index: 1; }\n`
-            + `::view-transition-old(${name}) { animation: km-nav-unfocus `
-            + 'var(--km-motion-unfocus) var(--km-ease-unfocus) '
-            + `calc(var(--km-leave-step) * ${at}) both; `
-            + `mix-blend-mode: normal; clip-path: inset(${inset}); }`
+        sheet.textContent = parts.map(({ name, at, blur, cut, edge }) => (
+            `::view-transition-group(${name}) { z-index: 1; `
+            + `clip-path: inset(${edge}); }\n`
+            + `::view-transition-image-pair(${name}) { `
+            + `--km-leave-blur: ${blur}; animation: `
+            + 'km-nav-unfocus var(--km-motion-unfocus) '
+            + 'var(--km-ease-unfocus) '
+            + `calc(var(--km-leave-step) * ${at}) both; }\n`
+            + `::view-transition-old(${name}) { animation: none; `
+            + `mix-blend-mode: normal; clip-path: inset(${cut}); }`
         )).join('\n');
         document.head.append(sheet);
     }

@@ -2413,6 +2413,22 @@ fit hides them. With no script it starts at its first card and has no arrows.
     }
 }
 
+/*
+While the cards come in, the track has room for their blur. The room takes no
+space on the page and no click, and the script cuts each card at the strip.
+*/
+.km-strip--entering .km-strip__track {
+    --km-strip-room: calc(var(--km-focus-blur) * 2);
+    padding: var(--km-strip-room);
+    margin: calc(var(--km-strip-room) * -1);
+    scroll-padding: var(--km-strip-room);
+    pointer-events: none;
+
+    & > * {
+        pointer-events: auto;
+    }
+}
+
 .km-strip__arrows {
     display: flex;
     flex: none;
@@ -2466,7 +2482,8 @@ and the next arrows. Both kinds take one height, so the end of each page of a
 site looks the same. The title row is as tall as the full text of the title
 (1.2109375, the ascent and the descent of Inter), and the strip arrows are as
 tall as the row. A card has a cover, the eyebrow of its page and its title on
-at most two lines.
+at most two lines. It has twice the blur of the other blocks when it comes in
+and when it leaves, so its edges stay soft.
 */
 .km-pager {
     --km-pager-title: var(--km-font-size-up-4);
@@ -2512,6 +2529,8 @@ at most two lines.
 }
 
 .km-pager__card {
+    --km-focus-blur: 60px;
+    --km-leave-blur: 40px;
     display: flex;
     flex-direction: column;
     gap: var(--km-space-2);

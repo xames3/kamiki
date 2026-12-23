@@ -16,7 +16,8 @@ gets quicker and the blocks start earlier, so a reader at the bottom does not
 wait for the last blocks. An image that still loads holds its block and the
 blocks below it for a short time, so the page comes in from top to bottom. In
 the pager, the head comes in first, then each card in the strip from left to
-right; a card outside the strip shows at once. The entrance looks into each Fold
+right; a card outside the strip shows at once. A card is cut at the strip before
+its blur, so the cut goes soft with the card. The entrance looks into each Fold
 of a plugin, so the title and the blocks of folded content come in one by one.
 When a Fold opens, each block that waits in the window shows at once, so the
 text that the fold uncovers is sharp. A glide finishes the entrance first, so
@@ -115,8 +116,8 @@ A new colour mode sends km:colormode on the document::
     ];
     const TITLE = 'section > h1';
     const TITLE_NEXT = '.km-text--lead';
-    const OPENED = 'section:not([class*="km-"]), .km-pager, '
-        + '.km-pager > .km-strip__track';
+    const TRACK = '.km-pager > .km-strip__track';
+    const OPENED = `section:not([class*="km-"]), .km-pager, ${TRACK}`;
     const CARD = '.km-pager__card';
     const IMAGE = 'img.km-image';
     const HANDING = 'data-km-handing';
@@ -589,11 +590,11 @@ A new colour mode sends km:colormode on the document::
             && flowing(block));
     }
 
-    function clipper(fold) {
+    function clipper(fold, ceiling = 0) {
         const known = new Map();
         const clip = (node) => {
             if (!node || node === document.body) {
-                return [0, fold, -Infinity, Infinity];
+                return [ceiling, fold, -Infinity, Infinity];
             }
             if (!known.has(node)) {
                 let [top, bottom, left, right] = clip(node.parentElement);
@@ -625,6 +626,53 @@ A new colour mode sends km:colormode on the document::
         const [top, bottom] = clip(block.parentElement);
         return (box.width > 0 || box.height > 0)
             && box.bottom >= top && box.top < bottom && !aside(block, clip);
+    }
+
+    function inset(node, [top, bottom, left, right]) {
+        const box = node.getBoundingClientRect();
+        return [
+            top - box.top,
+            box.right - right,
+            box.bottom - bottom,
+            left - box.left,
+        ].map((cut) => (cut > 0 ? `${cut}px` : '-100vmax')).join(' ');
+    }
+
+    function giveRoom(track) {
+        const moving = entrance.animations.filter(({ effect }) => (
+            track.contains(effect.target)
+        ));
+        if (!moving.length) return;
+        const strip = track.parentElement;
+        const area = clipper(Infinity, -Infinity)(track);
+        const parts = Array.from(track.querySelectorAll(`${CARD} > *`))
+            .map((part) => [part, inset(part, area)]);
+        const at = track.scrollLeft;
+        const width = window.innerWidth;
+        const listening = new AbortController();
+        const { signal } = listening;
+        const release = () => {
+            listening.abort();
+            strip.classList.remove('km-strip--entering');
+            parts.forEach(([part]) => part.style.removeProperty('clip-path'));
+        };
+        parts.forEach(([part, cut]) => {
+            part.style.clipPath = `inset(${cut})`;
+        });
+        strip.classList.add('km-strip--entering');
+        track.addEventListener('scroll', () => {
+            if (Math.abs(track.scrollLeft - at) > 1) release();
+        }, { passive: true, signal });
+        track.addEventListener('focusin', release, { capture: true, signal });
+        window.addEventListener('resize', () => {
+            if (window.innerWidth !== width) release();
+        }, { signal });
+        window.addEventListener('pageswap', release, {
+            capture: true,
+            signal,
+        });
+        Promise.allSettled(moving.map((animation) => animation.finished))
+            .then(release);
     }
 
     function loadingImages(block) {
@@ -720,6 +768,7 @@ A new colour mode sends km:colormode on the document::
         entrance.animations = entrance.animations.filter((animation) => (
             animation.playState !== 'idle'
         ));
+        document.querySelectorAll(TRACK).forEach(giveRoom);
         return {
             live: entrance.animations.filter((animation) => (
                 !waiting.has(animation)
@@ -934,7 +983,8 @@ A new colour mode sends km:colormode on the document::
 
     function shown(node, clip, top) {
         const box = node.getBoundingClientRect();
-        const [above, below, left, right] = clip(node.parentElement);
+        const around = clip(node.parentElement);
+        const [above, below, left, right] = around;
         const area = {
             top: Math.max(above, top),
             right: Math.min(right, window.innerWidth),
@@ -945,18 +995,18 @@ A new colour mode sends km:colormode on the document::
             || box.right <= area.left || box.left >= area.right
             || box.bottom <= area.top || box.top >= area.bottom
             || getComputedStyle(node).visibility === 'hidden') return null;
-        const inset = [
-            area.top - box.top,
-            box.right - area.right,
-            box.bottom - area.bottom,
-            area.left - box.left,
-        ].map((cut) => (cut > 0 ? `${cut}px` : '-100vmax')).join(' ');
-        return { top: box.top, left: box.left, inset };
+        return {
+            top: box.top,
+            left: box.left,
+            blur: getComputedStyle(node).getPropertyValue('--km-leave-blur'),
+            cut: inset(node, around),
+            edge: inset(node, [top, window.innerHeight, 0, window.innerWidth]),
+        };
     }
 
     function leave(card, url) {
         const top = headerHeight();
-        const clip = clipper(window.innerHeight);
+        const clip = clipper(Infinity, -Infinity);
         const found = [
             ...entranceBlocks(document.querySelector('.km-page')),
             document.querySelector('.km-footer'),
@@ -969,7 +1019,7 @@ A new colour mode sends km:colormode on the document::
             node,
             name: `km-leave-${at}`,
             at,
-            inset: seen.inset,
+            seen,
         }));
         const own = shown(card, clip, top);
         if (own) {
@@ -977,7 +1027,7 @@ A new colour mode sends km:colormode on the document::
                 node: card,
                 name: 'km-leave-card',
                 at: found.length,
-                inset: own.inset,
+                seen: own,
             });
         }
         parts.forEach(({ node, name }) => {
@@ -985,7 +1035,9 @@ A new colour mode sends km:colormode on the document::
         });
         attempt(() => sessionStorage.setItem(LEAVE_KEY, JSON.stringify({
             url,
-            parts: parts.map(({ name, at, inset }) => ({ name, at, inset })),
+            parts: parts.map(({ name, at, seen: { blur, cut, edge } }) => (
+                { name, at, blur: blur.trim(), cut, edge }
+            )),
         })));
         return parts.map(({ node }) => node);
     }

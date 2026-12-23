@@ -11,18 +11,20 @@ before the scripts of the active plugins. It has these sections: core, header,
 nav, sidebar, colour modes, strip and table. The core also has the entrance: at
 a load the title comes in part by part, then the blocks in view, and each block
 below comes in when it comes into view. Until then its entrance waits paused, so
-no animation runs while the page is still. In the pager, the head comes in
-first, then each card in the strip from left to right; a card outside the strip
-shows at once. The entrance looks into each Fold of a plugin, so the title and
-the blocks of folded content come in one by one. When a Fold opens, each block
-that waits in the window shows at once, so the text that the fold uncovers is
-sharp. A glide finishes the entrance first, so the browser keeps its frames for
-the glide. A link to a part of the page glides there, puts the part below the
-fade of the header and gives it the focus. When a link opens another page of the
-site, the page leaves with a view transition: the content goes out of focus, and
-after a click on a pager card each part in view leaves in turn from the top, the
-card last. The core helpers are shared on window.Kamiki, so a plugin reads them
-in its own script::
+no animation runs while the page is still. Near the end of the page the entrance
+gets quicker and the blocks start earlier, so a reader at the bottom does not
+wait for the last blocks. In the pager, the head comes in first, then each card
+in the strip from left to right; a card outside the strip shows at once. The
+entrance looks into each Fold of a plugin, so the title and the blocks of folded
+content come in one by one. When a Fold opens, each block that waits in the
+window shows at once, so the text that the fold uncovers is sharp. A glide
+finishes the entrance first, so the browser keeps its frames for the glide. A
+link to a part of the page glides there, puts the part below the fade of the
+header and gives it the focus. When a link opens another page of the site, the
+page leaves with a view transition: the content goes out of focus, and after a
+click on a pager card each part in view leaves in turn from the top, the card
+last. The core helpers are shared on window.Kamiki, so a plugin reads them in
+its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -92,12 +94,21 @@ A new colour mode sends km:colormode on the document::
     const GATE = ['km-document--loading', 'km-document--no-transitions'];
     const ENTRANCE_AHEAD_MS = 1e9;
     const ENTRANCE_CAP_MS = 2000;
-    const ENTRANCE_MARGIN = '0px 0px 10% 0px';
-    const ENTRANCE_EASE = 'cubic-bezier(0.22, 0.42, 0.62, 1)';
+    const ENTRANCE_MARGIN = 0.1;
+    const ENTRANCE_LEAD = 0.45;
+    const ENTRANCE_END = 1.5;
+    const ENTRANCE_HASTE = 0.5;
     const ENTRANCE_FRAMES = [
-        [{ opacity: 0 }, { opacity: 1 }],
         [
-            { filter: 'blur(var(--km-focus-blur))', composite: 'add' },
+            { opacity: 0, easing: 'cubic-bezier(0.33, 0.1, 0.4, 1)' },
+            { opacity: 1 },
+        ],
+        [
+            {
+                filter: 'blur(var(--km-focus-blur))',
+                easing: 'cubic-bezier(0.2, 0.9, 0.2, 0.95)',
+                composite: 'add',
+            },
             { filter: 'blur(0)', composite: 'add' },
         ],
     ];
@@ -496,6 +507,7 @@ A new colour mode sends km:colormode on the document::
         blocks: new Map(),
         animations: [],
         later: new Map(),
+        rate: 1,
         watch: null,
         finish() {
             entrance.watch?.disconnect();
@@ -625,7 +637,6 @@ A new colour mode sends km:colormode on the document::
             const parts = ENTRANCE_FRAMES.map((frames) => {
                 const animation = node.animate(frames, {
                     duration,
-                    easing: ENTRANCE_EASE,
                     fill: 'backwards',
                 });
                 animation.startTime = ahead;
@@ -696,26 +707,53 @@ A new colour mode sends km:colormode on the document::
 
     function reveal(later, step, cardStep) {
         entrance.later = later;
-        if (!later.size) return;
-        entrance.watch = new IntersectionObserver((entries) => {
+        const start = (blocks) => {
             const now = document.timeline.currentTime;
             let at = null;
-            entries.filter((entry) => entry.isIntersecting)
-                .sort((a, b) => a.boundingClientRect.top
-                    - b.boundingClientRect.top
-                    || a.boundingClientRect.left - b.boundingClientRect.left)
-                .forEach(({ target }) => {
-                    at = at === null ? 0 : at + wait(target, step, cardStep);
-                    later.get(target)?.forEach((animation) => {
+            blocks.filter((block) => later.has(block))
+                .map((block) => [block, block.getBoundingClientRect()])
+                .sort(([, a], [, b]) => a.top - b.top || a.left - b.left)
+                .forEach(([block]) => {
+                    at = at === null ? 0 : at + wait(block, step, cardStep);
+                    later.get(block).forEach((animation) => {
                         animation.effect.updateTiming({ delay: at });
+                        animation.playbackRate = entrance.rate;
                         animation.startTime = now;
                     });
-                    later.delete(target);
-                    entrance.watch.unobserve(target);
+                    later.delete(block);
+                    entrance.watch.unobserve(block);
                 });
-            if (!later.size) entrance.watch.disconnect();
-        }, { rootMargin: ENTRANCE_MARGIN });
+        };
+        entrance.watch = new IntersectionObserver((entries) => start(
+            entries.filter((entry) => entry.isIntersecting)
+                .map((entry) => entry.target),
+        ), { rootMargin: `0px 0px ${ENTRANCE_MARGIN * 100}% 0px` });
         later.forEach((parts, block) => entrance.watch.observe(block));
+        window.addEventListener('scroll', rafThrottle(() => {
+            const near = nearEnd();
+            hasten(1 + ENTRANCE_HASTE * near);
+            if (!near || !later.size) return;
+            const clip = clipper(window.innerHeight
+                * (1 + ENTRANCE_MARGIN + ENTRANCE_LEAD * near));
+            start(Array.from(later.keys())
+                .filter((block) => inView(block, clip)));
+        }), { passive: true });
+    }
+
+    function nearEnd() {
+        const room = root.scrollHeight - window.innerHeight;
+        const end = Math.min(ENTRANCE_END * window.innerHeight, room);
+        if (end <= 0) return 0;
+        const near = clamp(1 - (room - window.scrollY) / end, 0, 1);
+        return near * near * (3 - 2 * near);
+    }
+
+    function hasten(rate) {
+        if (rate === entrance.rate) return;
+        entrance.rate = rate;
+        entrance.animations
+            .filter((animation) => animation.playState === 'running')
+            .forEach((animation) => animation.updatePlaybackRate(rate));
     }
 
     function play({ live, delays, later, step, cardStep }) {

@@ -4,7 +4,7 @@ Kamiki Transitions
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 23 December 2026
 
 The script of the theme for page transitions, in the head of each page of a
 site with kamiki.conf.motion.leave on. It runs before the head script of the
@@ -67,7 +67,7 @@ shows at once, with no transition.
             `::view-transition-group(${name}) { z-index: 1; }\n`
             + `::view-transition-old(${name}) { animation: km-nav-unfocus `
             + 'var(--km-motion-unfocus) var(--km-ease-unfocus) '
-            + `calc(var(--km-title-step) * ${at}) both; `
+            + `calc(var(--km-leave-step) * ${at}) both; `
             + `mix-blend-mode: normal; clip-path: inset(${inset}); }`
         )).join('\n');
         document.head.append(sheet);

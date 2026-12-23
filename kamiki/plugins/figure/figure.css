@@ -1,0 +1,64 @@
+/*
+Kamiki Figure
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 22 December 2026
+Last updated on: 22 December 2026
+
+The effects of a picture. A grey picture shows its colours on hover, with the
+focus of the keyboard and when figure.js reveals it. A picture with a zoom
+grows in its frame, so the page around it stays still.
+*/
+
+.km-figure--greyscale {
+    filter: grayscale(100%);
+    transition: filter var(--km-motion-enter) var(--km-ease-smooth);
+
+    &.km-figure--revealed,
+    &:has(:focus-visible),
+    :focus-visible > & {
+        filter: grayscale(0%);
+    }
+
+    @media (hover: hover) and (pointer: fine) {
+        &:hover {
+            filter: grayscale(0%);
+        }
+    }
+}
+
+.km-figure__clip {
+    overflow: hidden;
+    isolation: isolate;
+
+    & img {
+        margin: 0;
+        border-radius: 0;
+    }
+}
+
+.km-figure__clip--sized {
+    width: max-content;
+    max-width: 100%;
+}
+
+.km-figure__scale {
+    display: block;
+    transition: transform var(--km-motion-enter) var(--km-ease-smooth);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    :root:not([data-km-motion="reduce"]) .km-figure--zoom {
+        &:has(:focus-visible) .km-figure__scale,
+        :focus-visible > & .km-figure__scale {
+            transform: scale(1.03);
+        }
+
+        @media (hover: hover) and (pointer: fine) {
+            &:hover .km-figure__scale {
+                transform: scale(1.03);
+            }
+        }
+    }
+}

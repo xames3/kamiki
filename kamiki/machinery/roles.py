@@ -4,7 +4,7 @@ Kamiki Roles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 22 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
 contracts, and its docstring lists each option. One value can be the
@@ -39,8 +39,32 @@ Each value comes from `<` and `>` or from `?`, else the preset, else
 the page metadata, else conf.py, else the default. The template of the
 role, `underline/underline.html.jinja`, reads the text of the role as
 `kamiki.role.text` and each value as `kamiki.role.<name>`.
+
+One value can also come from the name of the role, with `domain=True`.
+Its contract checks the name after the first `:`::
+
+    class Kbd(Role):
+        '''The kbd role.
+
+        Options::
+
+            - `class`: More classes.
+        '''
+
+        system = Choice(
+            "mac", "windows", "linux", domain=True, required=True
+        )
+
+    :kbd:mac:`Cmd-K`
+
+    .. role:: shortcut(kbd:mac)
+
+With `required=True`, there is no role `:kbd:` of Kamiki, so the one of
+Sphinx stays. Without it, the plain role takes the value from conf.py,
+the page metadata or the default.
 """
 
+import copy
 import re
 import types
 import typing as t
@@ -49,6 +73,7 @@ from docutils import utils
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import languages
 from docutils.parsers.rst import roles
+from sphinx.domains import Domain
 from sphinx.util.docutils import SphinxRole
 from sphinx.util.docutils import new_document
 
@@ -64,11 +89,13 @@ from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
     from collections.abc import Sequence
+    from collections.abc import Set as AbstractSet
 
     from docutils import nodes
     from docutils.parsers.rst.states import Inliner
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
+    from sphinx.util.typing import RoleFunction
 
 VALUE: t.Final[re.Pattern[str]] = re.compile(
     r"(?:^|(?<=\s))<([^<]*)(?<!\x00)>\Z"
@@ -88,13 +115,14 @@ class Role(templates.Markup, SphinxRole, abstract=True):
     _common: t.ClassVar[tuple[str, ...]] = ("class",)
     _inline: t.ClassVar[bool] = True
     _given: dict[str, t.Any]
+    _after: str = ""
 
     def __init_subclass__(cls, **keywords: t.Any) -> None:
-        """Add the value between `<` and `>` and the `?` names.
+        """Add the value of the text, of the name and the `?` names.
 
         :param keywords: What the parent class takes.
         :raises KamikiError: For `options` in the class body, or more
-            than one value with `inline=True`.
+            than one value with `inline=True` or `domain=True`.
         """
         own = vars(cls).get("options")
         super().__init_subclass__(**keywords)
@@ -107,17 +135,24 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                 " options instead",
                 *spec.place,
             )
-        inline = [name for name, each in spec.values.items() if each.inline]
-        if len(inline) > 1:
-            raise KamikiError(
-                f"{cls.__name__}: expected inline=True on 1 value, got"
-                f" {len(inline)} instead",
-                *spec.place,
-            )
+        single = {"inline": "", "domain": ""}
+        for place in single:
+            names = [
+                name
+                for name, each in spec.values.items()
+                if getattr(each, place)
+            ]
+            if len(names) > 1:
+                raise KamikiError(
+                    f"{cls.__name__}: expected {place}=True on 1 value, got"
+                    f" {len(names)} instead",
+                    *spec.place,
+                )
+            single[place] = "".join(names)
         cls.spec = Spec(
             **{
                 **vars(spec),
-                "inline": inline[0] if inline else "",
+                **single,
                 "queries": types.MappingProxyType(
                     {
                         name.replace("_", "-"): name
@@ -168,8 +203,19 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         use.take(text)
         return use.run()
 
+    def after(self, name: str) -> Role:
+        """Return the role with the value that its name gives.
+
+        :param name: The name after the first `:`, for example `solid`
+            or `sharp:light`. Each use checks it, so an error has the
+            line of the use.
+        """
+        role = copy.copy(self)
+        role._after = name
+        return role
+
     def take(self, text: str) -> None:
-        """Read the presets, the text, the value and the `?` names.
+        """Read the presets, the name, the text and the `?` names.
 
         :param text: The text of the role, with its escapes.
         :raises KamikiError: For an unknown name or a value that its
@@ -181,6 +227,8 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             if option != "classes":
                 checked = self.read(option, value)
                 given[spec.options[option]] = checked
+        if self._after:
+            given[spec.domain] = self.check(spec.domain, self._after)
         query = None
         found = VALUE.search(text) if spec.inline else None
         if found:
@@ -258,6 +306,25 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         return [node], []
 
 
+class Names(Domain):
+    """The domain of a role with a `domain=True` value.
+
+    It gives each name after the first `:` to the role of the site. It
+    keeps no data, so a parallel build has nothing to merge.
+    """
+
+    site: t.ClassVar[Role]
+
+    def role(self, name: str) -> RoleFunction | None:
+        """Return the role with the value of a name."""
+        return self.site.after(name)
+
+    def merge_domaindata(
+        self, docnames: AbstractSet[str], otherdata: dict[str, t.Any]
+    ) -> None:
+        """Merge nothing."""
+
+
 @events.on("config-inited", priority=200)
 def add_roles(app: Sphinx, _config: SphinxConfig) -> None:
     """Register the role of each active class with Sphinx.
@@ -265,16 +332,24 @@ def add_roles(app: Sphinx, _config: SphinxConfig) -> None:
     :param app: The Sphinx application.
     :param _config: The Sphinx configuration.
     :raises KamikiError: For a name that docutils, Sphinx, another
-        extension or another active role has.
+        extension or another active role has, also as a domain.
     """
     templates.registered["role"].clear()
+    domains = app.registry.domains
     for cls in groups.values():
         if issubclass(cls, Role):
-            name = cls.spec.name
-            templates.register(
-                cls, taken(app, name), renders=cls.run is Role.run
-            )
-            app.add_role(name, instances[cls.spec.group])
+            name, domain = cls.spec.name, cls.spec.domain
+            plain = not (domain and cls.spec.values[domain].required)
+            owner = taken(app, name) if plain else ""
+            if domain and name in domains:
+                owner = templates.described(domains[name], "domain")
+            templates.register(cls, owner, renders=cls.run is Role.run)
+            site = instances[cls.spec.group]
+            if plain:
+                app.add_role(name, site)
+            if domain:
+                keywords = {"name": name, "label": name, "site": site}
+                app.add_domain(type(cls.__name__, (Names,), keywords))
     app.add_node(
         templates.km_role, override=True, html=(templates.visit, None)
     )

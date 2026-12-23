@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 21 December 2026
+Last updated on: 22 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -132,6 +132,9 @@ MODIFIERS: t.Final[re.Pattern[str]] = re.compile(
 ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
     r"(?:fa-)?[a-z0-9]+(?:-[a-z0-9]+)*"
 )
+ROLE_NAME: t.Final[re.Pattern[str]] = re.compile(
+    r"[a-z0-9]+(?:[-:][a-z0-9]+)*"
+)
 EMAIL: t.Final[re.Pattern[str]] = re.compile(
     r"[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})+"
 )
@@ -231,7 +234,9 @@ class Contract:
 
     :param default: The value when nothing sets one. `None` means that
         there is no value.
-    :param required: Whether a site must set the value.
+    :param required: Whether a site must set the value. With
+        `domain=True`, whether each use must name the value, so there
+        is no role without a name after `:`.
     :param config: Whether conf.py can set the value. `None` follows
         the convention of the class that owns it.
     :param option: Whether an rST option can set the value. `None`
@@ -241,6 +246,8 @@ class Contract:
         and `>`, as in `:underline:\`text <red>\``.
     :param query: Whether the value of a role can come after `?`, as
         in `:underline:\`text <red?width=3>\``.
+    :param domain: Whether the value of a role comes from the name of
+        the role, after `:`, as in `:fa-icon:solid:\`heart\``.
     :param environ: Whether an environment variable can set the value.
         Its name is the `-D` name in capitals, for example
         `KAMIKI_ICONS_KIT`.
@@ -257,6 +264,7 @@ class Contract:
         metadata: bool = False,
         inline: bool = False,
         query: bool = False,
+        domain: bool = False,
         environ: bool = False,
     ) -> None:
         """Keep the rules and check the declaration."""
@@ -272,6 +280,7 @@ class Contract:
         self.metadata = metadata
         self.inline = inline
         self.query = query
+        self.domain = domain
         self.environ = environ
         try:
             self.verify()
@@ -287,13 +296,30 @@ class Contract:
             raise ValueError(
                 "expected a default or required=True, got both instead"
             )
-        if self.inline and self.query:
-            raise ValueError("expected inline or query, got both instead")
-        if self.config is self.option is self.metadata is False:
+        places = [
+            each
+            for each in ("inline", "query", "domain")
+            if getattr(self, each)
+        ]
+        if len(places) > 1:
+            raise ValueError(
+                "expected one of inline, query or domain, got"
+                f" {' and '.join(places)} instead"
+            )
+        if self.domain:
+            if self.option:
+                raise ValueError("expected domain or option, got both instead")
+            if self.required and (self.config or self.metadata):
+                raise ValueError(
+                    "expected no config or metadata with domain=True and"
+                    " required=True, got one instead"
+                )
+            self.option = False
+        elif self.config is self.option is self.metadata is False:
             raise ValueError(
                 "expected config, option or metadata, got none instead"
             )
-        for name in ("metadata", "environ"):
+        for name in ("metadata", "environ", "domain"):
             if getattr(self, name) and not self.textual:
                 raise TypeError(
                     f"expected a contract with a text form for {name}=True,"
@@ -613,6 +639,11 @@ class Choice(Contract):
             if self.choices.count(choice) > 1:
                 raise ValueError(
                     f"expected each choice once, got {choice!r} twice instead"
+                )
+            if self.domain and not ROLE_NAME.fullmatch(choice):
+                raise ValueError(
+                    "expected choices in lowercase words between hyphens or"
+                    f" colons with domain=True, got {choice!r} instead"
                 )
         super().verify()
 

@@ -13,18 +13,19 @@ a load the title comes in part by part, then the blocks in view, and each block
 below comes in when it comes into view. Until then its entrance waits paused, so
 no animation runs while the page is still. Near the end of the page the entrance
 gets quicker and the blocks start earlier, so a reader at the bottom does not
-wait for the last blocks. In the pager, the head comes in first, then each card
-in the strip from left to right; a card outside the strip shows at once. The
-entrance looks into each Fold of a plugin, so the title and the blocks of folded
-content come in one by one. When a Fold opens, each block that waits in the
-window shows at once, so the text that the fold uncovers is sharp. A glide
-finishes the entrance first, so the browser keeps its frames for the glide. A
-link to a part of the page glides there, puts the part below the fade of the
-header and gives it the focus. When a link opens another page of the site, the
-page leaves with a view transition: the content goes out of focus, and after a
-click on a pager card each part in view leaves in turn from the top, the card
-last. The core helpers are shared on window.Kamiki, so a plugin reads them in
-its own script::
+wait for the last blocks. An image that still loads holds its block and the
+blocks below it for a short time, so the page comes in from top to bottom. In
+the pager, the head comes in first, then each card in the strip from left to
+right; a card outside the strip shows at once. The entrance looks into each Fold
+of a plugin, so the title and the blocks of folded content come in one by one.
+When a Fold opens, each block that waits in the window shows at once, so the
+text that the fold uncovers is sharp. A glide finishes the entrance first, so
+the browser keeps its frames for the glide. A link to a part of the page glides
+there, puts the part below the fade of the header and gives it the focus. When a
+link opens another page of the site, the page leaves with a view transition: the
+content goes out of focus, and after a click on a pager card each part in view
+leaves in turn from the top, the card last. The core helpers are shared on
+window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -117,6 +118,7 @@ A new colour mode sends km:colormode on the document::
     const OPENED = 'section:not([class*="km-"]), .km-pager, '
         + '.km-pager > .km-strip__track';
     const CARD = '.km-pager__card';
+    const IMAGE = 'img.km-image';
     const HANDING = 'data-km-handing';
     const LEAVE_KEY = 'km-leave';
     const COLOR_KEY = 'km-color-mode';
@@ -529,6 +531,7 @@ A new colour mode sends km:colormode on the document::
                 ));
                 entrance.later.delete(block);
                 entrance.watch?.unobserve(block);
+                entrance.blocks.get(block).pass();
             });
             if (!entrance.later.size) entrance.watch?.disconnect();
         },
@@ -624,6 +627,26 @@ A new colour mode sends km:colormode on the document::
             && box.bottom >= top && box.top < bottom && !aside(block, clip);
     }
 
+    function loadingImages(block) {
+        return [block, ...block.querySelectorAll(IMAGE)].filter((node) => (
+            node.matches(IMAGE) && !node.complete
+                && node.getClientRects().length
+        ));
+    }
+
+    function whenLoaded(images, waited) {
+        const cap = new Promise((resolve) => window.setTimeout(
+            resolve,
+            Math.max(0, ENTRANCE_CAP_MS - waited),
+        ));
+        return Promise.race([cap, Promise.all(images.map((image) => (
+            new Promise((resolve) => {
+                image.addEventListener('load', resolve, { once: true });
+                image.addEventListener('error', resolve, { once: true });
+            })
+        )))]);
+    }
+
     function wait(block, step, cardStep) {
         return block.matches(CARD) ? cardStep : step;
     }
@@ -660,6 +683,7 @@ A new colour mode sends km:colormode on the document::
         }
         return {
             blocks,
+            since: document.timeline.currentTime ?? 0,
             fold: Math.max(window.innerHeight, screenHeight()),
             hold: step * title.length,
             step,
@@ -667,14 +691,16 @@ A new colour mode sends km:colormode on the document::
         };
     }
 
-    function place({ blocks, fold, hold, step, cardStep }) {
+    function place({ blocks, since, fold, hold, step, cardStep }) {
         const clip = clipper(fold);
-        const shown = Array.from(blocks.keys())
+        const seen = Array.from(blocks.keys())
             .filter((block) => inView(block, clip));
+        const slow = seen.findIndex((block) => loadingImages(block).length);
+        const shown = slow < 0 ? seen : seen.slice(0, slow);
         const later = new Map();
         blocks.forEach((parts, block) => {
             if (shown.includes(block)) return;
-            entrance.blocks.get(block).pass();
+            if (!seen.includes(block)) entrance.blocks.get(block).pass();
             if (aside(block, clip)) {
                 parts.forEach((animation) => animation.cancel());
             } else {
@@ -700,43 +726,82 @@ A new colour mode sends km:colormode on the document::
             )),
             delays,
             later,
+            first: new Set(seen),
+            since,
+            from: slow < 0 ? 0 : at + wait(seen[slow], step, cardStep),
             step,
             cardStep,
         };
     }
 
-    function reveal(later, step, cardStep) {
+    function reveal({ later, first, since, from, step, cardStep }) {
         entrance.later = later;
-        const start = (blocks) => {
-            const now = document.timeline.currentTime;
-            let at = null;
-            blocks.filter((block) => later.has(block))
-                .map((block) => [block, block.getBoundingClientRect()])
-                .sort(([, a], [, b]) => a.top - b.top || a.left - b.left)
-                .forEach(([block]) => {
-                    at = at === null ? 0 : at + wait(block, step, cardStep);
-                    later.get(block).forEach((animation) => {
-                        animation.effect.updateTiming({ delay: at });
-                        animation.playbackRate = entrance.rate;
-                        animation.startTime = now;
-                    });
-                    later.delete(block);
-                    entrance.watch.unobserve(block);
-                });
+        const due = new Set();
+        const asked = new Set();
+        const held = new Set();
+        let next = document.timeline.currentTime + from;
+        const reach = () => window.innerHeight
+            * (1 + ENTRANCE_MARGIN + ENTRANCE_LEAD * nearEnd());
+        const ask = (block) => {
+            if (asked.has(block)) return;
+            asked.add(block);
+            const images = loadingImages(block);
+            if (!images.length) return;
+            held.add(block);
+            const waited = first.has(block)
+                ? document.timeline.currentTime - since
+                : 0;
+            whenLoaded(images, waited).then(() => {
+                held.delete(block);
+                start(reach());
+            });
         };
-        entrance.watch = new IntersectionObserver((entries) => start(
-            entries.filter((entry) => entry.isIntersecting)
-                .map((entry) => entry.target),
-        ), { rootMargin: `0px 0px ${ENTRANCE_MARGIN * 100}% 0px` });
+        const start = (bottom = Infinity) => {
+            const now = document.timeline.currentTime;
+            const queue = Array.from(due)
+                .filter((block) => later.has(block))
+                .map((block) => [block, block.getBoundingClientRect()])
+                .filter(([, box]) => box.bottom >= 0 && box.top < bottom)
+                .sort(([, a], [, b]) => a.top - b.top || a.left - b.left);
+            queue.forEach(([block]) => ask(block));
+            let at = null;
+            for (const [block] of queue) {
+                const delay = at === null
+                    ? Math.max(0, next - now)
+                    : at + wait(block, step, cardStep);
+                if (held.has(block)) {
+                    next = now + delay;
+                    return;
+                }
+                at = delay;
+                later.get(block).forEach((animation) => {
+                    animation.effect.updateTiming({ delay });
+                    animation.playbackRate = entrance.rate;
+                    animation.startTime = now;
+                });
+                later.delete(block);
+                due.delete(block);
+                entrance.watch.unobserve(block);
+                entrance.blocks.get(block).pass();
+            }
+        };
+        entrance.watch = new IntersectionObserver((entries) => {
+            entries.forEach(({ isIntersecting, target }) => (
+                isIntersecting ? due.add(target) : due.delete(target)
+            ));
+            start();
+        }, { rootMargin: `0px 0px ${ENTRANCE_MARGIN * 100}% 0px` });
         later.forEach((parts, block) => entrance.watch.observe(block));
         window.addEventListener('scroll', rafThrottle(() => {
             const near = nearEnd();
             hasten(1 + ENTRANCE_HASTE * near);
-            if (!near || !later.size) return;
-            const clip = clipper(window.innerHeight
-                * (1 + ENTRANCE_MARGIN + ENTRANCE_LEAD * near));
-            start(Array.from(later.keys())
-                .filter((block) => inView(block, clip)));
+            if (!later.size || !(near || due.size)) return;
+            const bottom = reach();
+            const clip = clipper(bottom);
+            later.forEach((parts, block) => {
+                if (inView(block, clip)) due.add(block);
+            });
+            start(bottom);
         }), { passive: true });
     }
 
@@ -756,9 +821,9 @@ A new colour mode sends km:colormode on the document::
             .forEach((animation) => animation.updatePlaybackRate(rate));
     }
 
-    function play({ live, delays, later, step, cardStep }) {
+    function play({ live, delays, ...rest }) {
         if (entrance.done.passed) return;
-        reveal(later, step, cardStep);
+        reveal(rest);
         const now = document.timeline.currentTime;
         live.forEach((animation) => {
             animation.startTime = now;

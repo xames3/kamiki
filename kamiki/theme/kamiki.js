@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 22 December 2026
+Last updated on: 23 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -38,7 +38,7 @@ screen reader::
 A plugin that starts a motion when a part comes into view uses onVisible, which
 also waits for the entrance of the part::
 
-    onVisible(quotes, focus, { rootMargin: '0px 0px -15% 0px' });
+    onVisible([field], () => count(duration), { rootMargin: '0px' });
 
 A new colour mode sends km:colormode on the document::
 
@@ -490,7 +490,6 @@ A new colour mode sends km:colormode on the document::
     }
 
     const opened = new Set();
-    const holds = new Set();
     const entrance = {
         started: new Moment(),
         done: new Moment(),
@@ -498,7 +497,6 @@ A new colour mode sends km:colormode on the document::
         animations: [],
         later: new Map(),
         watch: null,
-        release() {},
         finish() {
             entrance.watch?.disconnect();
             entrance.animations.forEach((animation) => attempt(
@@ -614,15 +612,6 @@ A new colour mode sends km:colormode on the document::
             && box.bottom >= top && box.top < bottom && !aside(block, clip);
     }
 
-    function held(block) {
-        return Array.from(holds).some((node) => {
-            const { bottom } = node.getBoundingClientRect();
-            return bottom > 0 && bottom <= block.getBoundingClientRect().top
-                && node.compareDocumentPosition(block)
-                    & Node.DOCUMENT_POSITION_FOLLOWING;
-        });
-    }
-
     function wait(block, step, cardStep) {
         return block.matches(CARD) ? cardStep : step;
     }
@@ -670,7 +659,7 @@ A new colour mode sends km:colormode on the document::
     function place({ blocks, fold, hold, step, cardStep }) {
         const clip = clipper(fold);
         const shown = Array.from(blocks.keys())
-            .filter((block) => !held(block) && inView(block, clip));
+            .filter((block) => inView(block, clip));
         const later = new Map();
         blocks.forEach((parts, block) => {
             if (shown.includes(block)) return;
@@ -708,34 +697,22 @@ A new colour mode sends km:colormode on the document::
     function reveal(later, step, cardStep) {
         entrance.later = later;
         if (!later.size) return;
-        const pending = new Set();
-        const start = (targets) => {
+        entrance.watch = new IntersectionObserver((entries) => {
             const now = document.timeline.currentTime;
             let at = null;
-            targets.map((target) => [target, target.getBoundingClientRect()])
-                .sort(([, a], [, b]) => a.top - b.top || a.left - b.left)
-                .forEach(([target]) => {
+            entries.filter((entry) => entry.isIntersecting)
+                .sort((a, b) => a.boundingClientRect.top
+                    - b.boundingClientRect.top
+                    || a.boundingClientRect.left - b.boundingClientRect.left)
+                .forEach(({ target }) => {
                     at = at === null ? 0 : at + wait(target, step, cardStep);
                     later.get(target)?.forEach((animation) => {
                         animation.effect.updateTiming({ delay: at });
                         animation.startTime = now;
                     });
                     later.delete(target);
+                    entrance.watch.unobserve(target);
                 });
-        };
-        entrance.release = () => {
-            const ready = Array.from(pending).filter((block) => !held(block));
-            ready.forEach((block) => pending.delete(block));
-            start(ready);
-        };
-        entrance.watch = new IntersectionObserver((entries) => {
-            const seen = entries.filter((entry) => entry.isIntersecting)
-                .map(({ target }) => target);
-            seen.forEach((target) => {
-                entrance.watch.unobserve(target);
-                if (held(target)) pending.add(target);
-            });
-            start(seen.filter((target) => !pending.has(target)));
             if (!later.size) entrance.watch.disconnect();
         }, { rootMargin: ENTRANCE_MARGIN });
         later.forEach((parts, block) => entrance.watch.observe(block));
@@ -755,25 +732,6 @@ A new colour mode sends km:colormode on the document::
         entrance.started.pass();
         Promise.allSettled(live.map((animation) => animation.finished))
             .then(() => entrance.done.pass());
-    }
-
-    function holdBelow(node) {
-        holds.add(node);
-        return () => {
-            if (holds.delete(node)) entrance.release();
-        };
-    }
-
-    function entranceDone(node) {
-        return entrance.started.then(() => {
-            let block = node;
-            while (block && !entrance.blocks.has(block)) {
-                block = block.parentElement;
-            }
-            return entrance.blocks.get(block)?.reached;
-        }).then(() => Promise.allSettled(
-            node.getAnimations().map((animation) => animation.finished),
-        ));
     }
 
     function afterEntrance(node, fn) {
@@ -2047,13 +2005,11 @@ A new colour mode sends km:colormode on the document::
         copyText,
         decodeId,
         entrance,
-        entranceDone,
         fade,
         flashTooltip,
         glideAcross,
         glideTo,
         headerHeight,
-        holdBelow,
         holdPlace,
         isLightMode,
         isModifiedClick,

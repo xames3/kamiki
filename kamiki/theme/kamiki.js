@@ -1982,25 +1982,35 @@ A new colour mode sends km:colormode on the document::
             const end = soft + (across - soft) * motionCurve(total)(cut);
             root.style.setProperty('--km-reveal-feather', `${soft}px`);
             root.classList.add('km-document--revealing');
-            const change = document.startViewTransition(() => apply(mode));
-            change.ready.then(() => root.animate(
+            const place = (size, { left, top }) => (
+                `0px 0px, ${x - left - size / 2}px ${y - top - size / 2}px`
+            );
+            const spread = (picture, box) => root.animate(
                 {
                     maskSize: [
                         `100% 100%, ${soft}px ${soft}px`,
                         `100% 100%, ${end}px ${end}px`,
                     ],
-                    maskPosition: [
-                        `0px 0px, ${x - soft / 2}px ${y - soft / 2}px`,
-                        `0px 0px, ${x - end / 2}px ${y - end / 2}px`,
-                    ],
+                    maskPosition: [place(soft, box), place(end, box)],
                 },
                 {
                     duration: total * cut,
                     easing: motionEasing(total, cut),
                     fill: 'forwards',
-                    pseudoElement: '::view-transition-old(root)',
+                    pseudoElement: `::view-transition-${picture}`,
                 },
-            )).catch(() => {});
+            );
+            const change = document.startViewTransition(() => apply(mode));
+            change.ready.then(() => {
+                spread('old(root)', { left: 0, top: 0 });
+                const header = document.querySelector('.km-header__inner');
+                if (!header) return;
+                const { viewTransitionName } = getComputedStyle(header);
+                if (viewTransitionName !== 'km-header') return;
+                const box = header.getBoundingClientRect();
+                spread('old(km-header)', box);
+                spread('new(km-header)', box);
+            }).catch(() => {});
             change.finished.catch(() => {}).finally(() => {
                 if (turn === turns) {
                     root.classList.remove('km-document--revealing');

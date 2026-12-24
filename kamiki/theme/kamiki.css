@@ -2755,6 +2755,11 @@ changes, no colour moves on its own.
 A new colour mode spreads from the mode switch: the old page stays on top and a
 hole with a soft edge grows in it (the script sets its size and its place), so
 the new page shows through. With reduced motion the colours fade instead.
+
+WebKit leaves a backdrop-filter out of the pictures of the two pages. There an
+empty layer (km-header-blur) blurs the pages below the header, and the content
+of the header (km-header) goes above it with the same hole. An open dropdown
+goes past the box of the header, so the padding makes room for it.
 */
 .km-document--fading,
 .km-document--fading *,
@@ -2861,6 +2866,11 @@ parts leave one by one and the card goes last. A new colour mode
 
     .km-document--revealing::view-transition-old(root) {
         z-index: 1;
+    }
+
+    .km-document--revealing::view-transition-old(root),
+    .km-document--revealing::view-transition-old(km-header),
+    .km-document--revealing::view-transition-new(km-header) {
         opacity: 1;
         mask-image:
             linear-gradient(#000, #000),
@@ -2891,5 +2901,49 @@ parts leave one by one and the card goes last. A new colour mode
         mask-size: 100% 100%, 0 0;
         mask-position: 0 0, 0 0;
         mask-composite: exclude;
+    }
+
+    @supports (-webkit-backdrop-filter: none) {
+        .km-document--revealing .km-header::after {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto;
+            height: var(--km-layout-header-fade);
+            view-transition-name: km-header-blur;
+        }
+
+        .km-document--revealing .km-header__inner {
+            view-transition-name: km-header;
+        }
+
+        .km-document--revealing::view-transition-group(km-header-blur) {
+            z-index: 1;
+            animation: none;
+            backdrop-filter: blur(8px);
+            mask-image: linear-gradient(#000, #000, transparent);
+        }
+
+        .km-document--revealing::view-transition-group(km-header) {
+            z-index: 2;
+            animation: none;
+        }
+
+        .km-document--revealing::view-transition-old(km-header),
+        .km-document--revealing::view-transition-new(km-header) {
+            animation: none;
+            mix-blend-mode: plus-lighter;
+        }
+
+        .km-document--revealing:has(.km-header__section--open) {
+            &::view-transition-old(km-header),
+            &::view-transition-new(km-header) {
+                box-sizing: content-box;
+                padding-bottom: 100vh;
+            }
+        }
+
+        .km-document--revealing::view-transition-new(km-header) {
+            mask-composite: intersect;
+        }
     }
 }

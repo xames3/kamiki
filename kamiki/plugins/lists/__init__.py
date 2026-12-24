@@ -4,7 +4,7 @@ Kamiki Lists
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The marks of lists. A bullet is a tick, and a number stands in a ring
 with a line to the next one. A site changes the icon of the tick::
@@ -66,7 +66,7 @@ class ListTicks(Translator):
             )
 
     def km_mark(self, node: nodes.Element) -> None:
-        """Give a list its class, if it is a list of the text.
+        """Give a list its class, if it's a list of the text.
 
         :param node: The list. A list that Sphinx writes for a template
             has a document with a source such as `<partial node>`.

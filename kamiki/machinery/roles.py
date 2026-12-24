@@ -130,8 +130,8 @@ END: t.Final[re.Pattern[str]] = re.compile(r"(?<!\x00);")
 class Role(templates.Markup, SphinxRole, abstract=True):
     """The base of each Kamiki role.
 
-    :cvar role: The name in rST, when it is not the name of the class.
-        A class that sets it gets its own group.
+    :cvar role: The name in rST, when it isn't the name of the class. A
+        class that sets it gets its own group.
     """
 
     role = Attribute(Text(), own_group=True)

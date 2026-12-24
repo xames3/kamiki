@@ -14,7 +14,7 @@ and each block below comes in when it comes into view, but not before the block
 above it. After a quick scroll it waits only a short time for the blocks that
 the reader passed. Until then its entrance waits paused, so no animation runs
 while the page is still. Near the end of the page the entrance gets quicker and
-the blocks start earlier, so a reader at the bottom does not wait for the last
+the blocks start earlier, so a reader at the bottom doesn't wait for the last
 blocks. The first page of a visit waits for the text fonts for a short time, but
 not for the icons. An image that still loads holds its block and the blocks
 below it for a short time, so the page comes in from top to bottom. In the

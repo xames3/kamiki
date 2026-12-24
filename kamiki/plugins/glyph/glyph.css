@@ -4,14 +4,14 @@ Kamiki Glyph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 23 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
-An icon in the text, as wide as it is drawn. In a sentence, it stands in the
+An icon in the text, as wide as it's drawn. In a sentence, it stands in the
 middle of the letters, from the top of an h to the bottom of a p. An icon that
 starts or ends a line stands on the line of the text, with a gap to it. In a
-list of pages, each icon has the same width, so the titles start on one line.
-In a dropdown of the header, the line below a title starts at the title, not
-at its icon.
+list of pages, each icon has the same width, so the titles start on one line. In
+a dropdown of the header, the line below a title starts at the title, not at its
+icon.
 */
 
 .km-glyph {

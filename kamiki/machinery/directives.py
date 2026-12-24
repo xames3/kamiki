@@ -80,7 +80,7 @@ if t.TYPE_CHECKING:
 class Directive(templates.Markup, SphinxDirective, abstract=True):
     """The base of each Kamiki directive.
 
-    :cvar directive: The name in rST, when it is not the name of the
+    :cvar directive: The name in rST, when it isn't the name of the
         class. A class that sets it gets its own group.
     :cvar has_content: Whether the directive takes content.
     :cvar required_arguments: The number of arguments that it needs.

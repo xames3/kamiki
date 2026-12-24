@@ -63,7 +63,7 @@ class Heading(Directive):
         """Give the node of the texts, and what docutils tells of them.
 
         :return: The node, then the messages.
-        :raises KamikiError: For a use that is not directly after a
+        :raises KamikiError: For a use that isn't directly after a
             section title, or that has no text.
         """
         if got := self.found():
@@ -93,7 +93,7 @@ class Heading(Directive):
         return [node, *messages]
 
     def found(self) -> str:
-        """Return what is above the directive, if it is no title.
+        """Return what is above the directive, if it's no title.
 
         :return: For example `a paragraph instead`, or nothing after a
             section title. A comment, a target or a substitution can

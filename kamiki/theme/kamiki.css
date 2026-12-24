@@ -189,9 +189,9 @@ A token of one part comes with that part, in the CSS of its plugin.
 }
 
 /*
-Light. Dark is the value of each token, so it has no block. The light values
-are here two times: for data-km-mode="light" and for "system" on a device that
-is light. Keep the two blocks the same.
+Light. Dark is the value of each token, so its block has no tokens. The light
+values are here two times: for data-km-mode="light" and for "system" on a device
+that is light. Keep the two blocks the same.
 */
 :root[data-km-mode="dark"] {
     color-scheme: dark;
@@ -1613,9 +1613,9 @@ colour that wouldn't show on the page: black in dark, white in light.
 }
 
 /*
-Sidebar. It holds the nav of the site and the sidebar buttons. From 768 px it
-is a column at the side of the page when the page has no top nav or no script.
-Else it is a drawer behind the menu button, above a backdrop, and a finger or a
+Sidebar. It holds the nav of the site and the sidebar buttons. From 768 px it's
+a column at the side of the page when the page has no top nav or no script.
+Else it's a drawer behind the menu button, above a backdrop, and a finger or a
 pointer pulls it shut. With no script, the menu link opens the drawer as the
 target of the page.
 */
@@ -2158,7 +2158,7 @@ has the line of the code.
 /*
 Images. An image and a figure are as wide as their container, and a size that
 the author gives has priority. An image with a size stays in its sentence. With
-km-wide, both are as wide as the header from 1024 px.
+km-wide, both are as wide as the shell inside its padding from 1024 px.
 */
 :where(.km-page) {
     & .km-image {
@@ -2469,7 +2469,7 @@ site looks the same. The title row is as tall as the full text of the title
 (1.2109375, the ascent and the descent of Inter), and the strip arrows are as
 tall as the row. A card has a cover, the eyebrow of its page and its title on
 at most two lines. It has twice the blur of the other blocks when it comes in
-and when it leaves, so its edges stay soft.
+and, after a click on a card, when it leaves, so its edges stay soft.
 */
 .km-pager {
     --km-pager-title: var(--km-font-size-up-4);

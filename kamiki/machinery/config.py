@@ -103,7 +103,7 @@ class Attribute:
         owners[name] = owner
 
     def __get__(self, instance: object, owner: type | None = None) -> t.Any:
-        """Return the default, when the class does not set a value."""
+        """Return the default, when the class doesn't set a value."""
         return self.contract.default
 
 
@@ -143,7 +143,7 @@ class Current:
 
 
 class Spec(types.SimpleNamespace):
-    """The options object of a class. It cannot change.
+    """The options object of a class. It can't change.
 
     It has the group, the values (the contracts by name), the fields
     of the page (by the name of their value), the handlers and the
@@ -168,7 +168,7 @@ class Spec(types.SimpleNamespace):
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
-        raise AttributeError(f"the spec of {self.group!r} cannot change")
+        raise AttributeError(f"the spec of {self.group!r} can't change")
 
 
 class Rule(t.NamedTuple):
@@ -212,7 +212,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
 
     :param names: The values that the rule reads.
     :return: The decorator, which gives back the same function.
-    :raises KamikiError: For no names, or a function that is not a
+    :raises KamikiError: For no names, or a function that isn't a
         method.
     """
 
@@ -245,17 +245,17 @@ children: t.Final[dict[str, tuple[str, ...]]] = {}
 class Config:
     """The base of each Kamiki feature.
 
-    :cvar load: Whether the feature loads when a site does not turn
-        it on or off.
+    :cvar load: Whether the feature loads when a site doesn't turn it
+        on or off.
     :cvar parallel_safe: Whether Sphinx can read and write the pages in
         parallel with the feature.
     :cvar icons: The icon of each part of the feature, by the key of
         the part. A site changes one in `kamiki.conf.icons.names`.
     :cvar blank: The keys of the parts that a site can give no icon.
     :cvar free: The Font Awesome Free icon of a name in `icons`, for a
-        site without a kit. It is needed for a Pro name, and it also
-        replaces a Free name, for example `"lightbulb": "fa-solid
-        fa-sun"`.
+        site without a kit. It's needed for a Pro name, and it also
+        replaces a Free name, for example
+        `"lightbulb": "fa-solid fa-sun"`.
     :cvar strings: The text that the script of the plugin shows, by
         its key. `N_` marks each text for the catalogue, and the
         script reads it with `Kamiki.say("<group>.<key>")`.
@@ -312,9 +312,9 @@ class Config:
         :param within: The group that holds the group of the class,
             defaults to `None`.
         :param keywords: What the parent class takes.
-        :raises KamikiError: For a declaration that is not correct, or
-            `load = False` on a class of the machinery, or a group
-            that is a member of the `kamiki` namespace.
+        :raises KamikiError: For a declaration that isn't correct,
+            `load = False` on a class of the machinery or a group that
+            is a member of the `kamiki` namespace.
         """
         super().__init_subclass__(**keywords)
         if abstract:
@@ -445,9 +445,9 @@ def nested(
     :param group: The group of the class alone, for example `tagline`.
     :param place: The file and the line of the class statement.
     :return: The group, for example `nav.tagline`.
-    :raises KamikiError: For `within` on a subclass, a holder that is
-        not a group, a holder inside another group, or a group with the
-        name of a value of its holder.
+    :raises KamikiError: For `within` on a subclass, a holder that
+        isn't a group, a holder inside another group or a group with
+        the name of a value of its holder.
     """
     where = f"{cls.__name__}: within"
     if parent is not None:
@@ -503,15 +503,15 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
     for name in names:
         if name in reserved(cls):
             raise KamikiError(
-                f"{cls.__name__}: expected a property name that Kamiki does"
-                f" not reserve, got {name} instead",
+                f"{cls.__name__}: expected a property name that Kamiki"
+                f" doesn't reserve, got {name} instead",
                 *place,
             )
     return tuple(names)
 
 
 def reserved(cls: type) -> frozenset[str]:
-    """Return the names that a class cannot give a value or property.
+    """Return the names that a class can't give a value or property.
 
     :param cls: The class. A role also has the names of its text,
         `text` and `rawtext`.
@@ -531,8 +531,8 @@ def page_of[C: Config](
     :param pagename: The page, for example `docs/slowtorch/tensor`.
     :param doctree: The page, or `None` for a page without a doctree,
         for example the search page.
-    :return: The instance, with the drawn icons of the site, the values
-        of `page`, and `pagename` and `doctree`, which the properties
+    :return: The instance, with `pagename`, `doctree`, the drawn icons
+        of the site and the values of `page`, which the properties
         read.
     """
     site = instances[cls.spec.group]
@@ -574,16 +574,16 @@ def values_of(
 ) -> types.MappingProxyType[str, Contract]:
     """Return the contracts of the parent and of the class.
 
-    A contract that does not say where the site gives the value
-    follows the conventions of the base. A Config value comes from
-    conf.py. A Directive value comes from an rST option.
+    A contract that doesn't say where the site gives the value follows
+    the conventions of the base. A Config value comes from conf.py. A
+    Directive value comes from an rST option.
 
     :param cls: The class.
     :param parent: The class that it extends, if there is one.
     :return: The contracts by name, in the sequence of declaration.
     :raises KamikiError: For a value that has no place, an rST option
-        on a Config, a name of a class attribute, or a required value
-        that conf.py cannot set.
+        on a Config, a name of a class attribute or a required value
+        that conf.py can't set.
     """
     values = dict(parent.spec.values) if parent else {}
     conventions = cls._conventions
@@ -593,7 +593,7 @@ def values_of(
                 continue
             if name in RESERVED_ON_ROLES and cls._inline:
                 raise KamikiError(
-                    "expected a name that Kamiki does not reserve on a role,"
+                    "expected a name that Kamiki doesn't reserve on a role,"
                     f" got {name} instead",
                     *value.place,
                 )
@@ -603,7 +603,7 @@ def values_of(
                 for base in cls.__mro__
             ):
                 raise KamikiError(
-                    "expected a name that is not a class attribute, got"
+                    "expected a name that isn't a class attribute, got"
                     f" {name} instead",
                     *value.place,
                 )
@@ -679,7 +679,7 @@ def rules_of(
     :param values: The contracts of the class by name.
     :return: The rules by the name of their method.
     :raises KamikiError: For a rule on a Directive or a Role, or a rule
-        that names an unknown value or a value that conf.py cannot set.
+        that names an unknown value or a value that conf.py can't set.
     """
     found = methods_of(cls, parent, "rules", rules)
     for each in found.values():
@@ -723,8 +723,8 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
 
     :param cls: The class.
     :return: The value of each class attribute that the bases declare.
-    :raises ValueError: For a value that is not correct, a class
-        attribute of another base, or a name that is close to the name
+    :raises ValueError: For a value that isn't correct, a class
+        attribute of another base or a name that is close to the name
         of a class attribute.
     """
     names = declared(cls)
@@ -784,7 +784,7 @@ def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
             if name in kept and isinstance(value, types.FunctionType):
                 raise KamikiError(
                     f"{body.__name__}.{name}: expected a name that the"
-                    f" machinery does not use, got {name} instead; give the"
+                    f" machinery doesn't use, got {name} instead; give the"
                     " method another name",
                     *events.place_of(value),
                 )
@@ -794,9 +794,9 @@ def check_parts(spec: Spec) -> None:
     """Check the keys of the icons and the files of a class.
 
     :param spec: The spec of the class.
-    :raises ValueError: For a key that is not a name in snake case, a
-        key in `blank` that is not a key of `icons`, or a file that is
-        not a name in the output folder.
+    :raises ValueError: For a key that isn't a name in snake case, a
+        key in `blank` that isn't a key of `icons` or a file that isn't
+        a name in the output folder.
     """
     for key in spec.icons:
         if not (key.isidentifier() and key.islower()):
@@ -905,9 +905,9 @@ class Group:
 
     It records each value with the file and the line of conf.py. The
     machinery checks the values at `config-inited`, when it knows each
-    group. A name that conf.py did not set gives the group inside it,
-    so `kamiki.conf.nav.tagline.hide = True` works. A read of such a
-    name as a value stops the build.
+    group. A name that conf.py didn't set gives the group inside it, so
+    `kamiki.conf.nav.tagline.hide = True` works. A read of such a name
+    as a value stops the build.
 
     :param name: The name of the group, for example `button` or
         `nav.tagline`.
@@ -941,7 +941,7 @@ class Group:
         """Return a value that conf.py set above, else a group inside.
 
         :raises KamikiError: For a name inside a group inside a group
-            that conf.py did not set.
+            that conf.py didn't set.
         """
         if name.startswith("_"):
             raise AttributeError(name)
@@ -964,7 +964,7 @@ class Group:
 
 
 def unset(where: str, frame: types.FrameType) -> t.NoReturn:
-    """Stop the build for a read of a value that conf.py did not set.
+    """Stop the build for a read of a value that conf.py didn't set.
 
     :param where: The value, for example `icons.names`.
     :param frame: The frame of the read in conf.py.
@@ -1001,7 +1001,7 @@ class Conf:
         return Group(name)
 
     def __setattr__(self, name: str, value: t.Any) -> t.NoReturn:
-        """Refuse a value that is not in a group."""
+        """Refuse a value that isn't in a group."""
         frame = sys._getframe(1)
         raise KamikiError(
             f"kamiki.conf.{name}: expected a value in a group such as"
@@ -1214,8 +1214,8 @@ def refuse_flat_names(
     :param overrides: The other `-D` values.
     :param conf_py: The path of conf.py.
     :raises KamikiError: For a flat name in conf.py, a value of a
-        plugin that is off, or an unknown Kamiki name in conf.py or in
-        a `-D`.
+        plugin that is off or an unknown Kamiki name in conf.py or in a
+        `-D`.
     """
     for name, value in (*raw.items(), *overrides.items()):
         if not name.startswith("kamiki_"):
@@ -1293,7 +1293,7 @@ def refuse_theme(
     :param config: The Sphinx configuration.
     :param raw: The names that conf.py set.
     :param conf_py: The path of conf.py.
-    :raises KamikiError: For `html_theme` that is not `kamiki`, from
+    :raises KamikiError: For `html_theme` that isn't `kamiki`, from
         conf.py, from a `-D` or from the Sphinx default.
     """
     name, theme = "html_theme", config.html_theme
@@ -1314,7 +1314,7 @@ def is_dotted(value: t.Any) -> bool:
 
     :param value: A value below a flat name in `_raw_config`. Sphinx
         puts each `-D name.key=value` there as text in a dict.
-    :return: Whether it is a dict of text.
+    :return: Whether it's a dict of text.
     """
     return isinstance(value, dict) and all(
         isinstance(each, str) for each in value.values()
@@ -1328,7 +1328,7 @@ def check_name(group: str, name: str, entry: Entry) -> None:
     :param name: The name of the value, for example `scheme`.
     :param entry: The value with its place in conf.py.
     :raises KamikiError: For an unknown group or name, a value of a
-        plugin that is off, or a value that only the page metadata can
+        plugin that is off or a value that only the page metadata can
         set.
     """
     where = "kamiki.conf"
@@ -1382,11 +1382,12 @@ def check_name(group: str, name: str, entry: Entry) -> None:
 def disabled_fix() -> str:
     """Return the disabled plugins from outside Kamiki as a fix.
 
-    Their classes do not import, so their names are not known. An error
+    Their classes don't import, so their names aren't known. An error
     for an unknown name adds the fix, or nothing when there are none.
 
-    :return: For example `; remove 'repository' from
-        kamiki.conf.plugins.disabled`, or nothing.
+    :return: For example
+        `; remove 'repository' from kamiki.conf.plugins.disabled`, or
+        nothing.
     """
     if not disabled:
         return ""
@@ -1421,7 +1422,7 @@ def resolve(
         if the contract has `environ=True` and the variable is set.
     :return: The value in its immutable form.
     :raises KamikiError: For a value that its contract refuses, or a
-        required value that is not set. The error for one key of a dict
+        required value that isn't set. The error for one key of a dict
         points to the line of the key.
     """
     flat = flat_name(group, name)

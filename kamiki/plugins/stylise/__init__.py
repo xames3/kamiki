@@ -73,7 +73,7 @@ class Style(Text):
         found = [declared(part.strip()) for part in parts if part.strip()]
         if not found:
             raise ValueError(
-                f"expected CSS like color: red, got {form(value)} instead"
+                f"expected CSS such as color: red, got {form(value)} instead"
             )
         return " ".join(found)
 
@@ -95,11 +95,13 @@ def declared(part: str) -> str:
 
     :param part: The declaration, for example `color: red`.
     :return: The declaration, for example `color: red;`.
-    :raises ValueError: For a declaration that does not style text.
+    :raises ValueError: For a declaration that doesn't style text.
     """
     found = DECLARATION.fullmatch(part)
     if not found or "url(" in part.lower():
-        raise ValueError(f"expected CSS like color: red, got {part} instead")
+        raise ValueError(
+            f"expected CSS such as color: red, got {part} instead"
+        )
     name, value = found[1], found[2].strip()
     if name not in PROPERTIES:
         raise ValueError(

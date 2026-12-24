@@ -4,7 +4,7 @@ Kamiki Toctree
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The top nav and the sidebar, read from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
@@ -47,9 +47,9 @@ class Entry:
     The machinery makes each entry one time for each build.
 
     :param title: The title as HTML, with its icons.
-    :param target: The address from the root of the output, for
-        example `docs/slowtorch/index.html`, a full address, or nothing
-        for a caption.
+    :param target: The address from the root of the output, for example
+        `docs/slowtorch/index.html`, a full address or nothing for a
+        caption.
     :param anchor: The anchor of a heading, for example `#install-it`.
     :param docname: The page, or nothing for a caption or an address.
     :param tagline: The line of the page in a dropdown.
@@ -199,7 +199,7 @@ def sections(
     page = builder.get_target_uri(pagename)
 
     def link(entry: Entry, *, opened: bool) -> Link:
-        """Return one link and, when it is open, the links below it."""
+        """Return one link and, when it's open, the links below it."""
         if not entry.target or url_re.match(entry.target):
             url = entry.target
         else:

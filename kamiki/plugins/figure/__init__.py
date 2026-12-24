@@ -4,7 +4,7 @@ Kamiki Figure
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 22 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 The effects of a picture. A grey picture shows its colours on hover,
 with the focus of the keyboard and on a tap. A picture with a zoom
@@ -17,7 +17,7 @@ grows a little in its frame on hover and with the focus::
         Both effects, with a caption.
 
 An image with no caption takes the same names in its `:class:`. A name
-that starts with `km-figure` and is not an effect stops the build.
+that starts with `km-figure` and isn't an effect stops the build.
 """
 
 import typing as t
@@ -86,7 +86,7 @@ class FigureEffects(Translator):
         :param node: The figure or the image.
         :param kind: The directive, as the message names it.
         :param option: The option that has the classes.
-        :raises KamikiError: For a name that is not an effect.
+        :raises KamikiError: For a name that isn't an effect.
         """
         for name in node["classes"]:
             if name.startswith(BLOCK) and name not in EFFECTS:

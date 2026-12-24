@@ -8,7 +8,7 @@ Last updated on: 24 December 2026
 
 The round button that leads back to the top of a page. A ring around it
 shows how far down the page the reader is. It shows when the reader
-scrolls up, or at the end of the page, and it needs the script. It is
+scrolls up, or at the end of the page, and it needs the script. It's
 off until a site turns it on::
 
     kamiki.conf.plugins.enabled = ["scrolltop"]

@@ -4,16 +4,16 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 20 December 2026
+Last updated on: 24 December 2026
 
 The fold of a long page. The content shows the room that is left on one screen
-below its top, and the button opens or folds the rest with the core Fold. A
-page that is not much longer than its room on this screen stays open. The
-history keeps the state of the fold and the place of the reader, so Back,
-Forward and a reload come back to them. The fold opens at once for a link or a
-hash into the folded text, for focus or a selection below the dock, and for
-the first search match below it (km:match). Each change of the fold sends
-km:fold on the document.
+below its top, and the button opens or folds the rest with the core Fold. A page
+that isn't much longer than its room on this screen stays open. The history
+keeps the state of the fold and the place of the reader, so Back, Forward and a
+reload come back to them. The fold opens at once for a link or a hash into the
+folded text, for focus or a selection below the dock and for the first search
+match below it (km:match). Each change of the fold sends km:fold on the
+document.
 */
 
 (() => {

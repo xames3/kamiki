@@ -7,13 +7,13 @@ Created on: 21 December 2026
 Last updated on: 24 December 2026
 
 The text of each page, as the HTML writer writes it. A table goes in a
-box of its own, so a wide table scrolls and the page does not. A long
+box of its own, so a wide table scrolls and the page doesn't. A long
 literal can wrap. A topic and a sidebar are part of the text, not
 landmarks. A toctree with nothing to show leaves no gap, and its
-caption has a heading level. An image loads when it is near the window,
-and it is as wide as its container if it has no size. A link to another
-host opens in a new tab. `Prose` also has the name that a screen
-reader gives to a table or a code block that scrolls.
+caption has a heading level. An image loads when it's near the window,
+and it's as wide as its container if it has no size. A link to another
+host opens in a new tab. `Prose` also has the name that a screen reader
+gives to a table or a code block that scrolls.
 
 These parts are always on. A plugin or a site changes one with a part
 of its own, which runs before them, as the heading plugin does::
@@ -71,7 +71,7 @@ class ProseParts(Translator):
         self.body.append("</div>\n")
 
     def visit_literal(self, node: nodes.Element) -> None:
-        """Open a literal, which can wrap if it is long.
+        """Open a literal, which can wrap if it's long.
 
         :param node: The literal. One of `LONG` characters fits the
             smallest phone.
@@ -92,9 +92,9 @@ class ProseParts(Translator):
         super().visit_reference(node)
 
     def visit_image(self, node: nodes.image) -> None:
-        """Write an image, which loads when it is near the window.
+        """Write an image, which loads when it's near the window.
 
-        :param node: The image. With no size it is as wide as its
+        :param node: The image. With no size it's as wide as its
             container. `:loading: link` loads it with the page.
         :raises KamikiError: For an image with no `alt`.
         """

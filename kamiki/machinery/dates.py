@@ -6,7 +6,7 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
 Last updated on: 24 December 2026
 
-The day of the last change of each page. It is the field of the page,
+The day of the last change of each page. It's the field of the page,
 else the day of its last commit in git, else `SOURCE_DATE_EPOCH`, else
 the day of the build::
 
@@ -102,7 +102,7 @@ class Dates(Config):
         :param app: The Sphinx application.
         :param config: The Sphinx configuration.
         :raises KamikiError: For `html_last_updated_fmt` without a day,
-            a month and a year when `dates.format` is not set.
+            a month and a year when `dates.format` isn't set.
         """
         final = self.format or config[FALLBACK] or DATE_FORMAT
         if not self.format and config[FALLBACK]:
@@ -165,7 +165,7 @@ class Dates(Config):
     def updated(self) -> str:
         """Return the day of the last change of the page, for a reader.
 
-        It is in the date format and the `language` of the site, for
+        It's in the date format and the `language` of the site, for
         example `02 Mar 2026`, or empty for a page that Sphinx makes.
         """
         if (day := self.day(self.pagename)) is None:
@@ -188,9 +188,9 @@ class Dates(Config):
 def build_day() -> dt.date:
     """Return the day of the build.
 
-    :return: The day of `SOURCE_DATE_EPOCH` in UTC when it is set, as
-        in Sphinx, so a new build gives the same day. Else today.
-        Sphinx stops for a `SOURCE_DATE_EPOCH` that is not a number.
+    :return: The day of `SOURCE_DATE_EPOCH` in UTC when it's set, as in
+        Sphinx, so a new build gives the same day. Else today. Sphinx
+        stops for a `SOURCE_DATE_EPOCH` that isn't a number.
     """
     if (epoch := os.environ.get(EPOCH)) is None:
         return dt.datetime.now().astimezone().date()
@@ -202,10 +202,10 @@ def history(srcdir: str) -> dict[str, dt.date]:
 
     :param srcdir: The folder of the pages.
     :return: The path of each file from `srcdir`, with the day of its
-        last commit in the time zone of that commit. It is empty
-        outside a repository or without git. One `git log` reads the
-        history from the newest commit, so the first day of a file is
-        its last change.
+        last commit in the time zone of that commit. It's empty outside
+        a repository or without git. One `git log` reads the history
+        from the newest commit, so the first day of a file is its last
+        change.
     """
     try:
         raw = subprocess.run(  # noqa: S603

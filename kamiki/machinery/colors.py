@@ -54,7 +54,7 @@ PALETTE: t.Final[dict[str, str]] = {
     "blue": "205.88 100% 50%",
 }
 FORMS: t.Final[str] = (
-    "a hex colour like #7c3aed or hsl numbers like 262 83% 58%"
+    "a hex colour such as #7c3aed or hsl numbers such as 262 83% 58%"
 )
 
 
@@ -99,7 +99,7 @@ class Color(Text):
 class Paint(Color):
     """A colour, or the name of a colour that the site has.
 
-    The value stays as it is written. `Colors.draw` finds the colour of
+    The value stays as it's written. `Colors.draw` finds the colour of
     a name.
     """
 
@@ -113,7 +113,7 @@ class Paint(Color):
             return super().check(value, form)
         except ValueError:
             raise ValueError(
-                f"expected the name of a colour like red, {FORMS}, got"
+                f"expected the name of a colour such as red, {FORMS}, got"
                 f" {form(value)} instead{suggestion(value, names, form)}"
             ) from None
 

@@ -64,7 +64,7 @@ class km_glyph(nodes.inline):
 
 
 class Style(Choice):
-    """A style, a family, or a family and one of its styles."""
+    """A style, a family or a family and one of its styles."""
 
     def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the style. A wrong style shows those of its family."""
@@ -90,8 +90,8 @@ class Glyph(Role):
         """Give the node of the icon.
 
         :return: The icon, and no messages.
-        :raises KamikiError: For an icon that is not correct, or that
-            the site cannot draw.
+        :raises KamikiError: For an icon that isn't correct, or that
+            the site can't draw.
         """
         look = [f"fa-{each}" for each in (self.style or "").split(":") if each]
         name = f"fa-{self.text.removeprefix('fa-')}"
@@ -159,7 +159,7 @@ def mark_edges(line: nodes.Element) -> None:
     The space between a marked icon and its text goes, as the
     stylesheet gives the gap. A line with no words has no marks.
 
-    :param line: The nearest node above the icons that is not inline.
+    :param line: The nearest node above the icons that isn't inline.
     """
     order = [
         each

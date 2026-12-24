@@ -98,11 +98,11 @@ class Feedback(Config):
     def glyph(self) -> str:
         """Return the classes of the icon of the site or the page.
 
-        It is empty when neither gives one, so the template draws the
+        It's empty when neither gives one, so the template draws the
         paper plane of `icons`.
 
         :raises KamikiError: For an icon of the page that the site
-            cannot draw.
+            can't draw.
         """
         if not self.icon:
             return ""

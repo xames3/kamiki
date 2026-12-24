@@ -6,8 +6,8 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
 Last updated on: 24 December 2026
 
-The way from a page to other pages, after its content. It is a group
-of the machinery, so it is always on. A site picks its kind::
+The way from a page to other pages, after its content. It's a group of
+the machinery, so it's always on. A site picks its kind::
 
     kamiki.conf.pager.kind = "cards"         # the default
     kamiki.conf.pager.kind = "pagination"
@@ -97,7 +97,7 @@ class Pages(List):
         found = super().check(value, form)
         if len(found) > MOST_PAGES:
             raise ValueError(
-                f"expected {MOST_PAGES} pages or less, got {len(found)}"
+                f"expected at most {MOST_PAGES} pages, got {len(found)}"
                 " instead"
             )
         return found
@@ -204,7 +204,7 @@ class Pager(Config):
         :param app: The Sphinx application.
         :param env: The build environment, with all pages read.
         :raises KamikiError: For a page in `skip` or `:km-pager-pages:`
-            that the site does not have.
+            that the site doesn't have.
         """
         for name in self.skip:
             if name in env.found_docs:
@@ -286,7 +286,7 @@ class Pager(Config):
         :param name: The page of the card.
         :return: The card, with the address from the page that shows
             it. The day shows when the plugin `updated` is on and the
-            page of the card does not hide it.
+            page of the card doesn't hide it.
         """
         builder = self._app.builder
         node = self._app.env.titles.get(name)

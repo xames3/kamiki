@@ -98,7 +98,6 @@ A new colour mode sends km:colormode on the document::
         'scroll',
     ];
     const GATE = ['km-document--loading', 'km-document--no-transitions'];
-    const ENTRANCE_AHEAD_MS = 1e9;
     const ENTRANCE_CAP_MS = 2000;
     const ENTRANCE_FONTS = ['--km-font-sans', '--km-font-mono'];
     const ENTRANCE_MARGIN = 0.1;
@@ -713,7 +712,6 @@ A new colour mode sends km:colormode on the document::
     }
 
     function stage() {
-        const ahead = (document.timeline.currentTime ?? 0) + ENTRANCE_AHEAD_MS;
         const duration = motionMs('focus');
         const step = durationMs('--km-title-step');
         const cardStep = durationMs('--km-card-step');
@@ -723,7 +721,7 @@ A new colour mode sends km:colormode on the document::
                     duration,
                     fill: 'backwards',
                 });
-                animation.startTime = ahead;
+                animation.pause();
                 entrance.animations.push(animation);
                 return animation;
             });
@@ -765,7 +763,6 @@ A new colour mode sends km:colormode on the document::
             if (aside(block, clip)) {
                 parts.forEach((animation) => animation.cancel());
             } else {
-                parts.forEach((animation) => animation.pause());
                 later.set(block, parts);
             }
         });

@@ -13,20 +13,21 @@ a load the title comes in part by part, then the blocks in view, and each block
 below comes in when it comes into view. Until then its entrance waits paused, so
 no animation runs while the page is still. Near the end of the page the entrance
 gets quicker and the blocks start earlier, so a reader at the bottom does not
-wait for the last blocks. An image that still loads holds its block and the
-blocks below it for a short time, so the page comes in from top to bottom. In
-the pager, the head comes in first, then each card in the strip from left to
-right; a card outside the strip shows at once. A card is cut at the strip before
-its blur, so the cut goes soft with the card. The entrance looks into each Fold
-of a plugin, so the title and the blocks of folded content come in one by one.
-When a Fold opens, each block that waits in the window shows at once, so the
-text that the fold uncovers is sharp. A glide finishes the entrance first, so
-the browser keeps its frames for the glide. A link to a part of the page glides
-there, puts the part below the fade of the header and gives it the focus. When a
-link opens another page of the site, the page leaves with a view transition: the
-content goes out of focus, and after a click on a pager card each part in view
-leaves in turn from the top, the card last. The core helpers are shared on
-window.Kamiki, so a plugin reads them in its own script::
+wait for the last blocks. The first page of a visit waits for the text fonts for
+a short time, but not for the icons. An image that still loads holds its block
+and the blocks below it for a short time, so the page comes in from top to
+bottom. In the pager, the head comes in first, then each card in the strip from
+left to right; a card outside the strip shows at once. A card is cut at the
+strip before its blur, so the cut goes soft with the card. The entrance looks
+into each Fold of a plugin, so the title and the blocks of folded content come
+in one by one. When a Fold opens, each block that waits in the window shows at
+once, so the text that the fold uncovers is sharp. A glide finishes the entrance
+first, so the browser keeps its frames for the glide. A link to a part of the
+page glides there, puts the part below the fade of the header and gives it the
+focus. When a link opens another page of the site, the page leaves with a view
+transition: the content goes out of focus, and after a click on a pager card
+each part in view leaves in turn from the top, the card last. The core helpers
+are shared on window.Kamiki, so a plugin reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -96,6 +97,7 @@ A new colour mode sends km:colormode on the document::
     const GATE = ['km-document--loading', 'km-document--no-transitions'];
     const ENTRANCE_AHEAD_MS = 1e9;
     const ENTRANCE_CAP_MS = 2000;
+    const ENTRANCE_FONTS = ['--km-font-sans', '--km-font-mono'];
     const ENTRANCE_MARGIN = 0.1;
     const ENTRANCE_LEAD = 0.45;
     const ENTRANCE_END = 1.5;
@@ -914,7 +916,11 @@ A new colour mode sends km:colormode on the document::
     }
 
     function whenReady(fn) {
-        const fonts = arrival() ? null : document.fonts.ready;
+        const fonts = arrival() ? null : Promise.allSettled(
+            ENTRANCE_FONTS.map((name) => document.fonts.load(
+                `1em ${getComputedStyle(root).getPropertyValue(name)}`,
+            )),
+        );
         const cap = new Promise((resolve) => window.setTimeout(
             resolve,
             Math.max(0, ENTRANCE_CAP_MS - performance.now()),

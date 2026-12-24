@@ -12,7 +12,7 @@ While the old page leaves, it holds the new page with data-km-handing, so the
 entrance of the new page waits; it lets the page go when the old content has
 left, or after 4.5 s. It gives each part that the old page named its delay and
 its blur, so the parts leave one by one. It cuts a part at the edge of its strip
-before the blur, so the cut goes soft with the part, and at the header after it.
+before the blur, so the cut goes soft with the part, and at the window after it.
 A page that the reader opens from the history shows at once, with no transition.
 */
 
@@ -28,9 +28,16 @@ A page that the reader opens from the history shows at once, with no transition.
     const LEFT = '::view-transition-old(root)';
     const CONTENT = '::view-transition-old(km-content)';
     const LEAVING = '::view-transition-image-pair(km-leave-';
+    const MENUS = new Map([
+        ['km-dropdown', '--km-nav-out'],
+        ['km-sidebar', '--km-motion-sidebar'],
+    ]);
     const NAME = /^km-leave-(\d+|card)$/;
     const INSET = /^(-?[\d.]+px|-100vmax)( (-?[\d.]+px|-100vmax)){3}$/;
     const BLUR = /^[\d.]+[a-z]+$/;
+    const CLOSING = Array.from(MENUS.keys(), (name) => (
+        `::view-transition-old(${name})`
+    ));
     let revealed = false;
     let timer = 0;
 
@@ -47,27 +54,34 @@ A page that the reader opens from the history shows at once, with no transition.
 
     function told() {
         const entry = performance.getEntriesByType('navigation')[0];
-        if (entry?.type !== 'navigate') return [];
+        const none = { parts: [] };
+        if (entry?.type !== 'navigate') return none;
         try {
             const found = JSON.parse(sessionStorage.getItem(LEAVE_KEY));
             sessionStorage.removeItem(LEAVE_KEY);
             if (found?.url !== location.href || !Array.isArray(found.parts)) {
-                return [];
+                return none;
             }
-            return found.parts.filter(({ name, at, blur, cut, edge }) => (
-                NAME.test(name) && Number.isInteger(at) && BLUR.test(blur)
-                    && INSET.test(cut) && INSET.test(edge)
-            ));
+            return {
+                closing: MENUS.get(found.menu),
+                blur: BLUR.test(found.blur) ? found.blur : '',
+                parts: found.parts.filter(({ name, at, blur, cut, edge }) => (
+                    NAME.test(name) && Number.isInteger(at) && BLUR.test(blur)
+                        && INSET.test(cut) && INSET.test(edge)
+                )),
+            };
         } catch {
-            return [];
+            return none;
         }
     }
 
-    function stagger(parts) {
+    function stagger({ closing, blur: rest, parts }) {
         if (!parts.length) return;
         const sheet = document.createElement('style');
-        sheet.textContent = parts.map(({ name, at, blur, cut, edge }) => (
-            `::view-transition-group(${name}) { z-index: 1; `
+        const end = `calc(var(--km-leave-step) * ${parts.length - 1} `
+            + '+ var(--km-motion-unfocus))';
+        const rules = parts.map(({ name, at, under, blur, cut, edge }) => (
+            `::view-transition-group(${name}) { z-index: ${under ? 1 : 3}; `
             + `clip-path: inset(${edge}); }\n`
             + `::view-transition-image-pair(${name}) { `
             + `--km-leave-blur: ${blur}; animation: `
@@ -76,7 +90,16 @@ A page that the reader opens from the history shows at once, with no transition.
             + `calc(var(--km-leave-step) * ${at}) both; }\n`
             + `::view-transition-old(${name}) { animation: none; `
             + `mix-blend-mode: normal; clip-path: inset(${cut}); }`
-        )).join('\n');
+        ));
+        rules.push(
+            `:root { --km-leave-end: ${end}; }`,
+            `:root:not(.km-document--revealing)${LEFT} { animation: `
+            + 'km-nav-fade var(--km-leave-close, 0.01ms) '
+            + 'var(--km-ease-smooth) var(--km-leave-end) both; }',
+            rest && `:root { --km-leave-blur: ${rest}; }`,
+            closing && `:root { --km-leave-close: var(${closing}); }`,
+        );
+        sheet.textContent = rules.filter(Boolean).join('\n');
         document.head.append(sheet);
     }
 
@@ -89,6 +112,7 @@ A page that the reader opens from the history shows at once, with no transition.
     function lift() {
         const gone = playing((pseudo) => (
             pseudo === CONTENT || pseudo.startsWith(LEAVING)
+                || CLOSING.includes(pseudo)
         ));
         if (!gone.length) return;
         const easing = getComputedStyle(root)
@@ -100,7 +124,7 @@ A page that the reader opens from the history shows at once, with no transition.
             .then(release);
     }
 
-    const parts = told();
+    const leaving = told();
     root.setAttribute(HANDING, '');
     hold();
 
@@ -118,7 +142,7 @@ A page that the reader opens from the history shows at once, with no transition.
         }
         revealed = true;
         hold();
-        stagger(parts);
+        stagger(leaving);
         change.ready.then(lift, () => {});
         change.finished.catch(() => {}).then(release);
     });

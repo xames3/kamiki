@@ -1219,7 +1219,24 @@ li .highlight pre {
     }
 }
 
-/* Header. It stays at the top, above a fade of the page below it. */
+/*
+Header. It stays at the top, above a fade of the page below it. The fade is a
+value of the root, so the page transition draws the same one.
+*/
+:root {
+    --km-header-cover: linear-gradient(
+        hsl(var(--km-color-surface-baseline)),
+        transparent
+    );
+
+    @media (width >= 1024px) {
+        --km-header-cover: linear-gradient(
+            hsl(var(--km-color-surface-baseline) / 0.75),
+            transparent
+        );
+    }
+}
+
 .km-header {
     position: sticky;
     top: 0;
@@ -1232,21 +1249,9 @@ li .highlight pre {
         z-index: -1;
         height: var(--km-layout-header-fade);
         pointer-events: none;
-        background-image: linear-gradient(
-            hsl(var(--km-color-surface-baseline)),
-            transparent
-        );
+        background-image: var(--km-header-cover);
         backdrop-filter: blur(8px);
         mask-image: linear-gradient(#000, #000, transparent);
-    }
-
-    @media (width >= 1024px) {
-        &::before {
-            background-image: linear-gradient(
-                hsl(var(--km-color-surface-baseline) / 0.75),
-                transparent
-            );
-        }
     }
 }
 
@@ -1642,22 +1647,6 @@ target of the page.
 
 .km-sidebar__backdrop--dragging {
     transition: none;
-}
-
-/*
-A page that leaves with the sidebar open keeps the blur behind the sidebar: the
-blur moves from the backdrop to the parts below it. Each block of the page gets
-its own blur, so a fixed part, such as the button back to the top, stays in its
-place.
-*/
-.km-body--sidebar-leaving {
-    & .km-sidebar__backdrop {
-        backdrop-filter: none;
-    }
-
-    & :is(.km-header, .km-page > *, .km-footer) {
-        filter: blur(var(--km-backdrop-blur));
-    }
 }
 
 .km-sidebar {
@@ -2776,10 +2765,15 @@ goes past the box of the header, so the padding makes room for it.
 
 /*
 Page to page. The old page stays on screen until its content has gone out of
-focus, then the new page plays its own entrance. The header, the sidebar and the
-footer do not move. An open dropdown leaves with the content. After a click on
-a pager card, the script names each part in view and gives it its delay, so the
-parts leave one by one and the card goes last. A new colour mode
+focus, then the new page plays its own entrance. The header does not move: its
+fade with the blur and its content are two layers above the parts. The
+script names each part in view and gives it its delay, so the parts leave one by
+one, from the bottom to the top (km-document--rising), with no blur after a
+click on the logo (km-document--homing). Then an open dropdown or
+the sidebar closes, after --km-leave-end. A part stays below what covers it: the
+fade of a fold (km-cover) and the backdrop of the sidebar are layers above it,
+and the backdrop blurs the pages itself. After a click on a pager card, the
+parts leave from the top and the card goes last. A new colour mode
 (km-document--revealing) keeps its own circle.
 */
 @keyframes km-nav-fade {
@@ -2794,6 +2788,12 @@ parts leave one by one and the card goes last. A new colour mode
     }
 }
 
+@keyframes km-nav-slide {
+    to {
+        transform: translateX(100%);
+    }
+}
+
 @keyframes km-nav-unfocus {
     to {
         opacity: 0;
@@ -2804,6 +2804,27 @@ parts leave one by one and the card goes last. A new colour mode
 @media (prefers-reduced-motion: no-preference) {
     :root {
         --km-nav-out: calc(var(--km-motion-fade) * 0.6);
+    }
+
+    .km-document--rising {
+        --km-leave-blur: 40px;
+    }
+
+    .km-document--homing,
+    .km-document--homing .km-pager__card {
+        --km-leave-blur: 0px;
+    }
+
+    .km-document--leaving .km-header::before {
+        view-transition-name: km-header-blur;
+    }
+
+    .km-document--leaving .km-header__inner {
+        view-transition-name: km-header;
+    }
+
+    .km-document--leaving .km-sidebar__backdrop--open {
+        view-transition-name: km-backdrop;
     }
 
     .km-document--leaving .km-layout__content {
@@ -2829,6 +2850,28 @@ parts leave one by one and the card goes last. A new colour mode
             z-index: 1;
             animation: km-nav-fade var(--km-motion-unfocus) steps(1, end) both;
         }
+
+        &::view-transition-group(km-header-blur) {
+            z-index: 4;
+            background-image: var(--km-header-cover);
+            backdrop-filter: blur(8px);
+            mask-image: linear-gradient(#000, #000, transparent);
+            animation: km-nav-fade var(--km-leave-end, 0s) steps(1, end) both;
+        }
+
+        &::view-transition-old(km-header-blur) {
+            display: none;
+        }
+
+        &::view-transition-group(km-header) {
+            z-index: 5;
+        }
+
+        &::view-transition-old(km-header) {
+            animation: km-nav-fade var(--km-leave-close, 0.01ms)
+                var(--km-ease-smooth) var(--km-leave-end, 0s) both;
+            mix-blend-mode: normal;
+        }
     }
 
     ::view-transition-old(km-content) {
@@ -2839,8 +2882,16 @@ parts leave one by one and the card goes last. A new colour mode
 
     ::view-transition-old(km-dropdown) {
         animation:
-            km-nav-fade var(--km-nav-out) var(--km-ease-smooth) both,
-            km-nav-sink var(--km-nav-out) var(--km-ease-smooth) both;
+            km-nav-fade var(--km-nav-out) var(--km-ease-smooth)
+                var(--km-leave-end, 0s) both,
+            km-nav-sink var(--km-nav-out) var(--km-ease-smooth)
+                var(--km-leave-end, 0s) both;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-old(km-sidebar) {
+        animation: km-nav-slide var(--km-motion-sidebar) var(--km-ease-smooth)
+            var(--km-leave-end, 0s) both;
         mix-blend-mode: normal;
     }
 
@@ -2848,8 +2899,30 @@ parts leave one by one and the card goes last. A new colour mode
         z-index: 1;
     }
 
-    ::view-transition-group(km-dropdown) {
+    ::view-transition-old(*.km-cover) {
+        animation: km-nav-fade var(--km-leave-end, 0s) steps(1, end) both;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-group(*.km-cover) {
         z-index: 2;
+    }
+
+    ::view-transition-old(km-backdrop) {
+        animation: none;
+        mix-blend-mode: normal;
+    }
+
+    ::view-transition-group(km-backdrop) {
+        z-index: 6;
+        backdrop-filter: blur(var(--km-backdrop-blur));
+        animation: km-nav-fade var(--km-motion-sidebar) var(--km-ease-smooth)
+            var(--km-leave-end, 0s) both;
+    }
+
+    ::view-transition-group(km-dropdown),
+    ::view-transition-group(km-sidebar) {
+        z-index: 7;
     }
 }
 

@@ -10,8 +10,8 @@ The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
 its own handlers as functions in `kamiki.machinery`. A handler with
 `html=True` runs only for the builders that write web pages. Kamiki
-writes web pages only, so a builder that is not in `BUILDERS` stops
-the build.
+writes web pages only, so a builder that isn't in `BUILDERS` stops the
+build.
 """
 
 import functools
@@ -53,7 +53,7 @@ class Handler(t.NamedTuple):
         :param app: The Sphinx application.
         :param callback: The function, or the method bound to its
             instance. With `html`, a gate skips it for linkcheck.
-        :raises KamikiError: For an event that Sphinx does not have.
+        :raises KamikiError: For an event that Sphinx doesn't have.
         """
         if self.event not in app.events.events:
             raise KamikiError(
@@ -86,7 +86,7 @@ def on[F: Callable[..., t.Any]](
         only, defaults to `False`.
     :return: The decorator, which gives back the same function.
     :raises KamikiError: For `html` on `config-inited`, and for a
-        function outside `kamiki.machinery` that is not a method.
+        function outside `kamiki.machinery` that isn't a method.
     """
 
     def declare(function: F) -> F:
@@ -162,10 +162,10 @@ def connect(app: Sphinx) -> None:
 
 @on("builder-inited", priority=100)
 def refuse_builder(app: Sphinx) -> None:
-    """Stop the build for a builder that does not write web pages.
+    """Stop the build for a builder that doesn't write web pages.
 
     :param app: The Sphinx application.
-    :raises KamikiError: For a builder that is not in `BUILDERS`.
+    :raises KamikiError: For a builder that isn't in `BUILDERS`.
     """
     if (name := app.builder.name) not in BUILDERS:
         raise KamikiError(

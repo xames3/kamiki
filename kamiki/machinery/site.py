@@ -201,7 +201,7 @@ class Links(Config):
 
         :param url: The link, as the site wrote it.
         :return: Whether `new_tab` is on and the link goes to a host
-            that is not of the site.
+            that isn't of the site.
         """
         return self.new_tab and elsewhere(url, self._own)
 
@@ -301,7 +301,7 @@ class Motion(Config):
     def hand(self, _app: Sphinx, _config: SphinxConfig) -> None:
         """Give the pages the transitions script when `leave` is on.
 
-        Templates read it as `kamiki.transitions`. It is empty when
+        Templates read it as `kamiki.transitions`. It's empty when
         `leave` is off or `reduce` is on.
 
         :param _app: The Sphinx application.
@@ -352,7 +352,7 @@ class Site(Config):
 
     @rule("logo_size")
     def sized(self) -> str | None:
-        """Refuse a size for a logo that the site does not have."""
+        """Refuse a size for a logo that the site doesn't have."""
         if self.logo_size and not (
             self.logos["light"] or self._app.config.html_logo
         ):
@@ -385,7 +385,7 @@ class Site(Config):
         :param _app: The Sphinx application.
         :param config: The Sphinx configuration. Its defaults, the
             author "Author name not set" and the title "<project>
-            <release> documentation", are not values of the site.
+            <release> documentation", aren't values of the site.
         """
         title = config.html_title
         if not title or title == config.values["html_title"].default(config):
@@ -429,7 +429,7 @@ class Buttons(Config, abstract=True):
         """Check the url and the icon of each button.
 
         :raises ItemError: For a button without a url, or an icon that
-            the site cannot draw.
+            the site can't draw.
         """
         for name, button in self.buttons.items():
             if not button["url"]:
@@ -576,9 +576,8 @@ class Nav(Tree):
 class Sidebar(Buttons, Tree):
     """The panel with the nav of the site and the sidebar buttons.
 
-    It is a column at the side of the page from 768 px when the page
-    has no top nav or no JavaScript, else a drawer behind the menu
-    button.
+    It's a column at the side of the page from 768 px when the page has
+    no top nav or no JavaScript, else a drawer behind the menu button.
 
     A site removes it from some pages with `html_sidebars`::
 
@@ -625,7 +624,7 @@ class Tagline(Config, within=Nav):
     def keep(self, app: Sphinx, doctree: nodes.document) -> None:
         """Keep the line of a page for the dropdowns of each page.
 
-        It is `:km-nav-tagline-text:`, else the lead, else
+        It's `:km-nav-tagline-text:`, else the lead, else
         `:km-page-description:`, on one line and cut to 90 characters.
         A page with `hide` has no line.
 
@@ -649,13 +648,13 @@ class Tagline(Config, within=Nav):
 class Page(Config):
     """The values of each page.
 
-    :cvar title: The title of the page in a link preview, when it is
-        not the title of the page.
+    :cvar title: The title of the page in a link preview, when it isn't
+        the title of the page.
     :cvar description: The description of the page in search results
         and link previews, 50 to 300 characters. conf.py gives the
         description of the site.
     :cvar robots: What a search engine does with the page, for example
-        `noindex, nofollow`. A page with `noindex` or `none` is not in
+        `noindex, nofollow`. A page with `noindex` or `none` isn't in
         the search of the site.
     :cvar updated: The day of the last change of the page, in the date
         format of the site. It replaces the day of git.
@@ -674,11 +673,11 @@ class Page(Config):
     def summary(self) -> str:
         """Return the description of the page.
 
-        It is the description of `.. meta::`, else
+        It's the description of `.. meta::`, else
         `:km-page-description:`, else `:km-nav-tagline-text:`, else the
         lead of the page, else the description of conf.py, else
-        nothing. A tagline or a lead over 300 characters is cut to 297
-        characters and `...`. A short one stays as it is.
+        nothing. A lead over 300 characters is cut at a space to at
+        most 300 characters, with `...`. A short one stays as it is.
         """
         doctree = self.doctree
         if doctree is None:
@@ -696,8 +695,8 @@ class Page(Config):
     def section(self) -> markupsafe.Markup:
         """Return the section of the page for the line above the title.
 
-        It is the caption of the toctree of the root page that lists
-        the page, or the top page above it, else nothing.
+        It's the caption of the toctree of the root page that lists the
+        page, or the top page above it, else nothing.
         """
         return toctree.section_of(self._app, self.pagename)
 
@@ -709,7 +708,7 @@ class Page(Config):
 
     @on("doctree-read", priority=310)
     def hide(self, app: Sphinx, _doctree: nodes.document) -> None:
-        """Keep a page that is not for search engines out of search.
+        """Keep a page that isn't for search engines out of search.
 
         :param app: The Sphinx application.
         :param _doctree: The page, just read. Its robots come from
@@ -719,7 +718,7 @@ class Page(Config):
             app.env.metadata[name]["nosearch"] = ""
 
     def hidden(self, pagename: str) -> bool:
-        """Return whether a page is not for search engines.
+        """Return whether a page isn't for search engines.
 
         :param pagename: The page, for example `docs/slowtorch/tensor`.
         :return: Whether its robots have `noindex` or `none`.
@@ -729,14 +728,14 @@ class Page(Config):
 
 
 def elsewhere(url: str, own: frozenset[str]) -> bool:
-    """Return whether a link goes to a host that is not of the site.
+    """Return whether a link goes to a host that isn't of the site.
 
     :param url: The link, as the site wrote it. A browser reads a
         backslash as a slash, so a link that starts with two of them
         goes to another host, as with `//`.
     :param own: The hosts of the site, without `www.`.
     :return: Whether the link has a host, and that host without `www.`
-        is not in `own`. A link that urllib cannot read stays on the
+        isn't in `own`. A link that urllib can't read stays on the
         site.
     """
     text = SLASHES.sub("//", url.strip().replace("\\", "/"))
@@ -779,7 +778,7 @@ def lead(doctree: nodes.document) -> str:
 
     :param doctree: The page.
     :return: The text of the first lead directly in a section, or
-        nothing. A lead in a note, a table, a tab or a quote does not
+        nothing. A lead in a note, a table, a tab or a quote doesn't
         make sense alone.
     """
     for paragraph in doctree.findall(nodes.paragraph):
@@ -789,7 +788,7 @@ def lead(doctree: nodes.document) -> str:
 
 
 def buried(node: nodes.Element) -> bool:
-    """Return whether a node is not directly in a section.
+    """Return whether a node isn't directly in a section.
 
     :param node: The node, for example a paragraph.
     :return: Whether a node above it isn't one of `SECTIONS`.

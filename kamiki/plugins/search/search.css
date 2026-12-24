@@ -4,11 +4,11 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 20 December 2026
+Last updated on: 24 December 2026
 
 The search box and the search page. In the header the box is a round button
 that opens to a field on hover, on focus or on a click. It keeps its place in
-the row and opens over the buttons on its left. In the sidebar it is a field
+the row and opens over the buttons on its left. In the sidebar it's a field
 below the title, only where the header has no room for it. The icon shows when
 Font Awesome is ready. With no script the box goes, because the search of
 Sphinx needs one.

@@ -7,7 +7,7 @@ Created on: 14 December 2026
 Last updated on: 24 December 2026
 
 The line "Styled and extended with Kamiki." in the footer, with a link
-to the docs of Kamiki. It is off until a site turns it on::
+to the docs of Kamiki. It's off until a site turns it on::
 
     kamiki.conf.plugins.enabled = ["credit"]
 

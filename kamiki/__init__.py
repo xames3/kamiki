@@ -66,7 +66,7 @@ def setup(app: Sphinx) -> ExtensionMetadata:
 
     :param app: The Sphinx application.
     :return: The version, its `env_version` and the parallel flags.
-        The flags are false when a class of the site is not parallel
+        The flags are false when a class of the site isn't parallel
         safe.
     """
     templates.add_theme(app)

@@ -4,7 +4,7 @@ Kamiki Sitemap
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 17 December 2026
-Last updated on: 17 December 2026
+Last updated on: 24 December 2026
 
 `sitemap.xml` and `robots.txt` for search engines, written in the
 output folder after each build. The sitemap has the full address of
@@ -17,7 +17,7 @@ A site with no address turns the plugin off::
 
     kamiki.conf.plugins.disabled = ["sitemap"]
 
-A page with `noindex` or `none` in its robots is not in the sitemap. A
+A page with `noindex` or `none` in its robots isn't in the sitemap. A
 `robots.txt` of the site in `html_extra_path` stays, and Kamiki writes
 only the sitemap.
 """

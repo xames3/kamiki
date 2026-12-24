@@ -6,7 +6,7 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
 Last updated on: 24 December 2026
 
-A link that opens an email. The address comes after the text, or it is
+A link that opens an email. The address comes after the text, or it's
 the text. The subject comes after the text too::
 
     Send me an :email:`email <address: xa@mes3.dev>`.

@@ -86,7 +86,7 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     :param app: The Sphinx application.
     :param doctree: The page, just read.
     :raises KamikiError: For a field below the title, a field given
-        two times, an unknown field, a field of a plugin that is off,
+        two times, an unknown field, a field of a plugin that is off
         or a value that its contract refuses.
     """
     found = app.env.metadata[app.env.docname]

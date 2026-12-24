@@ -98,7 +98,7 @@ class Preview(Config):
 
     :cvar image: The picture of the card, a full address or a path
         from the root of the site. A path needs `html_baseurl`.
-    :cvar alt: The text of the picture for a reader who cannot see it.
+    :cvar alt: The text of the picture for a reader who can't see it.
         The alt of the site goes only with the picture of the site.
     :cvar type: The kind of the page, for example `article`.
     :cvar card: The size of the card on X. A card with no picture is

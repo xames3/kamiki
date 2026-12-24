@@ -50,7 +50,7 @@ def place(file: str, line: int) -> str:
     """Return the place of a value as a Python traceback shows it.
 
     :param file: The file that has the value.
-    :param line: The line of the value, or 0 if it is not known.
+    :param line: The line of the value, or 0 if it isn't known.
     :return: The place, for example `File "conf.py", line 12`.
     """
     return f'File "{file}"' + (f", line {line}" if line else "")
@@ -71,7 +71,7 @@ def below(file: str, line: int) -> Iterator[tuple[int, str]]:
     :param file: The file of the directive.
     :param line: The line of the directive.
     :return: The number and the text of each line below it, up to the
-        first blank line or a line that is not indented more.
+        first blank line or a line that isn't indented more.
     """
     head = linecache.getline(file, line)
     indent = len(head) - len(head.lstrip())
@@ -146,7 +146,7 @@ def either(names: list[t.Any], form: Form = repr) -> str:
 
 
 def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
-    """Return the message for a value that is not one of some values.
+    """Return the message for a value that isn't one of some values.
 
     :param names: The values that are correct, in the order of the
         list.
@@ -154,8 +154,8 @@ def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
     :param form: How each value is written, as in `listed`, defaults to
         `repr`.
     :return: The message, as `unknown` gives it, with the values in
-        their order, for example `expected either 'a' or 'b', got 'bb'
-        instead; did you mean 'b'?`.
+        their order, for example
+        `expected either 'a' or 'b', got 'c' instead`.
     """
     return unknown("a valid value", got, names, form, sort=False)
 
@@ -170,14 +170,14 @@ def unknown(
     *,
     sort: bool = True,
 ) -> str:
-    """Return the message for a name that a container does not have.
+    """Return the message for a name that a container doesn't have.
 
     Up to `SHOWN` names go in the expected part. For more names, the
     message names the kind, and the closest names follow when no name
     is near.
 
-    :param kind: What the container takes, for example `a valid
-        value`.
+    :param kind: What the container takes, for example
+        `a valid value`.
     :param got: The name that was given.
     :param names: The names of the container.
     :param form: How each name is written, as in `listed`, defaults to
@@ -189,8 +189,9 @@ def unknown(
         `suggestion`, defaults to `CUTOFF`.
     :param sort: Whether the names are sorted, defaults to `True`. A
         list of choices keeps the order of its declaration.
-    :return: For example `expected a valid value, got algn instead;
-        did you mean align?`.
+    :return: For example `expected a valid value, got algn instead`,
+        and after it the closest name, for example
+        `; did you mean align?`.
     """
     names = sorted(names) if sort else list(names)
     hint = suggestion(got, names, form, cutoff)
@@ -296,7 +297,7 @@ def install_handler() -> None:
 
     The new handler prints a `KamikiError` alone, in the form of a
     `SyntaxError`, without the Sphinx request to report a bug. It gives
-    all other errors to the handler of Sphinx. If this Sphinx does not
+    all other errors to the handler of Sphinx. If this Sphinx doesn't
     have the handler, a warning tells the user, and the errors print in
     the Sphinx form.
     """

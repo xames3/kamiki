@@ -12,12 +12,12 @@ declaration of the value::
     class Reading(Config):
         speed = Number(int, min=100, max=350, default=238)
 
-Each contract is a descriptor. It checks its own declaration when it
-is made, so a wrong declaration stops the build at class creation,
-with the file and the line of the declaration. `check` reads a value
-from Python (conf.py). `parse` reads a value from text (an rST option,
-the page metadata or a `-D`). Both give the value in one immutable
-form, or raise `TypeError` or `ValueError` with the reason.
+Each contract is a descriptor. It checks its own declaration when it's
+made, so a wrong declaration stops the build at class creation, with
+the file and the line of the declaration. `check` reads a value from
+Python (conf.py). `parse` reads a value from text (an rST option, the
+page metadata or a `-D`). Both give the value in one immutable form, or
+raise `TypeError` or `ValueError` with the reason.
 
 The class that owns the contract keeps each checked value in its
 instance. A contract gives its default only when the instance has no
@@ -199,8 +199,8 @@ class ItemError(ValueError):
 
     :param key: The key, as the site wrote it.
     :param message: What is wrong, or the error of a key of the value.
-    :param unknown: Whether the key itself is wrong, so the path does
-        not name it, defaults to `False`.
+    :param unknown: Whether the key itself is wrong, so the path
+        doesn't name it, defaults to `False`.
     """
 
     def __init__(
@@ -256,7 +256,7 @@ class Contract:
     :param environ: Whether an environment variable can set the value,
         defaults to `False`. Its name is the `-D` name in capitals, for
         example `KAMIKI_ICONS_KIT`.
-    :raises KamikiError: For a declaration that is not correct.
+    :raises KamikiError: For a declaration that isn't correct.
     """
 
     def __init__(
@@ -293,7 +293,9 @@ class Contract:
     def verify(self) -> None:
         """Check the declaration. A subclass adds its own rules.
 
-        :raises ValueError: For rules that are not correct together.
+        :raises TypeError: For a rule that needs a text form, on a
+            contract without one.
+        :raises ValueError: For rules that aren't correct together.
         """
         if self.required and self.default is not None:
             raise ValueError(
@@ -340,7 +342,7 @@ class Contract:
         """
         if name in RESERVED:
             raise KamikiError(
-                "expected a name that Kamiki does not reserve, got"
+                "expected a name that Kamiki doesn't reserve, got"
                 f" {name} instead",
                 *self.place,
             )
@@ -495,7 +497,7 @@ class Number(Contract):
         """Read digits, with a point for a float.
 
         A message shows the number as the site wrote it, so `5` stays
-        `5` and does not become `5.0`.
+        `5` and doesn't become `5.0`.
         """
         value = (text or "").strip()
         pattern = INTEGER if self.kind is int else DECIMAL
@@ -514,13 +516,13 @@ class Number(Contract):
         )
 
     def refusal(self, got: str, form: Form) -> str:
-        """Return the message for a value that is not a number.
+        """Return the message for a value that isn't a number.
 
         :param got: The value, as the message shows it.
         :param form: How the examples show.
         :return: The message, with examples from `min` and `max`, for
-            example `expected a whole number such as 16 or 64, got x
-            instead`.
+            example
+            `expected a whole number such as 16 or 64, got x instead`.
         """
         noun = "a whole number" if self.kind is int else "a number"
         found = [each for each in (self.min, self.max) if each is not None]
@@ -583,7 +585,7 @@ class Duration(Contract):
 
 
 class Text(Contract):
-    """Text that is not blank and has no control characters.
+    """Text that isn't blank and has no control characters.
 
     The spaces around the text go. `min` and `max` give the smallest
     and the largest length::
@@ -705,7 +707,7 @@ class Words(Contract):
 class Choice(Contract):
     """One word from a fixed list.
 
-    A word that is not in the list stops the build with the closest
+    A word that isn't in the list stops the build with the closest
     word::
 
         class Button(Config):
@@ -826,16 +828,16 @@ class List(Contract):
                 items.append(self.inner.override(each))
             except (TypeError, ValueError) as error:
                 raise ValueError(f"item {index}: {error}") from None
-        return self.check(items)
+        return self.check(items, str)
 
 
 class Mapping(Contract):
     """A dict, with free names or with fixed fields.
 
-    With two contracts, the site picks the names. Each name follows
-    the first contract and each value the second. With fields, the
-    site sets only the fields that the author lists. A field that the
-    site does not set gets its default::
+    With two contracts, the site picks the names. Each name follows the
+    first contract and each value the second. With fields, the site
+    sets only the fields that the author lists. A field that the site
+    doesn't set gets its default::
 
         class Colors(Config):
             names = Mapping(Name(), Color(), default={})
@@ -893,7 +895,7 @@ class Mapping(Contract):
     def check(
         self, value: t.Any, form: Form = repr
     ) -> types.MappingProxyType[str, t.Any]:
-        """Read the dict as a mapping that cannot change."""
+        """Read the dict as a mapping that can't change."""
         if not isinstance(value, dict | types.MappingProxyType):
             raise TypeError(f"expected a dict, got {form(value)} instead")
         if self.fields:
@@ -925,7 +927,7 @@ class Mapping(Contract):
 
         :param key: The key, for example from `-D name.key=value`.
         :return: The contract of its field, or of each value.
-        :raises ValueError: For a key that is not a field.
+        :raises ValueError: For a key that isn't a field.
         """
         if not self.fields:
             return self.pair[1]
@@ -936,7 +938,7 @@ class Mapping(Contract):
     def read_fields(
         self, value: t.Mapping[t.Any, t.Any], form: Form = repr
     ) -> dict[str, t.Any]:
-        """Read each field. A field that is not set gets its default.
+        """Read each field. A field that isn't set gets its default.
 
         A required field must be set when the dict has a field, so an
         empty dict is correct and gives each default.
@@ -945,8 +947,8 @@ class Mapping(Contract):
         :param form: How a value shows in a message, defaults to
             `repr`.
         :return: The value of each field.
-        :raises ValueError: For an unknown field, a value that is not
-            correct, or a required field that is not set.
+        :raises ValueError: For an unknown field, a value that isn't
+            correct or a required field that isn't set.
         """
         for name in value:
             if name not in self.fields:
@@ -972,7 +974,7 @@ class Mapping(Contract):
 class Url(Contract):
     """A full address, with a scheme from `schemes` and a host.
 
-    The address cannot have spaces, a backslash, `"`, `<` or `>`. A
+    The address can't have spaces, a backslash, `"`, `<` or `>`. A
     `mailto` address in `schemes` has an email address and no host.
     With `paths=True`, a path from the root of the site is correct
     too::
@@ -1074,7 +1076,7 @@ def is_path(address: str) -> bool:
 class Path(Contract):
     """The name of a file, below the folder of its kind.
 
-    The name cannot leave the folder, so it has no `..` part. With
+    The name can't leave the folder, so it has no `..` part. With
     `static=True`, the file must be in a folder of `html_static_path`::
 
         class Site(Config):
@@ -1098,7 +1100,7 @@ class Path(Contract):
         super().__init__(**keywords)
 
     def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the name, and find the file when it is static."""
+        """Read the name, and find the file when it's static."""
         if not isinstance(value, str) or not FILE.fullmatch(name := value):
             raise ValueError(
                 f"expected a file name such as {form('favicons/favicon.svg')},"
@@ -1155,8 +1157,8 @@ def date_pattern(form: str) -> re.Pattern[str]:
 
     :param form: The format, for example `%d %b %Y`.
     :return: The pattern, with a group for each directive.
-    :raises ValueError: For a directive that is not of a date, a
-        directive two times, or a format without a year, a month and a
+    :raises ValueError: For a directive that isn't of a date, a
+        directive two times or a format without a year, a month and a
         day.
     """
     pieces = []
@@ -1193,8 +1195,8 @@ def read_date(text: str, form: str) -> dt.date:
     :param text: The date, for example `02 Mar 2026`.
     :param form: The format, for example `%d %b %Y`.
     :return: The date.
-    :raises ValueError: For a text that does not follow the format, or
-        that is not a day of the calendar.
+    :raises ValueError: For a text that doesn't follow the format, or
+        that isn't a day of the calendar.
     """
     refusal = (
         f"expected a date such as {english(SAMPLE, form)}, got"
@@ -1263,7 +1265,8 @@ class Icon(Contract):
 
     An icon is a name, or a style and a name. A family can come before
     the style, and it takes only its own styles. Sizes, animations and
-    the Kamiki tones can come after the name, up to six words::
+    the Kamiki tones can come after the name. An icon has six words at
+    most::
 
         class Feedback(Config):
             icon = Icon(metadata=True)
@@ -1321,8 +1324,8 @@ class Icon(Contract):
         :param value: The icon, for the messages.
         :param form: How a value shows in a message.
         :return: The name and the words after it.
-        :raises ValueError: For a style that is not of the family, or
-            a name without a style or a family before it.
+        :raises ValueError: For a style that isn't of the family, or a
+            name without a style or a family before it.
         """
         first, *rest = parts
         if first in FAMILY_NAMES and rest and rest[0] in STYLE_NAMES:

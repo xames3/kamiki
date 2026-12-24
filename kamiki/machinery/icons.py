@@ -14,7 +14,7 @@ Pro icons in its `kamiki.conf.icons.style`::
 
 A site without a kit draws each icon from Font Awesome Free 7.3.1,
 which has three styles: brands, regular and solid. A Pro name that
-Free does not have uses its fallback, else the build stops::
+Free doesn't have uses its fallback, else the build stops::
 
     kamiki.conf.icons.fallbacks = {
         "sparkles": "fa-solid fa-wand-magic-sparkles",
@@ -47,8 +47,8 @@ Each page links the CSS of the kit, or Free from jsDelivr with its
 Subresource Integrity hash. `FREE` has the names that each style of
 Free draws, with their aliases, so the machinery checks an icon
 without the package. The names come from the npm package
-@fortawesome/fontawesome-free (MIT, see MIT-fontawesome.txt). `tox -e
-icons` reads the latest release and writes `FREE_VERSION`,
+@fortawesome/fontawesome-free (MIT, see MIT-fontawesome.txt).
+`tox -e icons` reads the latest release and writes `FREE_VERSION`,
 `FREE_INTEGRITY` and `FREE` again.
 """
 
@@ -865,7 +865,7 @@ class Icons(Config):
         """Check that each key of `names` is a part of an active class.
 
         :raises ItemError: For a key of a plugin that is off, an
-            unknown key, or no icon for a part that must have one.
+            unknown key or no icon for a part that must have one.
         """
         known = {
             f"{group}.{key}": cls
@@ -904,7 +904,7 @@ class Icons(Config):
     def drawn(self) -> None:
         """Check that the site can draw each icon of `names`.
 
-        :raises ItemError: For an icon that the site cannot draw.
+        :raises ItemError: For an icon that the site can't draw.
         """
         for key, icon in self.names.items():
             if icon == "":
@@ -919,7 +919,7 @@ class Icons(Config):
     def drawn_languages(self) -> None:
         """Check that the site can draw each icon of `languages`.
 
-        :raises ItemError: For an icon that the site cannot draw.
+        :raises ItemError: For an icon that the site can't draw.
         """
         for name, icon in self.languages.items():
             try:
@@ -966,7 +966,7 @@ class Icons(Config):
         :param _app: The Sphinx application.
         :param _config: The Sphinx configuration.
         :raises KamikiError: For a class whose icons a site without a
-            kit cannot draw.
+            kit can't draw.
         """
         for group, cls in groups.items():
             spec = cls.spec
@@ -1033,7 +1033,7 @@ class Icons(Config):
         """Return the classes of an icon, as the site can draw it.
 
         With a kit, an icon without a style gets the style of the site.
-        Without a kit, it is the Free icon in the nearest style, else
+        Without a kit, it's the Free icon in the nearest style, else
         its fallback in `kamiki.conf.icons.fallbacks`, else in `forms`.
         With `style = "solid"` and no kit::
 
@@ -1045,8 +1045,8 @@ class Icons(Config):
         :param forms: The Free icon of each Pro name, from the `free`
             of the class that draws the icon, defaults to `NONE`.
         :return: The classes of the icon.
-        :raises ValueError: For an icon that Free does not have and
-            that has no fallback, on a site without a kit.
+        :raises ValueError: For an icon that Free doesn't have and that
+            has no fallback, on a site without a kit.
         """
         families, style, name, extras = split(icon)
         style = style or self.default(families, name)
@@ -1076,11 +1076,12 @@ class Icons(Config):
 
         :param families: The families of the icon.
         :param name: The name of the icon without `fa-`.
-        :return: For no family or `fa-classic`, the style of the site,
-            or `brands` for a name that is only a brand. For a Pro+
-            pack, its one style, for example `regular` for `fa-jelly`.
-            Else nothing, because a short family as `fad` has its
-            style, and Font Awesome draws `fa-sharp` in `solid`.
+        :return: For no family, the style of the site, or `brands` for
+            a name that is only a brand. For `fa-classic`, the style of
+            the site. For a Pro+ pack, its one style, for example
+            `regular` for `fa-jelly`. Else nothing, because a short
+            family such as `fad` has its style, and Font Awesome draws
+            `fa-sharp` in `solid`.
         """
         style: str = self.style
         if not families:
@@ -1098,7 +1099,7 @@ def canonical(name: str) -> str:
 
     :param name: A name, for example `py3`.
     :return: The first name in Pygments, for example `python`, or the
-        same name for a language that Pygments does not have.
+        same name for a language that Pygments doesn't have.
     """
     try:
         return str(find_lexer_class_by_name(name.lower()).aliases[0])
@@ -1123,7 +1124,7 @@ def split(icon: str) -> tuple[list[str], str | None, str, list[str]]:
     :param icon: The icon, as `Icon` reads it, for example
         `fa-sharp fa-solid fa-plus fa-spin`.
     :return: The families (`fa-sharp`), the style without `fa-`
-        (`solid`) or nothing, the name without `fa-` (`plus`), and the
+        (`solid`) or nothing, the name without `fa-` (`plus`) and the
         sizes and animations (`fa-spin`).
     """
     parts = icon.split()
@@ -1183,7 +1184,7 @@ def only_brand(name: str) -> bool:
 
 
 def refusal(name: str, form: Form = repr) -> str:
-    """Return why Font Awesome Free cannot draw an icon.
+    """Return why Font Awesome Free can't draw an icon.
 
     :param name: The name of the icon without `fa-`.
     :param form: How a name shows in the message, defaults to `repr`.
@@ -1199,8 +1200,8 @@ def check_free(cls: type[Config]) -> None:
     """Check that a site without a kit can draw the icons of a class.
 
     :param cls: The class, which declares `icons` and `free`.
-    :raises KamikiError: For a value of `free` that Free does not draw,
-        or an icon that Free does not draw and that is not in `free`.
+    :raises KamikiError: For a value of `free` that Free doesn't draw,
+        or an icon that Free doesn't draw and that isn't in `free`.
     """
     spec = cls.spec
     for key, icon in spec.free.items():

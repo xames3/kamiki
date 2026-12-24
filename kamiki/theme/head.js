@@ -4,16 +4,16 @@ Kamiki Head
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 18 December 2026
+Last updated on: 24 December 2026
 
 The script of the theme in the head of each page. It runs before the first
-paint, before the head scripts of the plugins. It marks the page as scripted,
-so the CSS shows the parts that need a script, and on a page of mode system it
+paint, before the head scripts of the plugins. It marks the page as scripted, so
+the CSS shows the parts that need a script, and on a page of mode system it
 shows the colour mode that the reader keeps. It holds the page behind a gate
 until the entrance starts, and it lifts the gate after 2 s (5 s while a page
-transition hands the page over) when the entrance does not start. It gives
-each script one listener of the page for each event, and paint for a new colour
-mode, on window.Kamiki::
+transition hands the page over) when the entrance doesn't start. It gives each
+script one listener of the page for each event, and paint for a new colour mode,
+on window.Kamiki::
 
     const leave = Kamiki.onPage(document, 'pointerdown', close);
     leave();

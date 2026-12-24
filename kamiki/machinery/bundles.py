@@ -130,7 +130,7 @@ def collect() -> None:
 
     :raises KamikiError: For a `head.js` without `head_order`,
         `head_order` without a `head.js`, two plugins with one
-        `head_order`, a head script that closes its element, or two
+        `head_order`, a head script that closes its element or two
         plugins with a part of a place for one plugin.
     """
     orders = head_orders()
@@ -187,8 +187,8 @@ def head_orders() -> dict[str, tuple[int, type[Config]]]:
 
     :return: The order and the first class that sets it, by plugin.
     :raises KamikiError: For `head_order` on a class of the site, two
-        classes of one plugin that do not agree, or two plugins with
-        one `head_order`.
+        classes of one plugin that don't agree or two plugins with one
+        `head_order`.
     """
     found: dict[str, tuple[int, type[Config]]] = {}
     taken: dict[int, str] = {}
@@ -219,11 +219,11 @@ def head_orders() -> dict[str, tuple[int, type[Config]]]:
 
 
 def read(file: str) -> str:
-    """Return the text of a file of a plugin.
+    """Return the text of a file of the theme or of a plugin.
 
     :param file: The file.
     :return: The text, without the space at its end.
-    :raises KamikiError: For a file that is not UTF-8 text.
+    :raises KamikiError: For a file that isn't UTF-8 text.
     """
     try:
         with open(file, encoding="utf-8-sig") as f:
@@ -282,7 +282,7 @@ def join(app: Sphinx, _builder: Builder) -> None:
     :param app: The Sphinx application.
     :param _builder: The builder.
     :raises KamikiError: For CSS of a plugin that styles a block that
-        is not its own, or CSS of the theme that styles a block of a
+        isn't its own, or CSS of the theme that styles a block of a
         plugin.
     """
     folder = p.join(app.outdir, STATIC)
@@ -323,13 +323,13 @@ def blocks_of(plugin: str) -> set[str]:
 def check_blocks(plugin: str, file: str, text: str) -> None:
     """Check that CSS styles only the blocks of its owner.
 
-    A plugin can read a state of the page, a modifier of
-    `km-document`, but it cannot style `km-document` itself.
+    A plugin can read a state of the page, a modifier of `km-document`,
+    but it can't style `km-document` itself.
 
     :param plugin: The name of the plugin, or nothing for the theme.
     :param file: The CSS file.
     :param text: The text of the file.
-    :raises KamikiError: For a block that is not a block of the plugin,
+    :raises KamikiError: For a block that isn't a block of the plugin,
         or a block of a plugin in the theme, at its line.
     """
     own = blocks_of(plugin) if plugin else set()
@@ -396,7 +396,7 @@ def minified(text: str, name: str) -> str:
 
 @events.on("build-finished", html=True)
 def remove_basic_files(app: Sphinx, exception: Exception | None) -> None:
-    """Remove the files of the basic theme that Kamiki does not use.
+    """Remove the files of the basic theme that Kamiki doesn't use.
 
     :param app: The Sphinx application.
     :param exception: What stopped the build, or `None`.

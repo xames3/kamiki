@@ -4,10 +4,10 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 19 December 2026
+Last updated on: 24 December 2026
 
-The fold timer in the head of each page. When the script of the fold has not
-set up the fold 1 s after the load, the fold fails, and the page shows its full
+The fold timer in the head of each page. When the script of the fold hasn't set
+up the fold 1 s after the load, the fold fails, and the page shows its full
 text with no button.
 */
 

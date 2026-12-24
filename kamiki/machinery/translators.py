@@ -20,9 +20,9 @@ parts below it and Sphinx still write their HTML::
             node["classes"].append("km-lists")
 
 A part reads the values of its plugin from its Config class, for
-example `Lists.current.icons`. Each new name of a part starts
-with `km_`, so a later Sphinx cannot take it. One part can replace a
-method of Sphinx other than a visitor with no `super()`, for example
+example `Lists.current.icons`. Each new name of a part starts with
+`km_`, so a later Sphinx can't take it. One part can replace a method
+of Sphinx other than a visitor with no `super()`, for example
 `add_permalink_ref`.
 
 When the builder starts, the machinery makes one translator from the
@@ -65,7 +65,7 @@ class Part(t.NamedTuple):
     """The options object of a part, which its declaration gives.
 
     :param place: The file and the line of the class statement.
-    :param own: The names that the Sphinx translator does not have.
+    :param own: The names that the Sphinx translator doesn't have.
     :param replaces: The methods of Sphinx that it replaces with no
         `super()`.
     :param visits: Its `visit_` and `depart_` methods.
@@ -92,7 +92,7 @@ class Translator(base):
             parts, defaults to `False`. It gets no checks.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a visitor with no `super()`, or a new
-            name that does not start with `km_`.
+            name that doesn't start with `km_`.
         """
         super().__init_subclass__(**keywords)
         if joined:
@@ -112,7 +112,7 @@ def read(cls: type, place: tuple[str, int]) -> Part:
     :param place: The file and the line of its class statement.
     :return: Its options object.
     :raises KamikiError: For a visitor of Sphinx with no `super()`, or
-        a new name that does not start with `km_`.
+        a new name that doesn't start with `km_`.
     """
     own: list[str] = []
     replaces: list[str] = []
@@ -160,7 +160,7 @@ def join(app: Sphinx) -> None:
     """Put the active parts above the translator of the builder.
 
     :param app: The Sphinx application.
-    :raises KamikiError: For a part that the build cannot run.
+    :raises KamikiError: For a part that the build can't run.
     """
     found = active()
     if not found:
@@ -242,8 +242,8 @@ def check(app: Sphinx, found: list[type[Translator]]) -> None:
     :param app: The Sphinx application.
     :param found: The parts that join.
     :raises KamikiError: For a visitor that `app.add_node` hides, a
-        visitor of a node that does not exist, two parts with one new
-        name, or two parts that replace one method of Sphinx.
+        visitor of a node that doesn't exist, two parts with one new
+        name or two parts that replace one method of Sphinx.
     """
     registry = app.registry.translation_handlers
     handlers = registry.get(app.builder.name)
@@ -292,7 +292,7 @@ def once(
     expected: str,
     place: tuple[str, int],
 ) -> None:
-    """Refuse a name in two parts that are not in one chain.
+    """Refuse a name in two parts that aren't in one chain.
 
     :param seen: The first part with each name.
     :param name: The name, for example `km_mark`.

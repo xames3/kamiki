@@ -28,7 +28,7 @@ class is a value too::
     {{ kamiki.reading.minutes }}
 
 The template of a directive also reads `kamiki.directive.<name>`. The
-object cannot change, and an unknown name stops the build with the
+object can't change, and an unknown name stops the build with the
 closest name.
 
 A plugin adds a part to the head of each page with a template
@@ -38,7 +38,7 @@ of the preview plugin with `_templates/preview/head.html.jinja`.
 
 docutils changes each class name in rST into the form of an id, so
 `km-heading__above` becomes `km-heading-above`. The machinery keeps
-each Kamiki BEM name as it is written, in each `:class:` option, in
+each Kamiki BEM name as it's written, in each `:class:` option, in
 `.. rst-class::` and in `.. role::`::
 
     .. container:: km-text--lead
@@ -220,8 +220,8 @@ def classes(argument: str) -> list[str]:
     """Read the class names of rST, and keep each Kamiki BEM name.
 
     :param argument: The names, between spaces.
-    :return: Each Kamiki BEM name as it is written, and each other
-        name in the form of docutils.
+    :return: Each Kamiki BEM name as it's written, and each other name
+        in the form of docutils.
     :raises ValueError: For no names, as in docutils.
     """
     made = DOCUTILS_CLASSES(argument)
@@ -301,7 +301,7 @@ class BEM:
         """Return an element of the block, for example `bem.above`.
 
         :raises KamikiError: For an element of an element, which BEM
-            does not permit.
+            doesn't permit.
         """
         if name.startswith("_"):
             raise AttributeError(name)
@@ -333,7 +333,7 @@ class BEM:
 
 
 class Values(types.SimpleNamespace):
-    """The values of one group of `kamiki`. They cannot change.
+    """The values of one group of `kamiki`. They can't change.
 
     :param path: The path of the group, for example `kamiki.pager`.
     :param values: The values by name.
@@ -347,7 +347,7 @@ class Values(types.SimpleNamespace):
         vars(self)["_path"] = path
 
     def __getattr__(self, name: str) -> t.NoReturn:
-        """Stop the build for a name that is not a value.
+        """Stop the build for a name that isn't a value.
 
         :raises KamikiError: For an unknown name, with the closest
             name.
@@ -361,7 +361,7 @@ class Values(types.SimpleNamespace):
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
-        raise AttributeError(f"{self._path} cannot change")
+        raise AttributeError(f"{self._path} can't change")
 
 
 class Namespace:
@@ -447,7 +447,7 @@ class Namespace:
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
-        raise AttributeError(f"{NAME} cannot change")
+        raise AttributeError(f"{NAME} can't change")
 
 
 @events.on("html-page-context", priority=100, html=True)
@@ -713,7 +713,7 @@ class Markup(Config, abstract=True):
     Sphinx can keep a class of conf.py in its cache. When Sphinx
     writes the page, the template renders the node.
 
-    :cvar template: The template, when it is not the template of the
+    :cvar template: The template, when it isn't the template of the
         parent or of the convention.
     """
 
@@ -738,8 +738,8 @@ class Markup(Config, abstract=True):
         """Add the name, the options and the BEM block to the spec.
 
         :param keywords: What the parent class takes.
-        :raises KamikiError: For a name that rST cannot use, or a
-            docstring that does not list each option.
+        :raises KamikiError: For a name that rST can't use, or a
+            docstring that doesn't list each option.
         """
         super().__init_subclass__(**keywords)
         if "spec" not in vars(cls):
@@ -832,7 +832,7 @@ def documented(cls: type[Markup]) -> None:
     :param cls: The class. A class without a docstring uses the
         docstring of its parent.
     :raises KamikiError: When the first `Options::` list of the
-        docstring does not list each option, and only them.
+        docstring doesn't list each option, and only them.
     """
     text = next((base.__doc__ for base in cls.__mro__ if base.__doc__), "")
     block = text.partition("Options::")[2].split("::\n", 1)[0]
@@ -872,8 +872,8 @@ def described(found: object, kind: str) -> str:
 
     :param found: The directive or the role that has the name.
     :param kind: `directive` or `role`.
-    :return: For example `a built-in role` or `a directive of
-        kamiki_repository`.
+    :return: For example `a built-in role` or
+        `a directive of kamiki_repository`.
     """
     module = getattr(found, "__module__", None) or ""
     if module.startswith(("docutils.", "sphinx.")) and not module.startswith(
@@ -1097,12 +1097,12 @@ def restated(
         figure: :align: expected either left, center or right, got
         centre instead; did you mean center?
 
-    :param message: The message, for example `Unknown directive type
-        "byline".`
+    :param message: The message, for example
+        `Unknown directive type "byline".`
     :param source: The file of the message.
     :param doctree: The page.
     :return: The message on one line and its line. A message that
-        Kamiki does not know keeps the words of docutils.
+        Kamiki doesn't know keeps the words of docutils.
     """
     line = message.get("line") or 0
     text = " ".join(message.children[0].astext().split())
@@ -1215,7 +1215,7 @@ def unknown_markup(kind: str, name: str) -> str:
 
 
 def options_of(name: str, doctree: nodes.document) -> dict[str, t.Any]:
-    """Return the options of a directive, or none when it is unknown.
+    """Return the options of a directive, or none when it's unknown.
 
     :param name: The name of the directive, as the page writes it.
     :param doctree: The page.
@@ -1245,8 +1245,8 @@ def refused(converter: t.Any, got: str, why: str) -> str:
     :param converter: The function of docutils that reads the option.
     :param got: The value, as rST wrote it.
     :param why: The words of docutils.
-    :return: For example `expected a length such as 300px or 50%, got
-        wide instead`.
+    :return: For example
+        `expected a length such as 300px or 50%, got wide instead`.
     """
     if found := CHOICES.search(why):
         values = QUOTED.findall(found["values"])
@@ -1281,11 +1281,11 @@ def encoding(got: str) -> str:
 
 
 def not_options(source: str, line: int) -> tuple[str, int] | None:
-    """Return the first line among the options that is not an option.
+    """Return the first line among the options that isn't an option.
 
     :param source: The file of the directive.
     :param line: The line of the directive.
-    :return: The text and the line, or `None` when it is not found.
+    :return: The text and the line, or `None` when it isn't found.
     """
     indent = None
     for number, text in below(source, line):

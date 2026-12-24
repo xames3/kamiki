@@ -15,16 +15,16 @@ A plugin is a package of Kamiki classes that names itself in the
 Each installed plugin loads, unless the site turns it off with
 `kamiki.conf.plugins.disabled`. A plugin whose classes declare
 `load = False` starts off, and `kamiki.conf.plugins.enabled` turns it
-on. A disabled plugin from outside Kamiki does not import, so a site
+on. A disabled plugin from outside Kamiki doesn't import, so a site
 can turn off a plugin that fails at import. Each other plugin imports,
 because `load` is on its classes. A disabled built-in plugin imports
-too, so an error for one of its names says that it is off. Only an
+too, so an error for one of its names says that it's off. Only an
 active plugin loads: its classes get their config values, their
 instances and their handlers, and Sphinx gets it as an extension with
 a `setup` that the machinery makes.
 
-A class that is not in a plugin, in conf.py or in a module that conf.py
-imports, is part of the site. It always loads.
+A class that isn't in a plugin, for example a class in conf.py or in a
+module that conf.py imports, is part of the site. It always loads.
 
 A plugin names the files that it writes in the output folder, and
 puts `mark` at the top of each one::
@@ -119,7 +119,7 @@ def env_version(version: str) -> int:
     :param version: The version, for example `1.2.3`.
     :return: The number `major * 1_000_000 + minor * 1_000 + patch`.
         It changes with each release, so Sphinx reads each page again.
-    :raises KamikiError: For a version that does not start with a
+    :raises KamikiError: For a version that doesn't start with a
         number.
     """
     if not (found := VERSION.match(version)):
@@ -174,7 +174,7 @@ def load(app: Sphinx) -> bool:
     :return: Whether the classes of the site and of the machinery are
         parallel safe.
     :raises KamikiError: For a wrong name in a list, a plugin that
-        fails at import, or classes that do not agree on `load`.
+        fails at import or classes that don't agree on `load`.
     """
     enabled, disabled = listed(app, "enabled"), listed(app, "disabled")
     installed = {
@@ -336,8 +336,8 @@ def off(name: str) -> str:
     """Return how a site turns a plugin off.
 
     :param name: The name of the plugin, for example `sitemap`.
-    :return: The text, for example `turn it off with
-        kamiki.conf.plugins.disabled = ['sitemap']`.
+    :return: The text, for example
+        `turn it off with kamiki.conf.plugins.disabled = ['sitemap']`.
     """
     return f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
 
@@ -346,9 +346,8 @@ def mark(group: str) -> str:
     """Return the mark at the top of each file that a plugin writes.
 
     :param group: The group of a class of the active plugin.
-    :return: The text, without the comment signs of the file, for
-        example `Written by Kamiki; turn it off with
-        kamiki.conf.plugins.disabled = ['sitemap']`.
+    :return: `MARK` and the text of `off`, without the comment signs of
+        the file.
     """
     return f"{MARK}; {off(plugin_names[group])}"
 
@@ -358,7 +357,7 @@ def marked(path: str) -> bool:
 
     :param path: The path of the file.
     :return: Whether its first `SEEN` bytes have `MARK`. A file that
-        is not there gives `False`.
+        isn't there gives `False`.
     """
     try:
         with open(path, "rb") as f:
@@ -440,8 +439,8 @@ def agreed(owners: dict[str, str | None]) -> dict[str, bool]:
 
     :param owners: The plugin of each group, or `None` for the site.
     :return: The `load` of each plugin by name.
-    :raises KamikiError: For two classes of one plugin that do not
-        agree on `load`, or `load = False` on a class of the site.
+    :raises KamikiError: For two classes of one plugin that don't agree
+        on `load`, or `load = False` on a class of the site.
     """
     loads: dict[str, type[Config]] = {}
     for group, plugin in owners.items():
@@ -483,7 +482,7 @@ def refuse_subclass(
     :param cls: The last class of a group of the plugin.
     :param plugin: The plugin, which is off.
     :param installed: The entry points of the plugins by name.
-    :raises KamikiError: For a class in the chain that is not in the
+    :raises KamikiError: For a class in the chain that isn't in the
         plugin.
     """
     bases = chain(cls)
@@ -503,7 +502,7 @@ def start(app: Sphinx, classes: list[type[Config]]) -> None:
     :param app: The Sphinx application.
     :param classes: The classes that load. `read_conf` gives each
         instance its values later, at `config-inited`. The instance of
-        a directive is the instance of the site, so it is made without
+        a directive is the instance of the site, so it's made without
         the parts of a use.
     """
     for cls in classes:

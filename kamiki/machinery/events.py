@@ -4,7 +4,7 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 10 December 2026
+Last updated on: 24 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
@@ -77,18 +77,20 @@ def on[F: Callable[..., t.Any]](
 
         class Sitemap(Config):
             @on("build-finished", html=True)
-            def write(self, app, exc): ...
+            def write(self, app, exception): ...
 
     :param event: The Sphinx event, for example `doctree-read`.
-    :param priority: The priority. A lower number runs first.
+    :param priority: The priority, defaults to `500`. A lower number
+        runs first.
     :param html: Whether it runs for the html and dirhtml builders
-        only.
+        only, defaults to `False`.
     :return: The decorator, which gives back the same function.
     :raises KamikiError: For `html` on `config-inited`, and for a
         function outside `kamiki.machinery` that is not a method.
     """
 
     def declare(function: F) -> F:
+        """Record the function as a handler, and give it back."""
         if html and event == "config-inited":
             raise KamikiError(
                 "expected html=True on an event after 'config-inited', got"
@@ -110,14 +112,23 @@ def on[F: Callable[..., t.Any]](
 
 
 def place_of(function: t.Any) -> tuple[str, int] | tuple[()]:
-    """Return the file and the first line of a function, if known."""
+    """Return the file and the first line of a function, if known.
+
+    :param function: The function or the method.
+    :return: The file and the line, or nothing for an object with no
+        code.
+    """
     if code := getattr(function, "__code__", None):
         return code.co_filename, code.co_firstlineno
     return ()
 
 
 def is_method(function: Callable[..., t.Any]) -> bool:
-    """Return whether a function is the method of a class."""
+    """Return whether a function is the method of a class.
+
+    :param function: The function.
+    :return: Whether the body of a class declares it.
+    """
     owner = function.__qualname__.rpartition(".")[0]
     return bool(owner) and not owner.endswith("<locals>")
 
@@ -131,6 +142,7 @@ def gate(callback: Callable[..., t.Any]) -> Callable[..., t.Any]:
 
     @functools.wraps(callback)
     def gated(app: Sphinx, *args: t.Any) -> t.Any:
+        """Run the callback when the builder writes web pages."""
         if app.builder.name in PAGES:
             return callback(app, *args)
         return None

@@ -10,23 +10,25 @@ Last updated on: 24 December 2026
 values as contracts, and its event handlers and its rules between
 values as methods::
 
-    class Feedback(Config):
-        url = Text(metadata=True)
+    class Search(Config):
+        hide = Switch(default=False, metadata=True)
 
         @on("html-page-context", html=True)
-        def add(self, app, pagename, template, context, doctree): ...
+        def results(self, app, pagename, template, context, doctree):
+            if pagename == "search":
+                return "search/page.html.jinja"
 
 At class creation the machinery reads the class one time and makes
 its `spec`, the options object that all other code reads. The class
-name gives the group, so `Feedback` gives `kamiki.conf.feedback`. A
+name gives the group, so `Search` gives `kamiki.conf.search`. A
 subclass replaces its parent and keeps the group of the parent. Two
 subclasses of one parent stop the build. `classes` has the last class
 of each group. At setup, the loader puts the classes that load in
 `groups`, which all other code reads.
 
-A value with `metadata=True` is also a field of each page, so `url`
-above gives `:km-feedback-url:`. `self.url` is the value of the site
-and `self.page(pagename).url` is the value of one page.
+A value with `metadata=True` is also a field of each page, so `hide`
+above gives `:km-search-hide:`. `self.hide` is the value of the site
+and `self.page(pagename).hide` is the value of one page.
 """
 
 import difflib
@@ -87,7 +89,8 @@ class Attribute:
 
     :param contract: The contract of the value.
     :param own_group: Whether a class that sets the attribute in its
-        body gets its own group. Then its parent stays.
+        body gets its own group, defaults to `False`. Then its parent
+        stays.
     """
 
     def __init__(self, contract: Contract, *, own_group: bool = False) -> None:
@@ -191,13 +194,16 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     values are wrong::
 
         class Icons(Config):
-            style = Choice("solid", "light", default="solid")
-            kit = Text()
+            style = Choice(*STYLES, default="regular")
+            kit = Kit(environ=True)
 
             @rule("style", "kit")
-            def light_needs_kit(self):
-                if self.style == "light" and not self.kit:
-                    return "expected a kit, got none instead"
+            def pro(self):
+                if self.style in PRO and not self.kit:
+                    return (
+                        f"expected a kit for {self.style!r}, got"
+                        " none instead; set kamiki.conf.icons.kit"
+                    )
 
     The error points to the line of the first named value that the
     site set. A rule about one key of a dict raises
@@ -211,6 +217,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     """
 
     def declare(function: F) -> F:
+        """Record the function as a rule, and give it back."""
         if not names:
             raise KamikiError(
                 "expected @rule with the names of the values that the rule"
@@ -300,9 +307,10 @@ class Config:
         `:km-nav-tagline-hide:`.
 
         :param abstract: Whether the class is only a base of other
-            classes. It gets no spec and no group. Its subclasses get
-            its values and its handlers.
-        :param within: The group that holds the group of the class.
+            classes, defaults to `False`. It gets no spec and no group.
+            Its subclasses get its values and its handlers.
+        :param within: The group that holds the group of the class,
+            defaults to `None`.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a declaration that is not correct, or
             `load = False` on a class of the machinery, or a group
@@ -369,15 +377,15 @@ class Config:
     def page(self, pagename: str) -> types.SimpleNamespace:
         """Return the values of the group for one page.
 
-        A handler reads the values of the page that Sphinx writes::
+        A handler reads the values of the page that Sphinx reads::
 
-            @on("html-page-context", html=True)
-            def add(self, app, pagename, template, context, doctree):
-                page = self.page(pagename)
-                if page.show:
-                    context["feedback_url"] = page.url
+            @on("doctree-read", priority=320)
+            def keep(self, app, doctree):
+                page = self.page(app.env.docname)
+                if page.hide:
+                    return
 
-        :param pagename: The page, for example `guide/intro`.
+        :param pagename: The page, for example `docs/slowtorch/tensor`.
         :return: Each value: the field of the page, else the value of
             the site, else the default.
         """
@@ -390,7 +398,10 @@ class Config:
 
 
 def origin() -> tuple[str, int]:
-    """Return the file and the line of the class statement."""
+    """Return the file and the line of the class statement.
+
+    :return: The path of the file and the number of the line.
+    """
     frame = sys._getframe(1)
     while frame.f_back and frame.f_code.co_name == "__init_subclass__":
         frame = frame.f_back
@@ -398,7 +409,11 @@ def origin() -> tuple[str, int]:
 
 
 def parent_of(cls: type) -> type[Config] | None:
-    """Return the nearest parent that has a spec, if there is one."""
+    """Return the nearest parent that has a spec, if there is one.
+
+    :param cls: The class.
+    :return: The parent, or `None` when no parent has a spec.
+    """
     for base in cls.__mro__[1:]:
         if issubclass(base, Config) and "spec" in vars(base):
             return base
@@ -500,6 +515,7 @@ def reserved(cls: type) -> frozenset[str]:
 
     :param cls: The class. A role also has the names of its text,
         `text` and `rawtext`.
+    :return: The names that Kamiki reserves on the class.
     """
     if getattr(cls, "_inline", False):
         return RESERVED | RESERVED_ON_ROLES
@@ -512,7 +528,7 @@ def page_of[C: Config](
     """Return an instance of a class for one page.
 
     :param cls: The class of an active group.
-    :param pagename: The page, for example `guide/intro`.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
     :param doctree: The page, or `None` for a page without a doctree,
         for example the search page.
     :return: The instance, with the drawn icons of the site, the values
@@ -529,7 +545,11 @@ def page_of[C: Config](
 
 
 def forks(cls: type) -> bool:
-    """Return whether a class sets an attribute that gives a group."""
+    """Return whether a class sets an attribute that gives a group.
+
+    :param cls: The class.
+    :return: Whether its body sets one, for example `directive`.
+    """
     return any(
         attribute.own_group and name in vars(cls)
         for name, attribute in declared(cls).items()
@@ -846,7 +866,7 @@ def path(cls: type) -> str:
 
     :param cls: The class. Sphinx runs conf.py without a module name,
         so a class from conf.py has only its name.
-    :return: The path, for example `kamiki_quiz.Quiz`.
+    :return: The path, for example `kamiki_repository.Repository`.
     """
     if cls.__module__ == "builtins":
         return cls.__qualname__
@@ -858,6 +878,11 @@ class Entry(t.NamedTuple):
 
     A dict also keeps each key with its value at that time and its
     line, so `|=` on a later line gives the new keys that line.
+
+    :param value: The value, as conf.py set it.
+    :param file: The file that set the value.
+    :param line: The line of the assignment.
+    :param keys: Each key of a dict, with its value and its line.
     """
 
     value: t.Any
@@ -961,10 +986,10 @@ class Conf:
 
         import kamiki
 
-        kamiki.conf.plugins.enabled = ["page_transitions"]
-        kamiki.conf.byline.icon_style = "duotone"
-        kamiki.conf.release.version_fmt = "v%Y.%m.%d"
-        kamiki.conf.code_explain.run = True
+        kamiki.conf.plugins.enabled = ["credit", "scrolltop"]
+        kamiki.conf.dates.format = "%d %B %Y"
+        kamiki.conf.motion.speed = 1.5
+        kamiki.conf.pager.kind = "pagination"
     """
 
     __slots__ = ()
@@ -1131,7 +1156,14 @@ def variable(group: str, name: str) -> str:
 
 
 class Source(t.NamedTuple):
-    """Where a site set one value, for an error."""
+    """Where a site set one value, for an error.
+
+    :param where: The value as the error names it, for example
+        `kamiki.conf.icons.style`.
+    :param place: The file and the line, or nothing for a `-D` or an
+        environment variable.
+    :param keys: The line of each key of a dict.
+    """
 
     where: str
     place: tuple[str, int] | tuple[()]
@@ -1352,6 +1384,9 @@ def disabled_fix() -> str:
 
     Their classes do not import, so their names are not known. An error
     for an unknown name adds the fix, or nothing when there are none.
+
+    :return: For example `; remove 'repository' from
+        kamiki.conf.plugins.disabled`, or nothing.
     """
     if not disabled:
         return ""
@@ -1372,7 +1407,7 @@ def resolve(
     A `-D` uses the flat name. A switch takes 0 or 1, a list takes
     values between commas and a Mapping takes one key at a time::
 
-        -D kamiki_code_explain_run=0
+        -D kamiki_motion_sidebar=0
         -D kamiki_plugins_disabled=feedback,sitemap
         -D "kamiki_site_license.name=CC BY 4.0"
 
@@ -1426,14 +1461,24 @@ def resolve(
 
 
 def read(contract: Contract, value: t.Any) -> t.Any:
-    """Read a `-D` value: text from the command line, else Python."""
+    """Read a `-D` value: text from the command line, else Python.
+
+    :param contract: The contract of the value.
+    :param value: The value of the `-D`.
+    :return: The checked value.
+    """
     if isinstance(value, str):
         return contract.override(value)
     return contract.check(value)
 
 
 def line_of(file: str, name: str) -> int:
-    """Return the line where a file sets a name, or 0."""
+    """Return the line where a file sets a name, or 0.
+
+    :param file: The path of the file.
+    :param name: The name, for example `html_baseurl`.
+    :return: The line, or 0 when the file doesn't set the name.
+    """
     pattern = re.compile(rf"\s*{re.escape(name)}\s*[:=]")
     for number, text in enumerate(linecache.getlines(file), 1):
         if pattern.match(text):
@@ -1442,7 +1487,12 @@ def line_of(file: str, name: str) -> int:
 
 
 def plain(value: t.Any) -> t.Any:
-    """Return a value that Sphinx can keep in its pickled cache."""
+    """Return a value that Sphinx can keep in its pickled cache.
+
+    :param value: The checked value.
+    :return: The value, with a dict in place of each mapping that
+        can't change.
+    """
     if isinstance(value, types.MappingProxyType):
         return {key: plain(each) for key, each in value.items()}
     if isinstance(value, tuple):

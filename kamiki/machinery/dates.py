@@ -4,7 +4,7 @@ Kamiki Dates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The day of the last change of each page. It is the field of the page,
 else the day of its last commit in git, else `SOURCE_DATE_EPOCH`, else
@@ -154,7 +154,7 @@ class Dates(Config):
     def day(self, pagename: str) -> dt.date | None:
         """Return the day of the last change of a page.
 
-        :param pagename: The page, for example `guide/intro`.
+        :param pagename: The page, for example `docs/slowtorch/tensor`.
         :return: The day, or `None` for a page that Sphinx makes, for
             example the search page.
         """

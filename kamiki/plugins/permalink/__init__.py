@@ -4,7 +4,7 @@ Kamiki Permalink
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The link of each heading, caption and table, with no pilcrow. The
 title of a page has none. A click on the link, or on the text of its
@@ -32,8 +32,8 @@ PILCROW: t.Final[frozenset[str]] = frozenset(("", "\u00b6"))
 class Permalink(Config):
     """The link of each heading.
 
-    :cvar copy: Copy the address of the part on a click, else lead to
-        it.
+    :cvar copy: Whether a click copies the address of the part. Else it
+        leads to the part.
     """
 
     copy = Switch(default=True)

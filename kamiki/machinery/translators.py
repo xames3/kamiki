@@ -4,26 +4,23 @@ Kamiki Translators
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 `Translator` is the base of each part that a plugin adds to the HTML
 writer. A part declares the methods of the Sphinx translator that it
 changes. Each `visit_` and `depart_` method calls `super()`, so the
 parts below it and Sphinx still write their HTML::
 
-    class CodeExplainBlocks(Translator):
-        km_blocks: int = 0
+    class ListTicks(Translator):
+        def visit_bullet_list(self, node):
+            self.km_mark(node)
+            super().visit_bullet_list(node)
 
-        def visit_literal_block(self, node):
-            self.km_blocks += 1
-            self.body.append(self.km_step())
-            super().visit_literal_block(node)
-
-        def km_step(self):
-            return f"<span>{self.km_blocks}</span>"
+        def km_mark(self, node):
+            node["classes"].append("km-lists")
 
 A part reads the values of its plugin from its Config class, for
-example `CodeExplain.current.numbers`. Each new name of a part starts
+example `Lists.current.icons`. Each new name of a part starts
 with `km_`, so a later Sphinx cannot take it. One part can replace a
 method of Sphinx other than a visitor with no `super()`, for example
 `add_permalink_ref`.
@@ -92,7 +89,7 @@ class Translator(base):
         """Check the part and record it.
 
         :param joined: Whether the machinery makes the class from the
-            parts. It gets no checks.
+            parts, defaults to `False`. It gets no checks.
         :param keywords: What the parent class takes.
         :raises KamikiError: For a visitor with no `super()`, or a new
             name that does not start with `km_`.
@@ -147,7 +144,11 @@ def read(cls: type, place: tuple[str, int]) -> Part:
 
 
 def calls_super(value: object) -> bool:
-    """Return whether a method calls `super()`."""
+    """Return whether a method calls `super()`.
+
+    :param value: The method.
+    :return: Whether its code calls `super()`.
+    """
     code = getattr(value, "__code__", None)
     return code is not None and (
         "super" in code.co_names and "__class__" in code.co_freevars
@@ -223,7 +224,12 @@ def active() -> list[type[Translator]]:
 def owner(
     cls: type, installed: dict[str, importlib.metadata.EntryPoint]
 ) -> str | None:
-    """Return the plugin of the first part in the chain of a part."""
+    """Return the plugin of the first part in the chain of a part.
+
+    :param cls: The part.
+    :param installed: The entry points of the plugins by name.
+    :return: The name of the plugin, or `None` for a part of no plugin.
+    """
     for each in reversed(cls.__mro__):
         if each in parts and (plugin := plugins.plugin_of(each, installed)):
             return plugin
@@ -289,7 +295,7 @@ def once(
     """Refuse a name in two parts that are not in one chain.
 
     :param seen: The first part with each name.
-    :param name: The name, for example `km_step`.
+    :param name: The name, for example `km_mark`.
     :param cls: The part that has it.
     :param expected: What the error expects.
     :param place: The place of the class statement of the part.
@@ -305,7 +311,10 @@ def once(
 
 
 def node_names() -> frozenset[str]:
-    """Return the name of each node class that is imported."""
+    """Return the name of each node class that is imported.
+
+    :return: The names, for example `literal_block`.
+    """
     found: set[str] = set()
     todo: list[type] = [nodes.Node]
     while todo:

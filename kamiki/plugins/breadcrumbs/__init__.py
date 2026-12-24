@@ -29,8 +29,8 @@ from kamiki.machinery.contracts import Switch
 class Breadcrumbs(Config):
     """The trail of each page in the line above its title.
 
-    :cvar hide: Hide the trail on each page, or on one page with
-        `:km-breadcrumbs-hide:`.
+    :cvar hide: Whether the trail is hidden on each page, or on one
+        page with `:km-breadcrumbs-hide:`.
     """
 
     hide = Switch(default=False, metadata=True)

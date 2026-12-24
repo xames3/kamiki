@@ -4,7 +4,7 @@ Kamiki Heading
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The texts around a section title. A small text stands above the title
 and a grey text below it. The directive comes directly after the title,
@@ -62,6 +62,7 @@ class Heading(Directive):
     def run(self) -> list[nodes.Node]:
         """Give the node of the texts, and what docutils tells of them.
 
+        :return: The node, then the messages.
         :raises KamikiError: For a use that is not directly after a
             section title, or that has no text.
         """
@@ -136,7 +137,7 @@ class HeadingTexts(Translator):
         """Write the text below a title, and close the group.
 
         :param node: The texts of the title.
-        :raises SkipNode: Always, as the texts are complete.
+        :raises nodes.SkipNode: Always, as the texts are complete.
         """
         self.km_write_text(node, "below")
         self.body.append("</hgroup>\n")
@@ -156,6 +157,7 @@ class HeadingTexts(Translator):
         """Return the texts of a title, if it has them.
 
         :param node: The title.
+        :return: The node of the texts, or `None`.
         """
         return next(
             (each for each in node.parent if isinstance(each, km_heading)),

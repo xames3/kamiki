@@ -63,7 +63,12 @@ class Email(Role):
     subject = Text(max=SUBJECT_LENGTH)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
-        """Give the link, where the text can be the address."""
+        """Give the link, where the text can be the address.
+
+        :return: The link, and no messages.
+        :raises KamikiError: For a text that isn't an address, when the
+            use gives none.
+        """
         if not self.address:
             self.address = self.check("address", self.text)
         link = nodes.reference(
@@ -81,7 +86,11 @@ class Email(Role):
 
     @on("doctree-read")
     def title(self, _app: Sphinx, doctree: nodes.document) -> None:
-        """Give the title of the page to each email with no subject."""
+        """Give the title of the page to each email with no subject.
+
+        :param _app: The Sphinx application.
+        :param doctree: The page, just read.
+        """
         title = doctree.next_node(nodes.title)
         for link in doctree.findall(nodes.reference):
             if link.attributes.pop(UNTITLED, False) and title:

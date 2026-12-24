@@ -4,7 +4,7 @@ Kamiki Preview
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -93,6 +93,9 @@ class Locale(Text):
 class Preview(Config):
     """The card of each page in a link preview.
 
+    A page of the type `article` also gives the day of its last change
+    as `article:modified_time`.
+
     :cvar image: The picture of the card, a full address or a path
         from the root of the site. A path needs `html_baseurl`.
     :cvar alt: The text of the picture for a reader who cannot see it.
@@ -103,9 +106,6 @@ class Preview(Config):
     :cvar locale: The language and the region, for example `en_GB`.
     :cvar site: The name of the site, else the site title.
     :cvar twitter: The handle of the site on X, for example `@xames3`.
-
-    A page of the type `article` also gives the day of its last change
-    as `article:modified_time`.
     """
 
     image = Url(paths=True, metadata=True)

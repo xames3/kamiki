@@ -59,7 +59,10 @@ FORMS: t.Final[str] = (
 
 
 class Name(Text):
-    """The name of a colour, in lower case."""
+    """The name of a colour, in lower case.
+
+    :param keywords: The rules of `Text`, other than `max`.
+    """
 
     def __init__(self, **keywords: t.Any) -> None:
         """Take a name of 64 characters at most."""

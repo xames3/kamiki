@@ -134,6 +134,8 @@ class Host(Text):
 
     A host is only itself, with no wildcard, so a site lists each
     subdomain.
+
+    :param keywords: The rules of `Text`, other than `max`.
     """
 
     def __init__(self, **keywords: t.Any) -> None:
@@ -516,7 +518,10 @@ class Tree(Config, abstract=True):
         return sorted(env.found_docs)
 
     def _groups(self) -> tuple[toctree.Link, ...]:
-        """Return each toctree as one group of links for the page."""
+        """Return each toctree as one group of links for the page.
+
+        :return: The groups, with addresses from the page.
+        """
         builder = t.cast("StandaloneHTMLBuilder", self._app.builder)
         return toctree.sections(self._entries, self.pagename, builder)
 
@@ -716,7 +721,7 @@ class Page(Config):
     def hidden(self, pagename: str) -> bool:
         """Return whether a page is not for search engines.
 
-        :param pagename: The page, for example `guide/intro`.
+        :param pagename: The page, for example `docs/slowtorch/tensor`.
         :return: Whether its robots have `noindex` or `none`.
         """
         found = self._app.env.metadata.get(pagename, {})
@@ -743,7 +748,11 @@ def elsewhere(url: str, own: frozenset[str]) -> bool:
 
 
 def tidy(text: str) -> str:
-    """Return a text with each run of spaces as one space."""
+    """Return a text with each run of spaces as one space.
+
+    :param text: The text.
+    :return: The text on one line, with no spaces around it.
+    """
     return " ".join(text.split())
 
 
@@ -780,7 +789,11 @@ def lead(doctree: nodes.document) -> str:
 
 
 def buried(node: nodes.Element) -> bool:
-    """Return whether a node is not directly in a section."""
+    """Return whether a node is not directly in a section.
+
+    :param node: The node, for example a paragraph.
+    :return: Whether a node above it isn't one of `SECTIONS`.
+    """
     parent = node.parent
     while parent is not None:
         if not isinstance(parent, SECTIONS):

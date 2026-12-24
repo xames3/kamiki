@@ -4,7 +4,7 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 20 December 2026
+Last updated on: 24 December 2026
 
 The search box in the header and in the sidebar, Cmd/Ctrl+K and the
 search page. The box sends its words to the search page, where the
@@ -39,8 +39,8 @@ if t.TYPE_CHECKING:
 class Search(Config):
     """The search box, Cmd/Ctrl+K and the search page.
 
-    :cvar hide: Hide the search box and Cmd/Ctrl+K on each page, or
-        on one page with `:km-search-hide:`.
+    :cvar hide: Whether the search box and Cmd/Ctrl+K are off on each
+        page, or on one page with `:km-search-hide:`.
     """
 
     hide = Switch(default=False, metadata=True)

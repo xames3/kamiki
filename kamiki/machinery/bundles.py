@@ -12,9 +12,9 @@ into one `_static/kamiki.css`, and their JS into one
 of the plugins by the name of the plugin. A plugin keeps its files
 next to its module, with the name of the plugin::
 
-    kamiki_code_explain/__init__.py
-    kamiki_code_explain/code_explain.css
-    kamiki_code_explain/code_explain.js
+    kamiki_repository/__init__.py
+    kamiki_repository/repository.css
+    kamiki_repository/repository.js
 
 The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
 block of each of its directives and roles. It can also read a state of
@@ -32,8 +32,8 @@ The CSS of the theme styles no block of a plugin. `font.css` and
 A file `head.js` goes in the head of each page, at the place that
 `head_order` gives::
 
-    class CodeExplain(Directive):
-        head_order = 40
+    class More(Config):
+        head_order = 20
 
 Templates read the head scripts as `kamiki.head`. A template next to
 the module with the name of a place goes in that place of each page:
@@ -308,9 +308,9 @@ def join(app: Sphinx, _builder: Builder) -> None:
 def blocks_of(plugin: str) -> set[str]:
     """Return the BEM blocks of a plugin, without `km-`.
 
-    :param plugin: The name of the plugin, for example `code_explain`.
+    :param plugin: The name of the plugin, for example `glyph`.
     :return: The block of the plugin name and the block of each of its
-        directives and roles, for example `code-explain`.
+        directives and roles, for example `glyph` and `fa-icon`.
     """
     return {plugin.replace("_", "-")} | {
         cls.spec.bem.block

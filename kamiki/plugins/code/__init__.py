@@ -4,7 +4,7 @@ Kamiki Code
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
 The copy button of a code block and the language icon of its caption. A
 site turns each one off, or changes the icon of a language::
@@ -38,8 +38,8 @@ END: t.Final[str] = "</div>\n</div>\n"
 class Code(Config):
     """The parts of a code block.
 
-    :cvar copy: Show the button that copies the code.
-    :cvar language: Show the icon of the language in the caption.
+    :cvar copy: Whether a code block has the button that copies it.
+    :cvar language: Whether a caption has the icon of the language.
     """
 
     copy = Switch(default=True)
@@ -55,7 +55,7 @@ class CodeParts(Translator):
         """Write a code block with its copy button.
 
         :param node: The code block.
-        :raises SkipNode: When Sphinx wrote the full block.
+        :raises nodes.SkipNode: When Sphinx wrote the full block.
         """
         try:
             super().visit_literal_block(node)
@@ -93,7 +93,10 @@ class CodeParts(Translator):
         )
 
     def km_button(self) -> str:
-        """Return the copy button, with an icon for each state."""
+        """Return the copy button, with an icon for each state.
+
+        :return: The markup of the button.
+        """
         drawn = vars(Code.current.icons)
         icons = "".join(
             f'<i class="{drawn[state]} km-code__mark km-code__mark--{state}"'

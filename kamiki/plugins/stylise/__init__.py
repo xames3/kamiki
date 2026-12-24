@@ -58,7 +58,10 @@ LARGEST: t.Final[dict[str, int]] = {"rem": 4, "em": 4, "%": 400, "px": 64}
 
 
 class Style(Text):
-    """CSS that styles only text, for example `color: red`."""
+    """CSS that styles only text, for example `color: red`.
+
+    :param keywords: The rules of `Text`, other than `max`.
+    """
 
     def __init__(self, **keywords: t.Any) -> None:
         """Take a style of 200 characters at most."""
@@ -91,6 +94,7 @@ def declared(part: str) -> str:
     """Return one declaration of a style, with `;` at its end.
 
     :param part: The declaration, for example `color: red`.
+    :return: The declaration, for example `color: red;`.
     :raises ValueError: For a declaration that does not style text.
     """
     found = DECLARATION.fullmatch(part)

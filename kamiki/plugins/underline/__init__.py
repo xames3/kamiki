@@ -6,8 +6,8 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
 Last updated on: 24 December 2026
 
-A pencil line below some text. The colour, the width and the
-wobble come after the text::
+A pencil line below some text. The colour, the width and the wobble
+come after the text::
 
     This is :underline:`notable` content.
     This is :underline:`critical <color: red; width: 3>` content.

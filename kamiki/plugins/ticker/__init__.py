@@ -1,5 +1,5 @@
 """\
-Kamiki Ticker Role
+Kamiki Ticker
 ==================
 
 Author: Akshay Mestry <xa@mes3.dev>

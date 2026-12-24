@@ -4,13 +4,14 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
-reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo,
-sidebar, images, eyebrow, strip, pager, footer and reveal. A site and a plugin
-read the tokens in their own CSS::
+gate, reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo,
+sidebar, anchors, text, tones, links, images, contents, lists, quotes, eyebrow,
+strip, pager, footer, reveal and page to page. A site and a plugin read the
+tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -261,7 +262,10 @@ is light. Keep the two blocks the same.
 /*
 Motion. Each time is a calc() of --km-motion-speed. The speed is 1, so 2 is two
 times as quick and 0.5 is half as quick. A reader who asks for less motion gets
-short or no transitions.
+short or no transitions, and a site with kamiki.conf.motion.reduce gets the
+same times. CSS can't join a media query and a selector, so these times are
+here two times. A part that a site turns off takes the times of its reduced
+form. Hover is the one exception: its colours change at once.
 */
 :root {
     --km-motion-speed: 1;
@@ -326,11 +330,6 @@ short or no transitions.
     }
 }
 
-/*
-A site with kamiki.conf.motion.reduce gets the same times as a reader who asks
-for less motion. CSS cannot join a media query and a selector, so the times are
-here two times.
-*/
 :root[data-km-motion="reduce"] {
     --km-motion-press: 150ms;
     --km-motion-surface: 0.01ms;
@@ -349,10 +348,6 @@ here two times.
     --km-motion-shrink: 1;
 }
 
-/*
-A part that a site turns off takes the times of its reduced form. Hover is the
-one exception: its colours change at once.
-*/
 :root[data-km-reduced~="sidebar"] {
     --km-motion-sidebar: 0.01ms;
 }
@@ -369,10 +364,10 @@ one exception: its colours change at once.
 }
 
 /*
-The gate. Until the entrance starts, the head script holds the page: no
-transition runs and the parts of the page stay hidden. A page that a link of
-the site opened keeps its header and footer, which do not change. With less
-motion, or with the entrance off, the parts show at once.
+Gate. Until the entrance starts, the head script holds the page: no transition
+runs and the parts of the page stay hidden. A page that a link of the site
+opened keeps its header and footer, which don't change. With less motion, or
+with the entrance off, the parts show at once.
 */
 .km-document--no-transitions *,
 .km-document--no-transitions *::before,
@@ -396,7 +391,10 @@ motion, or with the entrance off, the parts show at once.
     }
 }
 
-/* Reset. */
+/*
+Reset. Each browser starts from the same plain styles. They're in a layer, so
+each rule outside it overrides them.
+*/
 @layer km-reset {
     *,
     :where([class*="km-"], [class*="fa-"])::after,
@@ -890,7 +888,8 @@ script shows it with Kamiki.flashTooltip(element, message) for
 
 /*
 Fade. A part that scrolls fades at each edge with more to see. A part gets it
-with Kamiki.fade(element, axis) in its script.
+with Kamiki.fade(element, axis) in its script. A part with the focus has no
+fade, as the mask would hide the focus ring, which is outside the part.
 */
 @property --km-fade-start {
     syntax: "<length>";
@@ -950,7 +949,6 @@ with Kamiki.fade(element, axis) in its script.
         );
 }
 
-/* The mask would hide the focus ring, which is outside the part. */
 .km-fade:focus-visible {
     mask-image: none;
 }
@@ -995,7 +993,9 @@ Code. A code block scrolls in its box, and the edge with more to see fades to
 the background of the box, not to the page. The caption is a bar above the
 code. The colours of the code are in code.css. The script gives a block with a
 highlighted line its --km-code-width, so the line goes on to the end. In the
-entrance of the page a block has no scroll box, as Safari does not blur one.
+entrance of the page a block has no scroll box, as Safari doesn't blur one.
+With html_codeblock_linenos_style = "table", a block is a table with a column
+for the numbers.
 */
 pre {
     margin-top: var(--km-space-6);
@@ -1076,7 +1076,6 @@ li .highlight pre {
     }
 }
 
-/* The table that html_codeblock_linenos_style = "table" gives a block. */
 .highlighttable {
     margin: var(--km-space-6) 0 0;
 
@@ -1373,9 +1372,10 @@ value of the root, so the page transition draws the same one.
 }
 
 /*
-The top nav shows from 960 px, when the script runs and each section fits on
-one row. Else the sidebar holds the nav. A section opens its dropdown on
-hover, on a click and with the arrow keys.
+Nav. The nav at the top shows from 960 px, when the script runs and each
+section fits on one row. Else the sidebar holds the nav. The bar shows only the
+words of a page title. A section opens its dropdown on hover, on a click and
+with the arrow keys.
 */
 .km-header__nav {
     position: relative;
@@ -1437,7 +1437,6 @@ hover, on a click and with the arrow keys.
     color: hsl(var(--km-color-nav-fg-current));
 }
 
-/* The bar shows only the words of a page title. */
 .km-header__trigger > [aria-hidden]:not(.km-header__arrow) {
     display: none;
 }
@@ -1581,9 +1580,9 @@ hover, on a click and with the arrow keys.
 }
 
 /*
-A pair of logos shows the image of the colour mode: in mode system, the image
-of the scheme of the device. The script inverts one logo of a single colour
-that would not show on the page: black in dark, white in light.
+Logo. A pair of logos shows the image of the colour mode: in mode system, the
+image of the scheme of the device. The script inverts one logo of a single
+colour that wouldn't show on the page: black in dark, white in light.
 */
 .km-logo {
     height: var(--km-logo-size, 2rem);
@@ -1614,10 +1613,10 @@ that would not show on the page: black in dark, white in light.
 }
 
 /*
-The sidebar holds the nav of the site and the sidebar buttons. From 768 px it
+Sidebar. It holds the nav of the site and the sidebar buttons. From 768 px it
 is a column at the side of the page when the page has no top nav or no script.
-Else it is a drawer behind the menu button, above a backdrop, and a finger or
-a pointer pulls it shut. With no script, the menu link opens the drawer as the
+Else it is a drawer behind the menu button, above a backdrop, and a finger or a
+pointer pulls it shut. With no script, the menu link opens the drawer as the
 target of the page.
 */
 .km-document:not(.km-document--scripted) button.km-header__menu {
@@ -2088,7 +2087,7 @@ selector ends in its tag or class, so a browser finds the rule quickly.
     }
 }
 
-/* A tone colours an icon or a paragraph. */
+/* Tones. A tone colours an icon or a paragraph. */
 .km-tone--red {
     color: hsl(var(--km-color-tone-red));
 }
@@ -2106,9 +2105,9 @@ selector ends in its tag or class, so a browser finds the rule quickly.
 }
 
 /*
-Links of the text and of the footer. A thin line is below the link, and a
-full line covers it from left to right on hover and with the focus. A link
-with code has the line of the code.
+Links. A link of the text or of the footer has a thin line below it, and a full
+line covers it from left to right on hover and with the focus. A link with code
+has the line of the code.
 */
 .km-footer__text a,
 :where(
@@ -2240,7 +2239,7 @@ km-wide, both are as wide as the header from 1024 px.
     }
 }
 
-/* The table of contents of a page, and a toctree in the page. */
+/* Contents. The table of contents of a page and a toctree in the page. */
 .contents,
 .toctree-wrapper {
     font-size: var(--km-font-size-down-1);
@@ -2281,7 +2280,7 @@ km-wide, both are as wide as the header from 1024 px.
 }
 
 /*
-Plain bullets and numbers, for a list that no plugin marks. The lists of a
+Lists. A list that no plugin marks has plain bullets or numbers. The lists of a
 table of contents and of a toctree have none.
 */
 .km-page :is(ul, ol):where(
@@ -2325,13 +2324,13 @@ table of contents and of a toctree have none.
     }
 }
 
-/* A plain indent, for a block quote that no plugin marks. */
+/* Quotes. A block quote that no plugin marks has a plain indent. */
 .km-page blockquote:where(:not([class*="km-"])) {
     margin: var(--km-space-6) 0 var(--km-space-6) var(--km-space-6);
 }
 
 /*
-The eyebrow is one line above the title of a page: the day of the last change,
+Eyebrow. It's one line above the title of a page: the day of the last change,
 the section and the trail. The first item keeps its full text. On a phone the
 line shows only the day and the page above, else the section.
 */
@@ -2367,11 +2366,13 @@ line shows only the day and the page above, else the section.
 }
 
 /*
-The strip is a row of cards that scrolls across and stops at each card. It
-shows its cards and a quarter of the next card: two and a quarter from 768 px,
-one and a quarter below. The script opens it at the card in
-data-km-strip-start and turns its arrows on and off; a strip whose cards all
-fit hides them. With no script it starts at its first card and has no arrows.
+Strip. A row of cards scrolls across and stops at each card. It shows its cards
+and a quarter of the next card: two and a quarter from 768 px, one and a
+quarter below. The script opens it at the card in data-km-strip-start and turns
+its arrows on and off; a strip whose cards all fit hides them. With no script
+it starts at its first card and has no arrows. While the cards come in, the
+track has room for their blur. The room takes no space on the page and no
+click, and the script cuts each card at the strip.
 */
 .km-strip {
     --km-strip-gap: var(--km-space-4);
@@ -2402,10 +2403,6 @@ fit hides them. With no script it starts at its first card and has no arrows.
     }
 }
 
-/*
-While the cards come in, the track has room for their blur. The room takes no
-space on the page and no click, and the script cuts each card at the strip.
-*/
 .km-strip--entering .km-strip__track {
     --km-strip-room: calc(var(--km-focus-blur) * 2);
     padding: var(--km-strip-room);
@@ -2466,7 +2463,7 @@ space on the page and no click, and the script cuts each card at the strip.
 }
 
 /*
-The pager leads from a page to other pages: a strip of cards, or the previous
+Pager. It leads from a page to other pages: a strip of cards, or the previous
 and the next arrows. Both kinds take one height, so the end of each page of a
 site looks the same. The title row is as tall as the full text of the title
 (1.2109375, the ascent and the descent of Inter), and the strip arrows are as
@@ -2630,10 +2627,10 @@ and when it leaves, so its edges stay soft.
 }
 
 /*
-The footer ends each page with the copyright and the licence of the site. A
-link in it draws its line from left to right on hover. On a site of mode
-system it holds the mode switch, which needs the script. While the mode
-changes, no colour moves on its own.
+Footer. It ends each page with the copyright and the licence of the site. A
+link in it draws its line from left to right on hover. On a site of mode system
+it holds the mode switch, which needs the script. While the mode changes, no
+colour moves on its own.
 */
 .km-document--recoloring *,
 .km-document--recoloring *::before,
@@ -2741,9 +2738,10 @@ changes, no colour moves on its own.
 }
 
 /*
-A new colour mode spreads from the mode switch: the old page stays on top and a
-hole with a soft edge grows in it (the script sets its size and its place), so
-the new page shows through. With reduced motion the colours fade instead.
+Reveal. A new colour mode spreads from the mode switch: the old page stays on
+top and a hole with a soft edge grows in it (the script sets its size and its
+place), so the new page shows through. With reduced motion the colours fade
+instead.
 
 WebKit leaves a backdrop-filter out of the pictures of the two pages. There an
 empty layer (km-header-blur) blurs the pages below the header, and the content
@@ -2765,16 +2763,16 @@ goes past the box of the header, so the padding makes room for it.
 
 /*
 Page to page. The old page stays on screen until its content has gone out of
-focus, then the new page plays its own entrance. The header does not move: its
-fade with the blur and its content are two layers above the parts. The
-script names each part in view and gives it its delay, so the parts leave one by
-one, from the bottom to the top (km-document--rising), with no blur after a
-click on the logo (km-document--homing). Then an open dropdown or
-the sidebar closes, after --km-leave-end. A part stays below what covers it: the
-fade of a fold (km-cover) and the backdrop of the sidebar are layers above it,
-and the backdrop blurs the pages itself. After a click on a pager card, the
-parts leave from the top and the card goes last. A new colour mode
-(km-document--revealing) keeps its own circle.
+focus, then the new page plays its own entrance. The header doesn't move: its
+fade with the blur and its content are two layers above the parts. The script
+names each part in view and gives it its delay, so the parts leave one by one,
+from the bottom to the top (km-document--rising), with no blur after a click on
+the logo (km-document--homing). Then an open dropdown or the sidebar closes,
+after --km-leave-end. A part stays below what covers it: the fade of a fold
+(km-cover) and the backdrop of the sidebar are layers above it, and the
+backdrop blurs the pages itself. After a click on a pager card, the parts leave
+from the top and the card goes last. A new colour mode (km-document--revealing)
+keeps its own circle.
 */
 @keyframes km-nav-fade {
     to {

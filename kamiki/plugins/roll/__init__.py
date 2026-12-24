@@ -1,5 +1,5 @@
 """\
-Kamiki Roll Role
+Kamiki Roll
 ================
 
 Author: Akshay Mestry <xa@mes3.dev>

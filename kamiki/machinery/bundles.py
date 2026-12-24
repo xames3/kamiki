@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -28,6 +28,7 @@ The CSS of the theme styles no block of a plugin. `font.css` and
 `code.css` of the theme are their own files, minified and linked before
 `kamiki.css`. A site replaces one with a file of the same name in
 `html_static_path`.
+
 A file `head.js` goes in the head of each page, at the place that
 `head_order` gives::
 

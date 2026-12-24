@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -574,6 +574,7 @@ class Sidebar(Buttons, Tree):
     It is a column at the side of the page from 768 px when the page
     has no top nav or no JavaScript, else a drawer behind the menu
     button.
+
     A site removes it from some pages with `html_sidebars`::
 
         html_sidebars = {"changelogs/*": []}

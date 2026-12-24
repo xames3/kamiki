@@ -8,8 +8,7 @@ Last updated on: 24 December 2026
 
 Phrases that change behind a band of light. The band is a gradient in the
 letters, and sweep.js moves it. In light mode, the colours of the band are
-darker,
-so each one is easy to read.
+darker, so each one is easy to read.
 */
 
 :root {
@@ -65,7 +64,6 @@ so each one is easy to read.
 
 .km-sweep__old {
     --km-sweep-angle: 110deg;
-
     inset: 0 auto auto 0;
 }
 

@@ -1,0 +1,56 @@
+/*
+Kamiki Ticker
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+A number that counts up. ticker.js puts a wheel of digits in the place of each
+digit, and gives the text back at the end. On paper, the number is there from
+the start.
+*/
+
+:root {
+    --km-motion-ticker: calc(2500ms / var(--km-motion-speed));
+}
+
+.km-ticker {
+    display: inline-block;
+    font-variant-numeric: tabular-nums;
+}
+
+.km-ticker__wheels {
+    display: inline-flex;
+    vertical-align: bottom;
+    user-select: none;
+}
+
+.km-ticker__digit {
+    display: block;
+    height: 1lh;
+    overflow: hidden;
+}
+
+.km-ticker__reel,
+.km-ticker__cell {
+    display: block;
+}
+
+.km-ticker__cell {
+    height: 1lh;
+    text-align: center;
+}
+
+@media print {
+    .km-ticker__wheels {
+        display: none;
+    }
+
+    .km-ticker > :first-child {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
+    }
+}

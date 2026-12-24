@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-21 21:28-0600\n"
+"POT-Creation-Date: 2026-12-24 14:57-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -74,6 +74,10 @@ msgid "Search every page on this site."
 msgstr ""
 
 msgid "Submit search"
+msgstr ""
+
+#, python-format
+msgid "%(words)s and %(last)s"
 msgstr ""
 
 msgid "Last updated on"

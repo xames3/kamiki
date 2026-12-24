@@ -141,6 +141,7 @@ EMAIL: t.Final[re.Pattern[str]] = re.compile(
 FILE: t.Final[re.Pattern[str]] = re.compile(
     r"(?!(?:.*/)?\.\.(?:/|$))[\w.+-][\w./+-]*"
 )
+TIME: t.Final[re.Pattern[str]] = re.compile(r"([0-9]+(?:\.[0-9]+)?)(ms|s)")
 DATE_FORMAT: t.Final[str] = "%d %b %Y"
 DIRECTIVE: t.Final[re.Pattern[str]] = re.compile(r"%(-?.)")
 DATE_PARTS: t.Final[dict[str, str]] = {
@@ -520,6 +521,57 @@ class Number(Contract):
         )
 
 
+class Duration(Contract):
+    """A time with its unit, such as `1s` or `500ms`.
+
+    `min` and `max` are in seconds, and the value is in milliseconds::
+
+        class Ticker(Role):
+            duration = Duration(min=0.1, max=5)
+
+        :ticker:`2025 <duration: 1s>`
+
+    :param min: The shortest time, in seconds.
+    :param max: The longest time, in seconds.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, *, min: float, max: float, **keywords: t.Any) -> None:
+        """Keep the range of the time."""
+        self.min = min
+        self.max = max
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check the range."""
+        if not 0 <= self.min <= self.max:
+            raise ValueError(
+                f"expected min from 0 to max, got min={self.min}"
+                f" max={self.max} instead"
+            )
+        super().verify()
+
+    def check(self, value: t.Any, form: Form = repr) -> int:
+        """Read the time in milliseconds."""
+        found = TIME.fullmatch(value.strip()) if type(value) is str else None
+        if not found:
+            raise ValueError(
+                f"expected a time such as 1s or 500ms, got {form(value)}"
+                " instead"
+            )
+        time = float(found[1]) * (1 if found[2] == "ms" else 1000)
+        if not self.min * 1000 <= time <= self.max * 1000:
+            raise ValueError(
+                f"expected {self.min:g}s to {self.max:g}s, got"
+                f" {form(value)} instead"
+            )
+        return round(time)
+
+    def parse(self, text: str | None) -> int:
+        """Read the time in milliseconds."""
+        return self.check(text or "none", str)
+
+
 class Text(Contract):
     """Text that is not blank and has no control characters.
 
@@ -592,6 +644,46 @@ class Text(Contract):
     def parse(self, text: str | None) -> str:
         """Read the text."""
         return self.check(text or "", str)
+
+
+class Words(Contract):
+    """Two or more words or phrases, with `|` between them.
+
+    The value is a tuple. `max` gives the largest length of one word::
+
+        class Roll(Role):
+            text = Words(max=45)
+
+        :roll:`understand|learn|rebuild`
+
+    :param max: The largest number of characters of one word.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, *, max: int = TEXT_LENGTH, **keywords: t.Any) -> None:
+        """Keep the contract of one word."""
+        self.each = Text(max=max)
+        super().__init__(**keywords)
+
+    def check(self, value: t.Any, form: Form = repr) -> tuple[str, ...]:
+        """Read the words as a tuple."""
+        if not isinstance(value, list | tuple) or len(value) < 2:
+            got = "|".join(value) if isinstance(value, list | tuple) else value
+            raise ValueError(
+                "expected 2 or more words with | between them, got"
+                f" {form(got)} instead"
+            )
+        words: list[str] = []
+        for index, word in enumerate(value, 1):
+            try:
+                words.append(self.each.check(word, form))
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"word {index}: {error}") from None
+        return tuple(" ".join(word.split()) for word in words)
+
+    def parse(self, text: str | None) -> tuple[str, ...]:
+        """Read the words between each `|`."""
+        return self.check((text or "").split("|"), str)
 
 
 class Choice(Contract):

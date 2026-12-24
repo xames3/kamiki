@@ -1,0 +1,17 @@
+{#
+Kamiki Roll
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+The first word. roll.js rolls the next words into its place.
+-#}
+<span class="{{ [kamiki.role.bem, kamiki.role.classes]|km_classes }}"
+      data-km-words="{{ kamiki.role.text|join('|') }}"
+      {%- if kamiki.role.interval is not none %} data-km-interval="{{ kamiki.role.interval }}"{% endif %}
+      {%- if kamiki.role.duration is not none %} data-km-duration="{{ kamiki.role.duration }}"{% endif %}
+      {%- if kamiki.role.stagger is not none %} data-km-stagger="{{ kamiki.role.stagger }}"{% endif %}>
+    {{- kamiki.role.plain -}}
+</span>

@@ -1,0 +1,14 @@
+{#
+Kamiki Ticker
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+A number, which ticker.js counts up.
+-#}
+<span class="{{ [kamiki.role.bem, kamiki.role.classes]|km_classes }}"
+      {%- if kamiki.role.duration is not none %} data-km-duration="{{ kamiki.role.duration }}"{% endif %}>
+    {{- kamiki.role.plain -}}
+</span>

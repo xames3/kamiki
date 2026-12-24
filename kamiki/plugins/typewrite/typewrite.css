@@ -1,0 +1,40 @@
+/*
+Kamiki Typewrite
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+Words that are typed. typewrite.js adds the cursor, which blinks when no letter
+is typed.
+*/
+
+:root {
+    --km-typewrite-hold: 2000ms;
+    --km-typewrite-rest: 1000ms;
+    --km-typewrite-blink: 1060ms;
+    --km-motion-typewrite-key: calc(120ms / var(--km-motion-speed));
+    --km-motion-typewrite-delete: calc(80ms / var(--km-motion-speed));
+}
+
+.km-typewrite__cursor {
+    display: inline-block;
+    width: 2px;
+    height: 1.15em;
+    margin-bottom: 0.15rem;
+    margin-left: 2px;
+    vertical-align: middle;
+    background-color: currentcolor;
+    animation: km-typewrite-blink var(--km-typewrite-blink) step-end infinite;
+}
+
+.km-typewrite__cursor--typing {
+    animation: none;
+}
+
+@keyframes km-typewrite-blink {
+    50% {
+        opacity: 0;
+    }
+}

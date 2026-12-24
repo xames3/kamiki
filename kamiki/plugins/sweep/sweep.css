@@ -1,0 +1,74 @@
+/*
+Kamiki Sweep
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+Phrases that change behind a band of light. The band is a gradient in the
+letters, and sweep.js moves it. In light mode, the colours of the band are
+darker,
+so each one is easy to read.
+*/
+
+:root {
+    --km-sweep-hold: 5500ms;
+    --km-motion-sweep: calc(1900ms / var(--km-motion-speed));
+    --km-sweep-colors: #0af 41.22%, #e1e1fe 45.71%, #ffcb5c 50.2%,
+        #f40 54.68%, #f384ff 59.17%;
+}
+
+:root[data-km-mode="light"] {
+    --km-sweep-colors: #0077b8 41.22%, #6a5bd6 45.71%, #b06a00 50.2%,
+        #d63a00 54.68%, #b03bbd 59.17%;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] {
+        --km-sweep-colors: #0077b8 41.22%, #6a5bd6 45.71%, #b06a00 50.2%,
+            #d63a00 54.68%, #b03bbd 59.17%;
+    }
+}
+
+.km-sweep {
+    display: contents;
+}
+
+.km-sweep__stage {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: clip;
+}
+
+.km-sweep__old,
+.km-sweep__new {
+    display: block;
+    padding-block: 0.1em;
+    margin-block: -0.1em;
+    color: inherit;
+    -webkit-text-fill-color: transparent;
+    background-image:
+        linear-gradient(
+            var(--km-sweep-angle),
+            transparent 5.33%,
+            transparent 32.81%,
+            var(--km-sweep-colors),
+            currentcolor 65.16%,
+            currentcolor 95.07%
+        );
+    background-clip: text;
+    background-position: 100% 0;
+    background-size: 400% 100%;
+}
+
+.km-sweep__old {
+    --km-sweep-angle: 110deg;
+
+    inset: 0 auto auto 0;
+}
+
+.km-sweep__new {
+    --km-sweep-angle: -70deg;
+}

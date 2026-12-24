@@ -1,0 +1,57 @@
+/*
+Kamiki Roll
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+Words that roll into each other. roll.js puts each letter in a slot while a word
+changes, and gives the text back at the end.
+*/
+
+:root {
+    --km-roll-hold: 4000ms;
+    --km-motion-roll: calc(500ms / var(--km-motion-speed));
+    --km-motion-roll-step: calc(100ms / var(--km-motion-speed));
+    --km-motion-roll-gap: calc(200ms / var(--km-motion-speed));
+}
+
+.km-roll {
+    display: contents;
+}
+
+.km-roll__stage {
+    position: relative;
+    user-select: none;
+}
+
+.km-roll__ghost {
+    color: transparent;
+    text-shadow: none;
+}
+
+.km-roll__slot {
+    position: absolute;
+    top: 0;
+    height: var(--km-roll-edge);
+    margin-left: var(--km-roll-drift, 0);
+    perspective: 10000px;
+}
+
+.km-roll__face {
+    position: absolute;
+    top: 0;
+    height: var(--km-roll-edge);
+    line-height: var(--km-roll-edge);
+    white-space: pre;
+    backface-visibility: hidden;
+}
+
+.km-roll__face--old {
+    transform-origin: 50% 25%;
+}
+
+.km-roll__face--new {
+    transform-origin: 50% 100%;
+}

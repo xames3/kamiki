@@ -77,6 +77,10 @@ msgstr ""
 msgid "Submit search"
 msgstr ""
 
+#, python-format
+msgid "%(words)s and %(last)s"
+msgstr ""
+
 msgid "Last updated on"
 msgstr ""
 

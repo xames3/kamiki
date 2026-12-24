@@ -41,6 +41,23 @@ metadata, else conf.py, else the default. The template of the role,
 `underline/underline.html.jinja`, reads the text of the role as
 `kamiki.role.text` and each value as `kamiki.role.<name>`.
 
+The text can have a contract too. The template then reads the checked
+value, and `kamiki.role.plain` is what a link, the search and a page
+with no script show: the text, or the first of its words. A role that
+shows other words gives its own `plain`::
+
+    class Roll(Role):
+        '''The roll role.
+
+        Options::
+
+            - `class`: More classes.
+        '''
+
+        text = Words(max=45)
+
+    :roll:`understand|learn|rebuild`
+
 One value can also come from the name of the role, with `domain=True`.
 Its contract checks the name after the first `:`::
 
@@ -84,7 +101,10 @@ from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Spec
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
+from kamiki.machinery.config import parent_of
+from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.contracts import Words
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import unknown
 
@@ -129,10 +149,16 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             than one value with `inline=True` or `domain=True`.
         """
         own = vars(cls).get("options")
+        text = vars(cls).get("text")
+        if isinstance(text, Contract):
+            del cls.text
         super().__init_subclass__(**keywords)
         if "spec" not in vars(cls):
             return
         spec = cls.spec
+        parent = parent_of(cls)
+        if not isinstance(text, Contract):
+            text = parent.spec.text if parent else None
         if own is not None:
             raise KamikiError(
                 f"{cls.__name__}: expected the options as contracts, got"
@@ -157,6 +183,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             **{
                 **vars(spec),
                 **single,
+                "text": text,
             }
         )
         cls.options = templates.Options(
@@ -226,15 +253,19 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                 given[spec.options[option]] = checked
         if self._after:
             given[spec.domain] = self.check(spec.domain, self._after)
-        if spec.inline or spec.options:
-            if found := VALUE.search(text):
-                text = text[: found.start()]
-                given |= self.settings(found[1])
-            elif OPENED.search(text):
-                self.fail(
-                    "expected > at the end of the settings, got"
-                    f" {utils.unescape(text)} instead"
-                )
+        if found := VALUE.search(text):
+            text = text[: found.start()]
+            given |= self.settings(found[1])
+        elif OPENED.search(text):
+            self.fail(
+                "expected > at the end of the settings, got"
+                f" {utils.unescape(text)} instead"
+            )
+        if isinstance(spec.text, Words) and "\x00|" in text:
+            self.fail(
+                "expected words with no | in them, got"
+                f" {utils.unescape(text, restore_backslashes=True)} instead"
+            )
         vars(self).update(given)
         self.text = utils.unescape(text).strip()
         self._given = given
@@ -262,6 +293,11 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             two times.
         """
         inline, known = self.spec.inline, self.spec.options
+        if not (inline or known):
+            self.fail(
+                "expected no settings between < and >, got"
+                f" {utils.unescape(text)} instead"
+            )
         if not text.strip(" \n;"):
             what = inline or "a name and a value"
             self.fail(f"expected {what} between < and >, got none instead")
@@ -297,6 +333,12 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                 return f"; did you mean {option}: {text}?"
         return ""
 
+    @property
+    def plain(self) -> str:
+        """Return what a link, the search and a still page show."""
+        text: t.Any = self.text
+        return text[0] if isinstance(text, tuple) else str(text)
+
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
         """Give the node of the use, which the template renders later.
 
@@ -313,11 +355,17 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             self.fail(f"expected {inline} between < and >, got none instead")
         if not self.text:
             self.fail("expected some text, got none instead")
+        if self.spec.text:
+            try:
+                self.text = self.spec.text.parse(self.text)
+            except (TypeError, ValueError) as error:
+                self.fail(str(error))
+        plain = self.plain
         node = templates.km_role(
             self.rawtext,
-            self.text,
+            plain,
             km_name=self.spec.name,
-            km_parts={"text": self.text},
+            km_parts={"text": self.text, "plain": plain},
             km_values=self._given,
             classes=self.options.get("classes", []),
         )

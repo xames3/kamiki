@@ -390,13 +390,18 @@ A new colour mode sends km:colormode on the document::
     }
 
     function markLoadedIcons() {
+        const icons = (status) => Array.from(document.fonts).filter((face) => (
+            face.status === status && /Font ?Awesome/.test(face.family)
+        ));
         const mark = () => {
-            const loaded = Array.from(document.fonts).some((face) => (
-                face.status === 'loaded' && /Font ?Awesome/.test(face.family)
-            ));
-            if (loaded) root.classList.add('km-document--icons-loaded');
+            if (!icons('loaded').length || icons('loading').length) return;
+            root.classList.add('km-document--icons-loaded');
         };
-        const later = () => document.fonts.ready.then(mark);
+        const later = () => {
+            const faces = icons('loading').map((face) => face.loaded);
+            Promise.allSettled(faces).then(mark);
+            document.fonts.ready.then(mark);
+        };
         later();
         document.fonts.addEventListener('loading', later);
     }

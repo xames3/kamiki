@@ -587,12 +587,10 @@ def values_of(
                     f" {name} instead",
                     *value.place,
                 )
-            if (
-                value.inline or value.query or value.domain
-            ) and not cls._inline:
+            if (value.inline or value.domain) and not cls._inline:
                 raise KamikiError(
-                    f"{name}: expected inline, query and domain only on a"
-                    " Role, got one on another class instead",
+                    f"{name}: expected inline and domain only on a Role,"
+                    " got one on another class instead",
                     *value.place,
                 )
             if value.option and not conventions["option"]:

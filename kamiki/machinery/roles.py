@@ -7,9 +7,8 @@ Created on: 09 December 2026
 Last updated on: 24 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
-contracts, and its docstring lists each option. One value can be the
-text between `<` and `>`, and each value with `query=True` can also
-come after `?`, with `&` between them::
+contracts, and its docstring lists each option. A use gives them by
+their names, between `<` and `>`, with `;` between them::
 
     class Underline(Role):
         '''The underline role.
@@ -21,27 +20,25 @@ come after `?`, with `&` between them::
             - `class`: More classes.
         '''
 
-        color = Paint(default="#FF9800", inline=True, config=True)
-        width = Number(
-            min=0.5, max=4, default=2.5, query=True, config=True
-        )
+        color = Paint(default="#FF9800", config=True)
+        width = Number(min=0.5, max=4, default=2.5, config=True)
 
-    :underline:`important <red?width=3>`
+    :underline:`important <color: red; width: 3>`
 
-With `required=True`, each use needs the value between `<` and `>`, or
-a preset. A role shows only its words in a link, in the header, in the
-sidebar and in a list of pages.
-
-A role without a value between `<` and `>` takes `?` in its text, as
-in `:ticker:`1200?short``. `.. role::` presets the values of a new
-role::
+`.. role::` presets the same names for a new role::
 
     .. role:: alert(underline)
        :color: red
 
-Each value comes from `<` and `>` or from `?`, else the preset, else
-the page metadata, else conf.py, else the default. The template of the
-role, `underline/underline.html.jinja`, reads the text of the role as
+A backslash before a `;` keeps it in the value. With `inline=True`, one
+value is all the text between `<` and `>`, as the CSS of `:stylise:`.
+With `required=True` too, each use needs it, or a preset. A role shows
+only its words in a link, in the header, in the sidebar and in a list
+of pages.
+
+Each value comes from `<` and `>`, else the preset, else the page
+metadata, else conf.py, else the default. The template of the role,
+`underline/underline.html.jinja`, reads the text of the role as
 `kamiki.role.text` and each value as `kamiki.role.<name>`.
 
 One value can also come from the name of the role, with `domain=True`.
@@ -68,9 +65,9 @@ Sphinx stays. Without it, the plain role takes the value from conf.py,
 the page metadata or the default.
 """
 
+import contextlib
 import copy
 import re
-import types
 import typing as t
 
 from docutils import utils
@@ -107,7 +104,7 @@ VALUE: t.Final[re.Pattern[str]] = re.compile(
 OPENED: t.Final[re.Pattern[str]] = re.compile(
     r"(?:^|(?<=\s))(?<!\x00)<(?=\S)[^>]*\Z"
 )
-QUERY: t.Final[re.Pattern[str]] = re.compile(r"(?<!\x00)\?")
+END: t.Final[re.Pattern[str]] = re.compile(r"(?<!\x00);")
 
 
 class Role(templates.Markup, SphinxRole, abstract=True):
@@ -125,7 +122,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
     _after: str = ""
 
     def __init_subclass__(cls, **keywords: t.Any) -> None:
-        """Add the value of the text, of the name and the `?` names.
+        """Add the value between `<` and `>` and that of the name.
 
         :param keywords: What the parent class takes.
         :raises KamikiError: For `options` in the class body, or more
@@ -160,13 +157,6 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             **{
                 **vars(spec),
                 **single,
-                "queries": types.MappingProxyType(
-                    {
-                        name.replace("_", "-"): name
-                        for name, each in spec.values.items()
-                        if each.query
-                    }
-                ),
             }
         )
         cls.options = templates.Options(
@@ -222,7 +212,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         return role
 
     def take(self, text: str) -> None:
-        """Read the presets, the name, the text and the `?` names.
+        """Read the presets, the name, the text and its settings.
 
         :param text: The text of the role, with its escapes.
         :raises KamikiError: For an unknown name or a value that its
@@ -236,37 +226,24 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                 given[spec.options[option]] = checked
         if self._after:
             given[spec.domain] = self.check(spec.domain, self._after)
-        query = None
-        found = VALUE.search(text) if spec.inline else None
-        if found:
-            text = text[: found.start()]
-            value, *rest = QUERY.split(found[1], maxsplit=1)
-            query = rest[0] if rest else None
-            if value := utils.unescape(value).strip():
-                given[spec.inline] = self.check(spec.inline, value)
-            elif query is None:
+        if spec.inline or spec.options:
+            if found := VALUE.search(text):
+                text = text[: found.start()]
+                given |= self.settings(found[1])
+            elif OPENED.search(text):
                 self.fail(
-                    f"expected {spec.inline} between < and >, got none instead"
+                    "expected > at the end of the settings, got"
+                    f" {utils.unescape(text)} instead"
                 )
-        elif spec.inline and OPENED.search(text):
-            self.fail(
-                f"expected {spec.inline} between < and >, got"
-                f" {utils.unescape(text)} instead"
-            )
-        elif spec.queries and not spec.inline:
-            text, *rest = QUERY.split(text, maxsplit=1)
-            query = rest[0] if rest else None
-        if query is not None:
-            given |= self.ask(query)
         vars(self).update(given)
         self.text = utils.unescape(text).strip()
         self._given = given
 
-    def check(self, name: str, text: str | None) -> t.Any:
+    def check(self, name: str, text: str) -> t.Any:
         """Read the text of one value with its contract.
 
         :param name: The name of the value.
-        :param text: The text, or `None` for a bare name after `?`.
+        :param text: The text of the value.
         :return: The checked value.
         :raises KamikiError: For a value that its contract refuses.
         """
@@ -275,31 +252,50 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         except (TypeError, ValueError) as error:
             self.fail(f"{name}: {error}")
 
-    def ask(self, query: str) -> dict[str, t.Any]:
-        """Read the names after `?`, as `width=3&wobble=0` or `short`.
+    def settings(self, text: str) -> dict[str, t.Any]:
+        """Read the settings, as in `color: red; width: 3`.
 
-        :param query: The text after `?`, with its escapes.
+        :param text: The text between `<` and `>`, with its escapes.
         :return: The checked value of each name.
-        :raises KamikiError: For no names, an unknown name or a name
-            given two times.
+        :raises KamikiError: For no settings, a value without its name,
+            a name without its value, an unknown name or a name given
+            two times.
         """
-        known = self.spec.queries
+        inline, known = self.spec.inline, self.spec.options
+        if not text.strip(" \n;"):
+            what = inline or "a name and a value"
+            self.fail(f"expected {what} between < and >, got none instead")
+        if inline:
+            return {inline: self.check(inline, utils.unescape(text).strip())}
         given: dict[str, t.Any] = {}
-        for part in query.split("&"):
-            key, equal, value = utils.unescape(part).partition("=")
-            key = key.strip()
-            if key not in known:
+        for part in filter(str.strip, END.split(text)):
+            each = utils.unescape(part).strip()
+            name, colon, value = map(str.strip, each.partition(":"))
+            if not colon:
                 self.fail(
-                    unknown("a valid name after ?", key, known, str)
-                    if key
-                    else "expected a name after ?, got none instead"
+                    f"expected a name and a value, got {each} instead"
+                    f"{self.meant(each)}"
                 )
-            if known[key] in given:
-                self.fail(f"?{key}: expected once, got twice instead")
-            given[known[key]] = self.check(
-                known[key], value.strip() if equal else None
-            )
+            if name not in known:
+                self.fail(unknown("a valid name", name, known, str))
+            if known[name] in given:
+                self.fail(f"{name}: expected once, got twice instead")
+            if not value:
+                self.fail(f"{name}: expected a value, got none instead")
+            given[known[name]] = self.check(known[name], value)
         return given
+
+    def meant(self, text: str) -> str:
+        """Return a suggestion for a value without its name.
+
+        :param text: The value, for example `red`.
+        :return: For example `; did you mean color: red?`, or nothing.
+        """
+        for option, name in self.spec.options.items():
+            with contextlib.suppress(TypeError, ValueError):
+                self.spec.values[name].parse(text)
+                return f"; did you mean {option}: {text}?"
+        return ""
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
         """Give the node of the use, which the template renders later.

@@ -10,8 +10,8 @@ A highlighter over some text. The colour comes after the text, else
 from the site::
 
     This is :sharpie:`important` information.
-    This is :sharpie:`critical <red>` information.
-    This is :sharpie:`good <#7c3aed>` news.
+    This is :sharpie:`critical <color: red>` information.
+    This is :sharpie:`good <color: #7c3aed>` news.
 
     kamiki.conf.sharpie.color = "blue"
 
@@ -34,7 +34,7 @@ class Sharpie(Role):
         - `class`: More classes for the text.
     """
 
-    color = Paint(default="yellow", inline=True, config=True)
+    color = Paint(default="yellow", config=True)
 
     @property
     def ink(self) -> str:

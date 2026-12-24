@@ -15,12 +15,12 @@ and a site adds a name or changes one of the four::
         "red": "0 70% 45%",
     }
 
-    This is :sharpie:`important <brand>` information.
+    This is :sharpie:`important <color: brand>` information.
 
 A plugin declares a value with `Paint` and writes it for CSS with
 `draw`::
 
-    color = Paint(default="yellow", inline=True, config=True)
+    color = Paint(default="yellow", config=True)
 
     Colors.current.draw(self.color)
 """

@@ -6,12 +6,12 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
 Last updated on: 24 December 2026
 
-A pencil line below some text. The colour comes after the text, and the
-width and the wobble come after `?`::
+A pencil line below some text. The colour, the width and the
+wobble come after the text::
 
     This is :underline:`notable` content.
-    This is :underline:`critical <red?width=3>` content.
-    This is :underline:`neat <blue?wobble=0>` content.
+    This is :underline:`critical <color: red; width: 3>` content.
+    This is :underline:`neat <color: blue; wobble: 0>` content.
 
     kamiki.conf.underline.color = "blue"
     kamiki.conf.underline.width = 3
@@ -56,9 +56,9 @@ class Underline(Role):
         - `class`: More classes for the text.
     """
 
-    color = Paint(default="#FF9800", inline=True, config=True)
-    width = Number(min=0.5, max=4, default=2.5, query=True, config=True)
-    wobble = Number(min=0, max=2, default=1.0, query=True, config=True)
+    color = Paint(default="#FF9800", config=True)
+    width = Number(min=0.5, max=4, default=2.5, config=True)
+    wobble = Number(min=0, max=2, default=1.0, config=True)
     _seed: str
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:

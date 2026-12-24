@@ -7,19 +7,17 @@ Created on: 24 December 2026
 Last updated on: 24 December 2026
 
 A link that opens an email. The address comes after the text, or it is
-the text, and the subject comes after `?`::
+the text. The subject comes after the text too::
 
-    Send me an :email:`email <xa@mes3.dev>`.
+    Send me an :email:`email <address: xa@mes3.dev>`.
     Send me an :email:`xa@mes3.dev`.
-    Say :email:`hello <xa@mes3.dev?subject=Hello>`.
+    Say :email:`xa@mes3.dev <subject: Hello>`.
 
-An email with no subject gets the title of the page. `%26` is `&` in a
-subject.
+An email with no subject gets the title of the page.
 """
 
 import typing as t
 from urllib.parse import quote
-from urllib.parse import unquote
 
 from docutils import nodes
 
@@ -61,13 +59,13 @@ class Email(Role):
         - `class`: More classes for the link.
     """
 
-    address = Address(inline=True)
-    subject = Text(max=SUBJECT_LENGTH, query=True)
+    address = Address()
+    subject = Text(max=SUBJECT_LENGTH)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
         """Give the link, where the text can be the address."""
         if not self.address:
-            self.take(f"<{self.text}>")
+            self.address = self.check("address", self.text)
         link = nodes.reference(
             self.rawtext,
             self.text or self.address,
@@ -75,7 +73,7 @@ class Email(Role):
             classes=self.options.get("classes", []),
         )
         if self.subject:
-            name_subject(link, unquote(self.subject))
+            name_subject(link, self.subject)
         else:
             link[UNTITLED] = True
         self.set_source_info(link)

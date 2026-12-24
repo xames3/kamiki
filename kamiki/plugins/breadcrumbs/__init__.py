@@ -4,12 +4,12 @@ Kamiki Breadcrumbs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The trail of a page in the line above its title: each page above it,
 then the page itself. It comes after the section of the page::
 
-    02 Mar 2026 · Teaching >> Outer > Inner > Child
+    Docs >> Kamiki > Directives > byline
 
 The first item keeps its full text. A long later item ends in `...`,
 and the long items share the room. On a phone the line shows only the

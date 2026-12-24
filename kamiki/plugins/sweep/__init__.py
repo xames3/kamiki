@@ -1,5 +1,5 @@
 """\
-Kamiki Sweep Role
+Kamiki Sweep
 =================
 
 Author: Akshay Mestry <xa@mes3.dev>

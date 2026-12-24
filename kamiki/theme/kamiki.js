@@ -8,29 +8,31 @@ Last updated on: 24 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
-nav, sidebar, colour modes, strip and table. The core also has the entrance: at
-a load the title comes in part by part, then the blocks in view, and each block
-below comes in when it comes into view, but not before the block above it. After
-a quick scroll it waits only a short time for the blocks that the reader passed.
-Until then its entrance waits paused, so no animation runs while the page is
-still. Near the end of the page the entrance gets quicker and the blocks start
-earlier, so a reader at the bottom does not wait for the last blocks. The first
-page of a visit waits for the text fonts for a short time, but not for the
-icons. An image that still loads holds its block and the blocks below it for a
-short time, so the page comes in from top to bottom. In the pager, the head
-comes in first, then each card in the strip from left to right; a card outside
-the strip shows at once. A card is cut at the strip before its blur, so the cut
-goes soft with the card. The entrance looks into each Fold of a plugin, so the
-title and the blocks of folded content come in one by one. When a Fold opens,
-each block that waits in the window shows at once, so the text that the fold
-uncovers is sharp. A glide finishes the entrance first, so the browser keeps its
-frames for the glide. A link to a part of the page glides there, puts the part
-below the fade of the header and gives it the focus. When a link opens another
-page of the site, the page leaves with a view transition: each part in view goes
-out of focus in turn, from the bottom to the top, then an open dropdown or the
-sidebar closes. After a click on the logo, the parts only fade. After a click on
-a pager card, the parts leave from the top and the card goes last. The core
-helpers are shared on window.Kamiki, so a plugin reads them in its own script::
+nav, sidebar, colour modes, strip, table and code. The core also has the
+entrance: at a load the title comes in part by part, then the blocks in view,
+and each block below comes in when it comes into view, but not before the block
+above it. After a quick scroll it waits only a short time for the blocks that
+the reader passed. Until then its entrance waits paused, so no animation runs
+while the page is still. Near the end of the page the entrance gets quicker and
+the blocks start earlier, so a reader at the bottom does not wait for the last
+blocks. The first page of a visit waits for the text fonts for a short time, but
+not for the icons. An image that still loads holds its block and the blocks
+below it for a short time, so the page comes in from top to bottom. In the
+pager, the head comes in first, then each card in the strip from left to right;
+a card outside the strip shows at once. A card is cut at the strip before its
+blur, so the cut goes soft with the card. The entrance looks into each Fold of a
+plugin, so the title and the blocks of folded content come in one by one. When a
+Fold opens, each block that waits in the window shows at once, so the text that
+the fold uncovers is sharp. A glide finishes the entrance first, so the browser
+keeps its frames for the glide. A link to a part of the page glides there, puts
+the part below the fade of the header and gives it the focus. When a link opens
+another page of the site, the page leaves with a view transition: each part in
+view goes out of focus in turn, from the bottom to the top, then an open
+dropdown or the sidebar closes. After a click on the logo, the parts only fade.
+After a click on a pager card, the parts leave from the top and the card goes
+last. The core also changes the words of a motion role in turn, while they're in
+view. The core helpers are shared on window.Kamiki, so a plugin reads them in
+its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -1476,6 +1478,141 @@ A new colour mode sends km:colormode on the document::
         }
     }
 
+    function timeOf(variable, field, name) {
+        const given = field?.dataset[`km${
+            name.charAt(0).toUpperCase()}${name.slice(1)}`];
+        if (given === undefined) return durationMs(variable);
+        return variable.startsWith('--km-motion-')
+            ? Number(given) / motionSpeed()
+            : Number(given);
+    }
+
+    function pause(ms) {
+        return new Promise((resolve) => window.setTimeout(resolve, ms));
+    }
+
+    function spoken(text) {
+        const label = document.createElement('span');
+        label.className = 'km-sr-only';
+        label.textContent = text;
+        return label;
+    }
+
+    function blockOf(node) {
+        let block = node.parentElement;
+        while (/^(inline|contents)$/.test(getComputedStyle(block).display)) {
+            block = block.parentElement;
+        }
+        return block;
+    }
+
+    function keepHeights(fields) {
+        const blocks = new Map();
+        fields.forEach((field) => {
+            const block = blockOf(field);
+            block.style.minHeight = '';
+            blocks.set(block, [...(blocks.get(block) ?? []), field]);
+        });
+        for (const [block, inside] of blocks) {
+            const still = inside.map((field) => field.textContent);
+            const show = (field, word) => {
+                field.textContent = `${word}\u2009`;
+                return block.offsetHeight;
+            };
+            const words = inside.map((field) => (
+                field.dataset.kmWords.split('|')
+            ));
+            const longest = words.map((each) => (
+                each.reduce((a, b) => (b.length > a.length ? b : a))
+            ));
+            inside.forEach((field, at) => show(field, longest[at]));
+            const heights = inside.flatMap((field, at) => {
+                const found = words[at].map((word) => show(field, word));
+                show(field, longest[at]);
+                return found;
+            });
+            inside.forEach((field, at) => {
+                field.textContent = still[at];
+            });
+            block.style.minHeight = `${Math.max(...heights)}px`;
+        }
+        return () => blocks.forEach((_, block) => {
+            block.style.minHeight = '';
+        });
+    }
+
+    function turn(field, { hold, open, begin, change }) {
+        const still = field.textContent;
+        const words = field.dataset.kmWords.split('|');
+        const stop = new AbortController();
+        const live = () => !stop.signal.aborted;
+        let seen = false;
+        let wake = null;
+        const look = () => {
+            if (seen && !document.hidden) wake?.();
+        };
+        const visible = () => new Promise((resolve) => {
+            wake = resolve;
+            look();
+        });
+        const watch = new IntersectionObserver((entries) => {
+            seen = entries.at(-1).isIntersecting;
+            look();
+        });
+        const run = async () => {
+            await visible();
+            if (live()) await begin?.(field, words[0], live);
+            for (let at = 0; live(); at = (at + 1) % words.length) {
+                const next = words[(at + 1) % words.length];
+                await pause(hold(field));
+                await visible();
+                if (!live()) return;
+                await change(field, words[at], next, live);
+                if (live() && !open) field.textContent = next;
+            }
+        };
+        open?.(field);
+        watch.observe(field.parentElement);
+        document.addEventListener(
+            'visibilitychange',
+            look,
+            { signal: stop.signal },
+        );
+        afterEntrance(field, () => run().catch(console.error));
+        return () => {
+            stop.abort();
+            watch.disconnect();
+            field.textContent = still;
+        };
+    }
+
+    function takeTurns(selector, role) {
+        const fields = Array.from(document.querySelectorAll(selector));
+        if (!fields.length) return;
+        const quiet = window.matchMedia(
+            '(prefers-reduced-motion: reduce), print',
+        );
+        let stops = [];
+        let width = window.innerWidth;
+        const start = () => {
+            stops.forEach((stop) => stop());
+            stops = [];
+            if (quiet.matches || prefersReducedMotion()) return;
+            const release = keepHeights(fields);
+            stops = [
+                ...fields.map((field) => turn(field, role)),
+                release,
+            ];
+        };
+        quiet.addEventListener('change', start);
+        window.addEventListener('resize', rafThrottle(() => {
+            if (window.innerWidth === width) return;
+            width = window.innerWidth;
+            start();
+        }));
+        start();
+    }
+
     /* Header. */
     function initHeaderHeight() {
         const header = document.querySelector('.km-header');
@@ -2155,6 +2292,7 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
+    /* Table. */
     function initTables() {
         document.querySelectorAll('.km-table').forEach((box) => {
             const caption = box.querySelector(
@@ -2170,6 +2308,7 @@ A new colour mode sends km:colormode on the document::
         });
     }
 
+    /* Code. */
     function initCodeBlocks() {
         document.querySelectorAll(
             '.highlight pre:not(.linenodiv *)',
@@ -2200,141 +2339,6 @@ A new colour mode sends km:colormode on the document::
             new ResizeObserver(rafThrottle(mark)).observe(pre);
             document.fonts.ready.then(mark);
         });
-    }
-
-    function timeOf(variable, field, name) {
-        const given = field?.dataset[`km${
-            name.charAt(0).toUpperCase()}${name.slice(1)}`];
-        if (given === undefined) return durationMs(variable);
-        return variable.startsWith('--km-motion-')
-            ? Number(given) / motionSpeed()
-            : Number(given);
-    }
-
-    function pause(ms) {
-        return new Promise((resolve) => window.setTimeout(resolve, ms));
-    }
-
-    function spoken(text) {
-        const label = document.createElement('span');
-        label.className = 'km-sr-only';
-        label.textContent = text;
-        return label;
-    }
-
-    function blockOf(node) {
-        let block = node.parentElement;
-        while (/^(inline|contents)$/.test(getComputedStyle(block).display)) {
-            block = block.parentElement;
-        }
-        return block;
-    }
-
-    function keepHeights(fields) {
-        const blocks = new Map();
-        fields.forEach((field) => {
-            const block = blockOf(field);
-            block.style.minHeight = '';
-            blocks.set(block, [...(blocks.get(block) ?? []), field]);
-        });
-        for (const [block, inside] of blocks) {
-            const still = inside.map((field) => field.textContent);
-            const show = (field, word) => {
-                field.textContent = `${word}\u2009`;
-                return block.offsetHeight;
-            };
-            const words = inside.map((field) => (
-                field.dataset.kmWords.split('|')
-            ));
-            const longest = words.map((each) => (
-                each.reduce((a, b) => (b.length > a.length ? b : a))
-            ));
-            inside.forEach((field, at) => show(field, longest[at]));
-            const heights = inside.flatMap((field, at) => {
-                const found = words[at].map((word) => show(field, word));
-                show(field, longest[at]);
-                return found;
-            });
-            inside.forEach((field, at) => {
-                field.textContent = still[at];
-            });
-            block.style.minHeight = `${Math.max(...heights)}px`;
-        }
-        return () => blocks.forEach((_, block) => {
-            block.style.minHeight = '';
-        });
-    }
-
-    function turn(field, { hold, open, begin, change }) {
-        const still = field.textContent;
-        const words = field.dataset.kmWords.split('|');
-        const stop = new AbortController();
-        const live = () => !stop.signal.aborted;
-        let seen = false;
-        let wake = null;
-        const look = () => {
-            if (seen && !document.hidden) wake?.();
-        };
-        const visible = () => new Promise((resolve) => {
-            wake = resolve;
-            look();
-        });
-        const watch = new IntersectionObserver((entries) => {
-            seen = entries.at(-1).isIntersecting;
-            look();
-        });
-        const run = async () => {
-            await visible();
-            if (live()) await begin?.(field, words[0], live);
-            for (let at = 0; live(); at = (at + 1) % words.length) {
-                const next = words[(at + 1) % words.length];
-                await pause(hold(field));
-                await visible();
-                if (!live()) return;
-                await change(field, words[at], next, live);
-                if (live() && !open) field.textContent = next;
-            }
-        };
-        open?.(field);
-        watch.observe(field.parentElement);
-        document.addEventListener(
-            'visibilitychange',
-            look,
-            { signal: stop.signal },
-        );
-        afterEntrance(field, () => run().catch(console.error));
-        return () => {
-            stop.abort();
-            watch.disconnect();
-            field.textContent = still;
-        };
-    }
-
-    function takeTurns(selector, role) {
-        const fields = Array.from(document.querySelectorAll(selector));
-        if (!fields.length) return;
-        const quiet = window.matchMedia(
-            '(prefers-reduced-motion: reduce), print',
-        );
-        let stops = [];
-        let width = window.innerWidth;
-        const start = () => {
-            stops.forEach((stop) => stop());
-            stops = [];
-            if (quiet.matches || prefersReducedMotion()) return;
-            const release = keepHeights(fields);
-            stops = [
-                ...fields.map((field) => turn(field, role)),
-                release,
-            ];
-        };
-        quiet.addEventListener('change', start);
-        window.addEventListener('resize', rafThrottle(() => {
-            if (window.innerWidth === width) return;
-            width = window.innerWidth;
-            start();
-        }));
-        start();
     }
 
     window.Kamiki = {

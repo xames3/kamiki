@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -91,6 +91,7 @@ from docutils.parsers.rst import directives
 from docutils.parsers.rst import roles
 from docutils.transforms import Transform
 from docutils.utils import Reporter
+from sphinx import addnodes
 from sphinx.jinja2glue import BuiltinTemplateLoader
 from sphinx.locale import get_translator
 
@@ -899,6 +900,9 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     :raises nodes.SkipNode: Always. The template renders the content.
     """
     kind = node.kind
+    if kind == "role" and linked(node):
+        translator.body.append(translator.encode(node.astext()))
+        raise nodes.SkipNode
     cls, template, _ = registered[kind][node["km_name"]]
     builder = translator.builder
     pagename, doctree = builder.current_docname, translator.document
@@ -923,6 +927,23 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     )
     translator.body.append(render(builder, template, found))
     raise nodes.SkipNode
+
+
+def linked(node: nodes.Node | None) -> bool:
+    """Return whether a role shows only its words.
+
+    A title with a role also shows in a link, in the header, in the
+    sidebar and in each list of pages.
+
+    :param node: The role. Sphinx puts each title of a list of pages in
+        a `compact_paragraph`.
+    """
+    while node := node.parent if node else None:
+        if isinstance(node, nodes.reference | addnodes.compact_paragraph):
+            return True
+        if isinstance(node, nodes.title):
+            return isinstance(node.parent, nodes.document)
+    return False
 
 
 def content(

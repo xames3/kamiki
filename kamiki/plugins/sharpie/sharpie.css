@@ -1,0 +1,60 @@
+/*
+Kamiki Sharpie
+==============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 24 December 2026
+Last updated on: 24 December 2026
+
+A highlighter over some text. The band comes in from the left when sharpie.js
+sees the text. With no script, on paper and for a reader who asks for less
+motion, the band is there from the start. In light mode, only the band has the
+colour.
+*/
+
+.km-sharpie {
+    padding: 0.05em 0.2em;
+    border-radius: 0.2em;
+    color: var(--km-sharpie-color);
+    box-decoration-break: clone;
+    background-repeat: no-repeat;
+    background-size: 100% 100%;
+    background-image:
+        linear-gradient(
+            104deg,
+            transparent 0.9%,
+            color-mix(in srgb, var(--km-sharpie-color), transparent 60%) 2.4%,
+            color-mix(in srgb, var(--km-sharpie-color), transparent 70%) 5.8%,
+            color-mix(in srgb, var(--km-sharpie-color), transparent 70%) 93%,
+            color-mix(in srgb, var(--km-sharpie-color), transparent 60%) 96%,
+            transparent 98%
+        );
+}
+
+:root[data-km-mode="light"] .km-sharpie {
+    color: inherit;
+}
+
+@media (prefers-color-scheme: light) {
+    :root[data-km-mode="system"] .km-sharpie {
+        color: inherit;
+    }
+}
+
+@keyframes km-sharpie-fill {
+    from {
+        background-size: 0% 100%;
+    }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+    .km-document--scripted:not([data-km-motion="reduce"]) .km-sharpie {
+        background-size: 0% 100%;
+
+        &.km-sharpie--visible {
+            background-size: 100% 100%;
+            animation:
+                km-sharpie-fill var(--km-motion-enter) var(--km-ease-smooth);
+        }
+    }
+}

@@ -62,7 +62,10 @@ class Underline(Role):
     _seed: str
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
-        """Give the node, with a line of its own for each use."""
+        """Give the node, with a line of its own for each use.
+
+        :return: The node, and no messages.
+        """
         seen = t.cast(
             "Counter[str]",
             self.env.temp_data.setdefault("km_underlines", Counter()),
@@ -95,6 +98,7 @@ class Underline(Role):
         :param path: The path of the pencil.
         :param box: The width of the SVG.
         :param color: The colour for CSS.
+        :return: The markup of the SVG.
         """
         return (
             "<svg xmlns='http://www.w3.org/2000/svg'"
@@ -118,6 +122,7 @@ def stroke(
     :param box: The width of the path.
     :param wobble: How much the pencil moves.
     :param uniform: What gives a number between two others.
+    :return: The path, for the `d` of the SVG.
     """
     waves = min(max(round(box / WAVE), WAVES[0]), WAVES[1])
     step = box / waves

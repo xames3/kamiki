@@ -4,7 +4,7 @@ Kamiki Glyph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 23 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
 A Font Awesome icon in the text. The name of the role gives a style, a
 family or a family and one of its styles. Sizes, animations and tones
@@ -89,6 +89,7 @@ class Glyph(Role):
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
         """Give the node of the icon.
 
+        :return: The icon, and no messages.
         :raises KamikiError: For an icon that is not correct, or that
             the site cannot draw.
         """
@@ -106,7 +107,11 @@ class Glyph(Role):
 
     @on("config-inited")
     def name_node(self, app: Sphinx, _config: SphinxConfig) -> None:
-        """Name the node to Sphinx, so a title can have an icon."""
+        """Name the node to Sphinx, so a title can have an icon.
+
+        :param app: The Sphinx application.
+        :param _config: The Sphinx configuration.
+        """
         app.add_node(km_glyph)
 
     @on("doctree-read", priority=400)
@@ -115,6 +120,9 @@ class Glyph(Role):
 
         It runs before Sphinx collects the titles, so the header and
         the sidebar get the marks too.
+
+        :param _app: The Sphinx application.
+        :param doctree: The page, just read.
         """
         lines: dict[int, nodes.Element] = {}
         for glyph in doctree.findall(km_glyph):
@@ -138,7 +146,10 @@ class Glyphs(Translator):
         self.body.append(self.starttag(node, "span", "", **hidden))
 
     def depart_km_glyph(self, _node: km_glyph) -> None:
-        """Close the span of an icon."""
+        """Close the span of an icon.
+
+        :param _node: The icon.
+        """
         self.body.append("</span>")
 
 

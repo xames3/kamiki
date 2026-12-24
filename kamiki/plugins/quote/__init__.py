@@ -4,7 +4,7 @@ Kamiki Quote
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
 The marks of a block quote. The paragraphs of a quote stand between
 quotation marks, also in an epigraph::
@@ -48,7 +48,7 @@ class QuoteMarks(Translator):
             self.body.append("\u201c")
 
     def depart_paragraph(self, node: nodes.paragraph) -> None:
-        """Close a paragraph, with a mark if it opens a quote.
+        """Close a paragraph, with a mark if it closes a quote.
 
         :param node: The paragraph.
         """
@@ -63,6 +63,7 @@ class QuoteMarks(Translator):
 
         :param node: A paragraph. Only a quote that starts with a
             paragraph has marks.
+        :return: The first and the last paragraph, or `None` for each.
         """
         quote = node.parent
         if not isinstance(quote, nodes.block_quote) or not isinstance(

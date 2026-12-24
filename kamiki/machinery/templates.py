@@ -24,8 +24,8 @@ Each template reads the values of Kamiki through one object, `kamiki`.
 the site, else the default, and each public property of a Config
 class is a value too::
 
-    {{ kamiki.byline.align }}
-    {{ kamiki.reading_time.minutes }}
+    {{ kamiki.pager.align }}
+    {{ kamiki.reading.minutes }}
 
 The template of a directive also reads `kamiki.directive.<name>`. The
 object cannot change, and an unknown name stops the build with the
@@ -37,9 +37,9 @@ each active plugin, from `kamiki.parts.head`. A site replaces the part
 of the preview plugin with `_templates/preview/head.html.jinja`.
 
 docutils changes each class name in rST into the form of an id, so
-`km-byline__title` becomes `km-byline-title`. The machinery keeps each
-Kamiki BEM name as it is written, in each `:class:` option, in
-`.. class::` and in `.. role::`::
+`km-heading__above` becomes `km-heading-above`. The machinery keeps
+each Kamiki BEM name as it is written, in each `:class:` option, in
+`.. rst-class::` and in `.. role::`::
 
     .. container:: km-text--lead
 
@@ -61,13 +61,15 @@ A text in a template is translated with `_` and `ngettext`. A text
 with keywords is formatted, and each value is escaped in a `.jinja`
 template. `ngettext` always gives `num`::
 
-    {{ _("By %(name)s", name=kamiki.directive.author) }}
+    {{ _("Content licensed under %(km_license)s.",
+         km_license=km_license) }}
     {{ ngettext("%(num)d min read", "%(num)d mins read", minutes) }}
 
 The filter `km_classes` joins class names with one space and drops
 the empty ones::
 
-    <div class="{{ [bem(align), classes]|km_classes }}">
+    <span class="{{ [kamiki.role.bem, kamiki.role.classes]
+                    |km_classes }}">
 """
 
 import ast
@@ -234,8 +236,8 @@ def keep_bem(_app: Sphinx, _config: SphinxConfig) -> None:
     """Give each rST class option the function `classes`.
 
     The machinery changes the function of docutils, which the
-    directives of later imports and `.. class::` read, and the function
-    in the options of each directive and role that is loaded.
+    directives of later imports and `.. rst-class::` read, and the
+    function in the options of each directive and role that is loaded.
 
     :param _app: The Sphinx application.
     :param _config: The Sphinx configuration.
@@ -251,7 +253,10 @@ def keep_bem(_app: Sphinx, _config: SphinxConfig) -> None:
 
 
 def replace(options: object) -> None:
-    """Replace the docutils class function in a dict of options."""
+    """Replace the docutils class function in a dict of options.
+
+    :param options: The options, or nothing.
+    """
     if isinstance(options, dict):
         for name, value in options.items():
             if value is DOCUTILS_CLASSES:
@@ -261,25 +266,24 @@ def replace(options: object) -> None:
 class BEM:
     """A class name of Kamiki in the BEM form.
 
-    The machinery gives each directive its block, so a directive does
-    not write its own name::
+    The machinery gives each directive and each role its block, so a
+    template doesn't write the name::
 
-        class Byline(Directive):
-            @property
-            def look(self):
-                return self.bem(self.align)
+        <span class="{{ kamiki.role.bem }}">
 
-    `self.bem` is `km-byline`, `self.bem("center")` is `km-byline
-    km-byline--center` and `self.bem.reading_time` is
-    `km-byline__reading-time`. A template reads the same names from
-    `kamiki.directive.bem`.
+    For the button directive, `bem` is `km-button`, `bem("green")` is
+    `km-button km-button--green` and `bem.icon` is `km-button__icon`.
+    An underscore becomes a hyphen, so `bem.reading_time` of the byline
+    is `km-byline__reading-time`. Python code reads the same names, as
+    the heading directive reads `self.bem.above`.
 
     Jinja reads `unsafe_callable`, `alters_data` and `jinja_pass_arg`
     on each object that a template calls, so these names are class
     attributes with the values of a plain callable, not elements.
 
     :param block: The block without `km-`, for example `byline`.
-    :param element: The element, if this is an element of the block.
+    :param element: The element, if this is an element of the block,
+        defaults to `""`.
     """
 
     __slots__ = ("_elements", "block", "element")
@@ -294,7 +298,7 @@ class BEM:
         self._elements: dict[str, BEM] = {}
 
     def __getattr__(self, name: str) -> BEM:
-        """Return an element of the block, for example `bem.title`.
+        """Return an element of the block, for example `bem.above`.
 
         :raises KamikiError: For an element of an element, which BEM
             does not permit.
@@ -315,15 +319,15 @@ class BEM:
     def __call__(self, *modifiers: str) -> str:
         """Return the name and the name with each modifier.
 
-        An empty modifier adds nothing, so `bem(self.align)` is
-        `km-byline` when `align` is empty.
+        An empty modifier adds nothing, so `bem(self.scheme)` is
+        `km-button` when `scheme` is empty.
         """
         return " ".join(
             (str(self), *(f"{self}--{each}" for each in modifiers if each))
         )
 
     def __str__(self) -> str:
-        """Return the name, for example `km-byline__title`."""
+        """Return the name, for example `km-heading__above`."""
         element = f"__{self.element}" if self.element else ""
         return f"km-{self.block}{element}"
 
@@ -331,7 +335,7 @@ class BEM:
 class Values(types.SimpleNamespace):
     """The values of one group of `kamiki`. They cannot change.
 
-    :param path: The path of the group, for example `kamiki.byline`.
+    :param path: The path of the group, for example `kamiki.pager`.
     :param values: The values by name.
     """
 
@@ -366,7 +370,7 @@ class Namespace:
     A group gets its values the first time that a template reads it.
     Each later read is a plain attribute lookup.
 
-    :param pagename: The page, for example `guide/intro`.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
     :param doctree: The page, or `None` for a page without a doctree.
     :param uses: The values of one use of a directive or a role, as
         `directive` or `role`, for its template.
@@ -581,7 +585,13 @@ def formatted(context: Context, text: str, values: dict[str, t.Any]) -> str:
 
 @jinja2.pass_context
 def gettext(context: Context, text: str, **values: t.Any) -> str:
-    """Translate a text, and format it with its keywords."""
+    """Translate a text, and format it with its keywords.
+
+    :param context: The context of the template.
+    :param text: The text in English.
+    :param values: The keywords of the text.
+    :return: The text in the language of the site.
+    """
     return formatted(context, get_translator().gettext(text), values)
 
 
@@ -589,7 +599,15 @@ def gettext(context: Context, text: str, **values: t.Any) -> str:
 def ngettext(
     context: Context, one: str, more: str, num: int, **values: t.Any
 ) -> str:
-    """Translate a text for a number, and format it with `num`."""
+    """Translate a text for a number, and format it with `num`.
+
+    :param context: The context of the template.
+    :param one: The text in English for the number 1.
+    :param more: The text in English for each other number.
+    :param num: The number.
+    :param values: The keywords of the text.
+    :return: The text in the language of the site.
+    """
     text = get_translator().ngettext(one, more, num)
     return formatted(context, text, {"num": num, **values})
 
@@ -598,8 +616,8 @@ def joined(names: Iterable[t.Any]) -> str:
     """Join class names with one space, and drop the empty ones.
 
     :param names: Names, and lists of names, for example
-        `[bem("center"), classes]`.
-    :return: For example `km-byline km-byline--center km-text--lead`.
+        `[kamiki.role.bem, kamiki.role.classes]`.
+    :return: For example `km-sharpie km-text--lead`.
     """
     found: list[str] = []
     for each in names:
@@ -614,6 +632,7 @@ def bridged(builder: Builder) -> BuiltinTemplateLoader:
     """Return the template bridge of Sphinx.
 
     :param builder: The builder.
+    :return: The template bridge.
     :raises KamikiError: For a site that sets another bridge with
         `template_bridge`.
     """
@@ -627,7 +646,11 @@ def bridged(builder: Builder) -> BuiltinTemplateLoader:
 
 
 def escapes(name: str | None) -> bool:
-    """Return whether a template escapes each value."""
+    """Return whether a template escapes each value.
+
+    :param name: The template, or `None` for a template with no name.
+    :return: Whether its name ends in `.jinja`.
+    """
     return name is not None and name.endswith(SUFFIX)
 
 
@@ -636,6 +659,7 @@ def has(builder: Builder, name: str) -> bool:
 
     :param builder: The builder.
     :param name: The template, for example `byline/byline.html.jinja`.
+    :return: Whether Sphinx finds the template.
     """
     templates = bridged(builder)
     try:
@@ -766,12 +790,15 @@ class Markup(Config, abstract=True):
 
         A directive stops the build for an input that it refuses::
 
-            if self.scheme == "chevron" and self.fa_icon:
-                self.fail(":fa-icon: expected no icon", "fa-icon")
+            if self.banner and self.swirl:
+                self.fail(
+                    ":swirl: expected no :banner:, got one instead",
+                    "swirl",
+                )
 
         :param message: The message, without the name of the use.
-        :param at: The option that is wrong, if there is one. The error
-            then shows the line of the option.
+        :param at: The option that is wrong, if there is one, defaults
+            to `""`. The error then shows the line of the option.
         :raises KamikiError: Always.
         """
         source, line = self.get_source_info()
@@ -783,7 +810,7 @@ class Markup(Config, abstract=True):
     def read(self, name: str, text: str | None) -> t.Any:
         """Read the text of an option with the contract of its value.
 
-        :param name: The name of the option, for example `max-tries`.
+        :param name: The name of the option, for example `above`.
         :param text: The text of the option.
         :return: The checked value.
         :raises KamikiError: For an unknown option, or a value that its
@@ -821,7 +848,13 @@ def documented(cls: type[Markup]) -> None:
 
 
 class Registered(t.NamedTuple):
-    """One active directive or role, with its template."""
+    """One active directive or role, with its template.
+
+    :param cls: The class.
+    :param template: The template, for example
+        `byline/byline.html.jinja`.
+    :param renders: Whether the template renders each use.
+    """
 
     cls: type[Markup]
     template: str
@@ -839,7 +872,8 @@ def described(found: object, kind: str) -> str:
 
     :param found: The directive or the role that has the name.
     :param kind: `directive` or `role`.
-    :return: For example `a built-in role` or `a role of my_theme`.
+    :return: For example `a built-in role` or `a directive of
+        kamiki_repository`.
     """
     module = getattr(found, "__module__", None) or ""
     if module.startswith(("docutils.", "sphinx.")) and not module.startswith(
@@ -937,6 +971,8 @@ def linked(node: nodes.Node | None) -> bool:
 
     :param node: The role. Sphinx puts each title of a list of pages in
         a `compact_paragraph`.
+    :return: Whether the role is in a link, in a list of pages or in
+        the title of the page.
     """
     while node := node.parent if node else None:
         if isinstance(node, nodes.reference | addnodes.compact_paragraph):
@@ -954,6 +990,7 @@ def content(
     :param translator: The translator of the page. It writes the
         content, as it writes the rest of the page.
     :param node: The node of the use.
+    :return: The HTML, which the template doesn't escape.
     """
     body, translator.body = translator.body, []
     for child in node.children:
@@ -989,7 +1026,10 @@ stopped: t.Final[Stopped] = Stopped()
 
 @events.on("builder-inited")
 def hide_stopped(_app: Sphinx) -> None:
-    """Give the filter to each handler of the Sphinx log."""
+    """Give the filter to each handler of the Sphinx log.
+
+    :param _app: The Sphinx application.
+    """
     stopped.stopped = False
     for handler in logging.getLogger("sphinx").handlers:
         handler.addFilter(stopped)
@@ -1011,7 +1051,11 @@ class StopOnErrors(Transform):
 
 @events.on("config-inited", priority=200)
 def add_stop(app: Sphinx, _config: SphinxConfig) -> None:
-    """Give Sphinx the transform that stops at the first error."""
+    """Give Sphinx the transform that stops at the first error.
+
+    :param app: The Sphinx application.
+    :param _config: The Sphinx configuration.
+    """
     app.add_transform(StopOnErrors)
 
 
@@ -1117,7 +1161,11 @@ def restated(
 
 
 def lowered(text: str) -> str:
-    """Return a text without its final point and with a lower start."""
+    """Return a text without its final point and with a lower start.
+
+    :param text: The text, for example `No content permitted.`
+    :return: The text, for example `no content permitted`.
+    """
     text = text.removesuffix(".")
     return text[:1].lower() + text[1:]
 
@@ -1171,6 +1219,7 @@ def options_of(name: str, doctree: nodes.document) -> dict[str, t.Any]:
 
     :param name: The name of the directive, as the page writes it.
     :param doctree: The page.
+    :return: The function of each option by its name.
     """
     english: t.Any = languages.get_language("en")
     found, _ = directives.directive(name, english, doctree)
@@ -1219,7 +1268,11 @@ def refused(converter: t.Any, got: str, why: str) -> str:
 
 
 def encoding(got: str) -> str:
-    """Return the closest known encoding as a question, or nothing."""
+    """Return the closest known encoding as a question, or nothing.
+
+    :param got: The encoding, as rST wrote it.
+    :return: For example `; did you mean utf-8?`, or nothing.
+    """
     names = {**{each: each for each in aliases.values()}, **aliases}
     near = difflib.get_close_matches(got.lower(), list(names), 1)
     if not near:

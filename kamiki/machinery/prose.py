@@ -4,7 +4,7 @@ Kamiki Prose
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 The text of each page, as the HTML writer writes it. A table goes in a
 box of its own, so a wide table scrolls and the page does not. A long
@@ -15,16 +15,14 @@ and it is as wide as its container if it has no size. A link to another
 host opens in a new tab. `Prose` also has the name that a screen
 reader gives to a table or a code block that scrolls.
 
-These parts are always on. A site changes one with a part of its own,
-which runs before them::
+These parts are always on. A plugin or a site changes one with a part
+of its own, which runs before them, as the heading plugin does::
 
-    class NumberedTables(Translator):
-        km_tables: int = 0
-
-        def visit_table(self, node):
-            self.km_tables += 1
-            node["ids"].append(f"table-{self.km_tables}")
-            super().visit_table(node)
+    class HeadingTexts(Translator):
+        def visit_title(self, node):
+            if texts := self.km_texts(node):
+                self.km_write_text(texts, "above")
+            super().visit_title(node)
 """
 
 import re
@@ -187,7 +185,7 @@ class ProseParts(Translator):
         """Open a compound, but not the empty box of a toctree.
 
         :param node: The compound.
-        :raises SkipNode: For a toctree with nothing to show.
+        :raises nodes.SkipNode: For a toctree with nothing to show.
         """
         if "toctree-wrapper" in node["classes"] and not node.children:
             raise nodes.SkipNode

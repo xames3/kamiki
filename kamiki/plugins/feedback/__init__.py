@@ -4,7 +4,7 @@ Kamiki Feedback
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The feedback box after the content of a page. It shows when the site
 or the page gives the address of the feedback. A `mailto:` address
@@ -53,8 +53,8 @@ class Feedback(Config):
     :cvar button: The text of the button. The default is "Submit".
     :cvar icon: The icon of the button, else a paper plane.
     :cvar split: Whether the title and the button share one row.
-    :cvar hide: Hide the box on each page, or on one page with
-        `:km-feedback-hide:`.
+    :cvar hide: Whether the box is hidden on each page, or on one page
+        with `:km-feedback-hide:`.
     """
 
     url = Url(schemes=("https", "http", "mailto"), metadata=True)

@@ -9,8 +9,8 @@ Last updated on: 24 December 2026
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
 
-    class ReadingTime(Config):
-        wpm = Number(int, min=100, max=350, default=238)
+    class Reading(Config):
+        speed = Number(int, min=100, max=350, default=238)
 
 Each contract is a descriptor. It checks its own declaration when it
 is made, so a wrong declaration stops the build at class creation,
@@ -200,7 +200,7 @@ class ItemError(ValueError):
     :param key: The key, as the site wrote it.
     :param message: What is wrong, or the error of a key of the value.
     :param unknown: Whether the key itself is wrong, so the path does
-        not name it.
+        not name it, defaults to `False`.
     """
 
     def __init__(
@@ -233,24 +233,29 @@ def located(where: str, error: object) -> str:
 class Contract:
     r"""The rules of one value.
 
-    :param default: The value when nothing sets one. `None` means that
-        there is no value.
-    :param required: Whether a site must set the value. With
-        `domain=True`, whether each use must name the value, so there
-        is no role without a name after `:`. With `inline=True`,
-        whether each use of the role needs the value.
-    :param config: Whether conf.py can set the value. `None` follows
-        the convention of the class that owns it.
-    :param option: Whether an rST option can set the value. `None`
-        follows the convention of the class that owns it.
-    :param metadata: Whether the page metadata can set the value.
+    :param default: The value when nothing sets one, defaults to
+        `None`. `None` means that there is no value.
+    :param required: Whether a site must set the value, defaults to
+        `False`. With `domain=True`, whether each use must name the
+        value, so there is no role without a name after `:`. With
+        `inline=True`, whether each use of the role needs the value.
+    :param config: Whether conf.py can set the value, defaults to
+        `None`. `None` follows the convention of the class that owns
+        it.
+    :param option: Whether an rST option can set the value, defaults to
+        `None`. `None` follows the convention of the class that owns
+        it.
+    :param metadata: Whether the page metadata can set the value,
+        defaults to `False`.
     :param inline: Whether the value of a role is all the text between
-        `<` and `>`, as in `:stylise:\`text <color: red;>\``.
+        `<` and `>`, as in `:stylise:\`text <color: red;>\``, defaults
+        to `False`.
     :param domain: Whether the value of a role comes from the name of
-        the role, after `:`, as in `:fa-icon:solid:\`heart\``.
-    :param environ: Whether an environment variable can set the value.
-        Its name is the `-D` name in capitals, for example
-        `KAMIKI_ICONS_KIT`.
+        the role, after `:`, as in `:fa-icon:solid:\`heart\``, defaults
+        to `False`.
+    :param environ: Whether an environment variable can set the value,
+        defaults to `False`. Its name is the `-D` name in capitals, for
+        example `KAMIKI_ICONS_KIT`.
     :raises KamikiError: For a declaration that is not correct.
     """
 
@@ -349,8 +354,8 @@ class Contract:
         """Read a value from Python.
 
         :param value: The value, for example from conf.py.
-        :param form: How a value shows in a message: `repr` for
-            Python, `str` for text.
+        :param form: How a value shows in a message: `repr` for Python,
+            `str` for text, defaults to `repr`.
         :return: The value in its immutable form.
         """
         raise NotImplementedError
@@ -379,11 +384,11 @@ class Switch(Contract):
     In text, a bare value or `true` is True and `false` is False. In a
     `-D`, 1 is True and 0 is False::
 
-        class CodeExplain(Config):
-            run = Switch(default=False)
+        class Motion(Config):
+            sidebar = Switch(default=True)
 
-        kamiki.conf.code_explain.run = True      # conf.py
-        -D kamiki_code_explain_run=0             # command line
+        kamiki.conf.motion.sidebar = False
+        -D kamiki_motion_sidebar=0
     """
 
     def check(self, value: t.Any, form: Form = repr) -> bool:
@@ -415,20 +420,22 @@ class Number(Contract):
     `Number(int)` takes a whole number. `Number()` also takes a number
     with a point::
 
-        class Related(Config):
-            count = Number(int, min=1, max=7, default=5)
+        class Pager(Config):
+            before = Number(int, min=0, max=6, default=2)
 
 
         class Motion(Config):
             speed = Number(min=0.25, max=4, default=1.0)
 
 
-        kamiki.conf.related.count = 3
+        kamiki.conf.pager.before = 3
         kamiki.conf.motion.speed = 1.5
 
-    :param kind: `float`, or `int` for a whole number.
-    :param min: The smallest value, if there is one.
-    :param max: The largest value, if there is one.
+    :param kind: `float`, or `int` for a whole number, defaults to
+        `float`.
+    :param min: The smallest value, if there is one, defaults to
+        `None`.
+    :param max: The largest value, if there is one, defaults to `None`.
     :param keywords: The rules of all contracts.
     """
 
@@ -497,7 +504,11 @@ class Number(Contract):
         return self.check(self.kind(value), lambda _: value)
 
     def fits(self, value: float) -> bool:
-        """Return whether a number is in the range."""
+        """Return whether a number is in the range.
+
+        :param value: The number.
+        :return: Whether it's from `min` to `max`, when they are given.
+        """
         return (self.min is None or value >= self.min) and (
             self.max is None or value <= self.max
         )
@@ -526,8 +537,7 @@ class Duration(Contract):
 
     `min` and `max` are in seconds, and the value is in milliseconds::
 
-        class Ticker(Role):
-            duration = Duration(min=0.1, max=5)
+        duration = Duration(min=0.1, max=5)
 
         :ticker:`2025 <duration: 1s>`
 
@@ -579,18 +589,24 @@ class Text(Contract):
     and the largest length::
 
         class Feedback(Config):
-            button = Text(metadata=True)
+            button = Text(max=40, metadata=True)
+
 
         class Page(Config):
             title = Text(max=120, config=False, metadata=True)
             description = Text(min=50, metadata=True)
 
-        kamiki.conf.feedback.button = "Share feedback"   # conf.py
-        :km-feedback-button: Tell me                     # one page
-        :km-page-title: The byline directive             # one page
 
-    :param min: The smallest number of characters.
-    :param max: The largest number of characters.
+        kamiki.conf.feedback.button = "Share feedback"
+
+    A page gives its own text above its title::
+
+        :km-feedback-button: Tell me
+        :km-page-title: The byline directive
+
+    :param min: The smallest number of characters, defaults to `1`.
+    :param max: The largest number of characters, defaults to
+        `TEXT_LENGTH`.
     :param keywords: The rules of all contracts.
     """
 
@@ -651,12 +667,12 @@ class Words(Contract):
 
     The value is a tuple. `max` gives the largest length of one word::
 
-        class Roll(Role):
-            text = Words(max=45)
+        text = Words(max=45)
 
         :roll:`understand|learn|rebuild`
 
-    :param max: The largest number of characters of one word.
+    :param max: The largest number of characters of one word, defaults
+        to `TEXT_LENGTH`.
     :param keywords: The rules of all contracts.
     """
 
@@ -821,13 +837,13 @@ class Mapping(Contract):
     site sets only the fields that the author lists. A field that the
     site does not set gets its default::
 
-        class Button(Config):
-            colors = Mapping(Text(), Text())
+        class Colors(Config):
+            names = Mapping(Name(), Color(), default={})
 
         class Site(Config):
-            license = Mapping(name=Text(), url=Text())
+            license = Mapping(name=Text(), url=Url())
 
-        kamiki.conf.button.colors = {"sponsor": "#db61a2"}
+        kamiki.conf.colors.names = {"brand": "#7c3aed"}
         kamiki.conf.site.license = {
             "name": "CC BY 4.0",
             "url": "https://creativecommons.org/licenses/by/4.0/",
@@ -926,7 +942,8 @@ class Mapping(Contract):
         empty dict is correct and gives each default.
 
         :param value: The dict from the site.
-        :param form: How a value shows in a message.
+        :param form: How a value shows in a message, defaults to
+            `repr`.
         :return: The value of each field.
         :raises ValueError: For an unknown field, a value that is not
             correct, or a required field that is not set.
@@ -968,8 +985,10 @@ class Url(Contract):
         )
         :km-preview-image: _static/card.png
 
-    :param schemes: The schemes that the address can start with.
-    :param paths: Whether a path with no scheme and no host is correct.
+    :param schemes: The schemes that the address can start with,
+        defaults to `("https", "http")`.
+    :param paths: Whether a path with no scheme and no host is correct,
+        defaults to `False`.
     :param keywords: The rules of all contracts.
     """
 
@@ -1043,7 +1062,11 @@ class Url(Contract):
 
 
 def is_path(address: str) -> bool:
-    """Return whether an address is a path: no scheme and no host."""
+    """Return whether an address is a path: no scheme and no host.
+
+    :param address: The address.
+    :return: Whether it's a path, for example `_static/card.png`.
+    """
     parts = urlsplit(address)
     return not (parts.scheme or parts.netloc or address.startswith("//"))
 
@@ -1060,7 +1083,8 @@ class Path(Contract):
 
         kamiki.conf.site.favicons = {"svg": "favicons/favicon.svg"}
 
-    :param static: Whether the file must be in `html_static_path`.
+    :param static: Whether the file must be in `html_static_path`,
+        defaults to `False`.
     :param keywords: The rules of all contracts.
     :cvar folders: The folders of `html_static_path`, from the folder
         of conf.py. The machinery sets them one time for each build.
@@ -1106,7 +1130,6 @@ class Date(Contract):
 
         :km-page-updated: 02 Mar 2026
 
-    :param keywords: The rules of all contracts.
     :cvar format: The date format of the site, for example `%d %b %Y`.
         The machinery sets it one time for each build.
     """
@@ -1242,11 +1265,11 @@ class Icon(Contract):
     the style, and it takes only its own styles. Sizes, animations and
     the Kamiki tones can come after the name, up to six words::
 
-        class Button(Directive):
-            icon = Icon(config=True)
+        class Feedback(Config):
+            icon = Icon(metadata=True)
 
-        kamiki.conf.button.icon = "fa-solid fa-arrow-right"
-        :icon: fa-sharp fa-regular fa-heart fa-beat
+        kamiki.conf.feedback.icon = "fa-solid fa-arrow-right"
+        :km-feedback-icon: fa-sharp fa-regular fa-heart fa-beat
 
     The contract checks only how the icon is written. Whether Font
     Awesome has the name depends on the kit of the site.

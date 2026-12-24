@@ -27,8 +27,8 @@ their names, between `<` and `>`, with `;` between them::
 
 `.. role::` presets the same names for a new role::
 
-    .. role:: alert(underline)
-       :color: red
+    .. role:: warn(underline)
+        :color: red
 
 A backslash before a `;` keeps it in the value. With `inline=True`, one
 value is all the text between `<` and `>`, as the CSS of `:stylise:`.
@@ -212,8 +212,8 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         :param lineno: The line of the role.
         :param inliner: The inliner of docutils.
         :param options: The presets of `.. role::` and the classes,
-            which docutils gives as `classes`.
-        :param content: The content of the role.
+            which docutils gives as `classes`, defaults to `None`.
+        :param content: The content of the role, defaults to `()`.
         :return: What `run` gives.
         :raises KamikiError: For an unknown name or a value that its
             contract refuses.
@@ -233,6 +233,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         :param name: The name after the first `:`, for example `solid`
             or `sharp:light`. Each use checks it, so an error has the
             line of the use.
+        :return: A copy of the role, which keeps the name for each use.
         """
         role = copy.copy(self)
         role._after = name
@@ -383,7 +384,11 @@ class Names(Domain):
     site: t.ClassVar[Role]
 
     def role(self, name: str) -> RoleFunction | None:
-        """Return the role with the value of a name."""
+        """Return the role with the value of a name.
+
+        :param name: The name after the first `:`.
+        :return: The role, as `Role.after` gives it.
+        """
         return self.site.after(name)
 
     def merge_domaindata(

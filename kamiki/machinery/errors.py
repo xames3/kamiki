@@ -4,7 +4,7 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 16 December 2026
+Last updated on: 24 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
@@ -57,7 +57,11 @@ def place(file: str, line: int) -> str:
 
 
 def option(name: str) -> str:
-    """Return an option as rST writes it, for example `:width:`."""
+    """Return an option as rST writes it, for example `:width:`.
+
+    :param name: The name of the option.
+    :return: The name between colons.
+    """
     return f":{name}:"
 
 
@@ -86,7 +90,7 @@ def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
     :param line: The line of the directive.
     :param name: The option, for example `width`.
     :param last: Whether to find the last line of the option, for an
-        option that is given twice.
+        option that is given twice, defaults to `False`.
     :return: The line of the option, else `line`.
     """
     found = line
@@ -108,9 +112,11 @@ def listed(
 
     :param names: The names, in the order of the list.
     :param form: How each name is written: `repr` for conf.py, `str`
-        for rST and `option` for the options of a directive.
-    :param got: The name that was given. A long list then shows the
-        names that are closest to it.
+        for rST and `option` for the options of a directive, defaults
+        to `repr`.
+    :param got: The name that was given, defaults to `None`. A long
+        list then shows the names that are closest to it.
+    :return: The names on one line.
     """
     names = list(names)
     if len(names) > SHOWN:
@@ -131,7 +137,8 @@ def either(names: list[t.Any], form: Form = repr) -> str:
 
     :param names: The names that are correct, in the order of the
         list.
-    :param form: How each name is written, as in `listed`.
+    :param form: How each name is written, as in `listed`, defaults to
+        `repr`.
     :return: For example `either 'a', 'b' or 'c'`, or `'a'` alone.
     """
     text = listed(names, form)
@@ -144,7 +151,8 @@ def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
     :param names: The values that are correct, in the order of the
         list.
     :param got: The value that was given.
-    :param form: How each value is written, as in `listed`.
+    :param form: How each value is written, as in `listed`, defaults to
+        `repr`.
     :return: The message, as `unknown` gives it, with the values in
         their order, for example `expected either 'a' or 'b', got 'bb'
         instead; did you mean 'b'?`.
@@ -172,13 +180,15 @@ def unknown(
         value`.
     :param got: The name that was given.
     :param names: The names of the container.
-    :param form: How each name is written, as in `listed`.
-    :param fix: What follows the message, also after a near name.
-        `None` lists the names of one container when no name is near.
+    :param form: How each name is written, as in `listed`, defaults to
+        `repr`.
+    :param fix: What follows the message, also after a near name,
+        defaults to `None`. `None` lists the names of one container
+        when no name is near.
     :param cutoff: How near a name must be for a suggestion, as in
-        `suggestion`.
-    :param sort: Whether the names are sorted. A list of choices keeps
-        the order of its declaration.
+        `suggestion`, defaults to `CUTOFF`.
+    :param sort: Whether the names are sorted, defaults to `True`. A
+        list of choices keeps the order of its declaration.
     :return: For example `expected a valid value, got algn instead;
         did you mean align?`.
     """
@@ -201,9 +211,10 @@ def suggestion(
 
     :param got: The name that was given.
     :param names: The names that are correct.
-    :param form: How the name is written, as in `listed`.
+    :param form: How the name is written, as in `listed`, defaults to
+        `repr`.
     :param cutoff: How near a name must be, from 0 to 1, as `difflib`
-        measures it.
+        measures it, defaults to `CUTOFF`.
     :return: For example `; did you mean 'b'?`, or an empty text.
     """
     if isinstance(got, str) and (
@@ -217,8 +228,10 @@ class KamikiError(SphinxError):
     """A value from a site is wrong, so the build stops.
 
     :param message: What is wrong and what is correct.
-    :param file: The file that has the wrong value, if known.
-    :param line: The line of the wrong value in `file`, if known.
+    :param file: The file that has the wrong value, if known, defaults
+        to `""`.
+    :param line: The line of the wrong value in `file`, if known,
+        defaults to `0`.
     """
 
     __module__ = "kamiki"

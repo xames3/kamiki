@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The way from a page to other pages, after its content. It is a group
 of the machinery, so it is always on. A site picks its kind::
@@ -254,7 +254,7 @@ class Pager(Config):
 
     @functools.cached_property
     def chosen(self) -> tuple[list[str], int]:
-        """The pages around the page and the place of the next page.
+        """Return the pages around the page and the place of the next.
 
         The pages are in the order of the toctrees. The page reads them
         one time, for its cards and its start.
@@ -285,8 +285,8 @@ class Pager(Config):
 
         :param name: The page of the card.
         :return: The card, with the address from the page that shows
-            it. The day shows when the plugin updated is on and
-            the page of the card does not hide it.
+            it. The day shows when the plugin `updated` is on and the
+            page of the card does not hide it.
         """
         builder = self._app.builder
         node = self._app.env.titles.get(name)

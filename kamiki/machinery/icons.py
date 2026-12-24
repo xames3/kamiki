@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -22,16 +22,21 @@ Free does not have uses its fallback, else the build stops::
 
 A plugin declares the icon of each of its parts, and the Free icon of
 each Pro name in them. The machinery draws each one time, and the
-plugin reads `self.icons.link` and its template
-`kamiki.directive.icons.link`::
+plugin reads `self.icons.next` and its template
+`kamiki.breadcrumbs.icons.next`::
 
-    class Byline(Directive):
-        icons = {"time": "clock", "link": "link-simple"}
-        free = {"link-simple": "fa-solid fa-link"}
+    class Breadcrumbs(Config):
+        icons = {"first": "angles-right", "next": "angle-right"}
+        free = {
+            "angles-right": "fa-solid fa-angles-right",
+            "angle-right": "fa-solid fa-angle-right",
+        }
 
 A site changes the icon of a part by the group and the key::
 
-    kamiki.conf.icons.names = {"byline.time": "fa-solid fa-stopwatch"}
+    kamiki.conf.icons.names = {
+        "breadcrumbs.next": "fa-solid fa-chevron-right",
+    }
 
 `LANGUAGES` has the icon of each language, by one of its names in
 Pygments. A site adds a language or changes its icon::
@@ -147,7 +152,11 @@ LANGUAGES: t.Final[types.MappingProxyType[str, str]] = types.MappingProxyType(
 
 
 def words(text: str) -> frozenset[str]:
-    """Return the words of a text, which are names of icons."""
+    """Return the words of a text, which are names of icons.
+
+    :param text: The names, with spaces between them.
+    :return: Each name one time.
+    """
     return frozenset(text.split())
 
 
@@ -768,6 +777,8 @@ class Kit(Url):
     The address is `https://kit.fontawesome.com/`, the name of the kit
     and `.js`, for example
     `https://kit.fontawesome.com/a1b2c3d4e5.js`.
+
+    :param keywords: The rules of `Url`, other than `schemes`.
     """
 
     def __init__(self, **keywords: t.Any) -> None:
@@ -822,7 +833,8 @@ class Icons(Config):
         `light` and `thin` need a kit.
     :cvar kit: The Font Awesome kit, or `KAMIKI_ICONS_KIT`.
     :cvar names: The icons that the site gives to the parts, by the
-        group and the key of the part, for example `byline.time`.
+        group and the key of the part, for example
+        `breadcrumbs.next`.
     :cvar fallbacks: The Free icon of each Pro name, for a site without
         a kit.
     :cvar languages: The icons that the site gives to languages, by a
@@ -921,6 +933,9 @@ class Icons(Config):
 
         An icon of the site has priority over the icon of Kamiki, also
         for another name of the same language.
+
+        :param _app: The Sphinx application.
+        :param _config: The Sphinx configuration.
         """
         icons = {
             canonical(name): icon
@@ -941,12 +956,15 @@ class Icons(Config):
         """Draw the icons of each active class one time.
 
         The site instance of the class keeps them, so a plugin reads
-        `self.icons.time` and a template `kamiki.directive.icons.time`.
+        `self.icons.next` and a template
+        `kamiki.breadcrumbs.icons.next`.
         Without a kit, a default icon takes its form in
         `kamiki.conf.icons.fallbacks`, else in `free`, also when Free
         has its name. An icon from `kamiki.conf.icons.names` stays as
         the site wrote it.
 
+        :param _app: The Sphinx application.
+        :param _config: The Sphinx configuration.
         :raises KamikiError: For a class whose icons a site without a
             kit cannot draw.
         """
@@ -1002,7 +1020,7 @@ class Icons(Config):
         :param name: The language, by a name that Pygments knows, for
             example `py`.
         :param file: The name of the file, for a language that has no
-            icon, for example `setup.cfg` for a diff.
+            icon, for example `setup.cfg` for a diff, defaults to `""`.
         :return: The icon of the language, else that of the file, else
             a plain file.
         """
@@ -1025,7 +1043,7 @@ class Icons(Config):
 
         :param icon: The icon, as `Icon` reads it.
         :param forms: The Free icon of each Pro name, from the `free`
-            of the class that draws the icon.
+            of the class that draws the icon, defaults to `NONE`.
         :return: The classes of the icon.
         :raises ValueError: For an icon that Free does not have and
             that has no fallback, on a site without a kit.
@@ -1093,6 +1111,7 @@ def language_of(file: str) -> str | None:
     """Return the language of a file, or nothing for an unknown file.
 
     :param file: The name of the file, for example `xsnumpy/_core.py`.
+    :return: The first name of the language in Pygments, or `None`.
     """
     lexer = find_lexer_class_for_filename(file)
     return str(lexer.aliases[0]) if lexer and lexer.aliases else None
@@ -1153,7 +1172,11 @@ def free(style: str, name: str) -> str | None:
 
 
 def only_brand(name: str) -> bool:
-    """Return whether a name is a brand and no other icon of Free."""
+    """Return whether a name is a brand and no other icon of Free.
+
+    :param name: The name of the icon without `fa-`.
+    :return: Whether Free has it only in its brands.
+    """
     return name in FREE["brands"] and not (
         name in FREE["solid"] or name in FREE["regular"]
     )
@@ -1163,7 +1186,7 @@ def refusal(name: str, form: Form = repr) -> str:
     """Return why Font Awesome Free cannot draw an icon.
 
     :param name: The name of the icon without `fa-`.
-    :param form: How a name shows in the message.
+    :param form: How a name shows in the message, defaults to `repr`.
     :return: The message, with the closest Free name if one is near.
     """
     names = [f"fa-{each}" for style in FREE.values() for each in style]

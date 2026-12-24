@@ -4,14 +4,14 @@ Kamiki Metadata
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 24 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
 name of the field::
 
     class Feedback(Config):
-        url = Text(metadata=True)
+        url = Url(schemes=("https", "http", "mailto"), metadata=True)
 
 gives `:km-feedback-url:`. When Sphinx reads a page, the machinery
 checks each `km-` field with the contract of its value and keeps the
@@ -44,7 +44,7 @@ def add_fields() -> None:
     """Register the field of each value of the active groups.
 
     :raises KamikiError: For two values with one field, for example
-        `code_explain.x` and `code.explain_x`.
+        `nav.tagline.hide` and `nav.tagline_hide`.
     """
     fields.clear()
     off_fields.clear()

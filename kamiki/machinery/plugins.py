@@ -4,13 +4,13 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
 
     [project.entry-points."kamiki.plugins"]
-    quiz = "kamiki_quiz"
+    repository = "kamiki_repository"
 
 Each installed plugin loads, unless the site turns it off with
 `kamiki.conf.plugins.disabled`. A plugin whose classes declare
@@ -81,7 +81,7 @@ class Plugins(Config):
 
     A site names each plugin by its entry point name in conf.py::
 
-        kamiki.conf.plugins.enabled = ["page_transitions", "scrolltop"]
+        kamiki.conf.plugins.enabled = ["credit", "scrolltop"]
         kamiki.conf.plugins.disabled = ["feedback", "sitemap"]
 
     :cvar enabled: The plugins that start off and that the site turns
@@ -95,7 +95,13 @@ class Plugins(Config):
 
 
 class Listed(t.NamedTuple):
-    """The names in one list of `Plugins`, with their place."""
+    """The names in one list of `Plugins`, with their place.
+
+    :param names: The names of the plugins.
+    :param where: The list as the error names it, for example
+        `kamiki.conf.plugins.disabled`.
+    :param place: The file and the line, or nothing for a `-D`.
+    """
 
     names: tuple[str, ...]
     where: str
@@ -400,7 +406,11 @@ def owner(
 
 
 def chain(cls: type[Config]) -> list[type[Config]]:
-    """Return the classes with a spec, from the first parent on."""
+    """Return the classes with a spec, from the first parent on.
+
+    :param cls: The class.
+    :return: The classes that have a spec.
+    """
     return [
         base
         for base in reversed(cls.__mro__)
@@ -411,7 +421,13 @@ def chain(cls: type[Config]) -> list[type[Config]]:
 def plugin_of(
     cls: type, installed: dict[str, importlib.metadata.EntryPoint]
 ) -> str | None:
-    """Return the plugin whose package has the module of a class."""
+    """Return the plugin whose package has the module of a class.
+
+    :param cls: The class.
+    :param installed: The entry points of the plugins by name.
+    :return: The name of the plugin, or `None` for a class of no
+        plugin.
+    """
     module = cls.__module__
     for name, point in installed.items():
         if module == point.module or module.startswith(f"{point.module}."):
@@ -449,7 +465,11 @@ def agreed(owners: dict[str, str | None]) -> dict[str, bool]:
 
 
 def is_machinery(cls: type) -> bool:
-    """Return whether a class is in `kamiki.machinery`."""
+    """Return whether a class is in `kamiki.machinery`.
+
+    :param cls: The class.
+    :return: Whether the machinery declares it.
+    """
     return cls.__module__.startswith(MACHINERY)
 
 
@@ -520,6 +540,7 @@ def setup_of(
     ]
 
     def setup(app: Sphinx) -> ExtensionMetadata:
+        """Start the classes and give Sphinx the data of the plugin."""
         start(app, classes)
         for locale in locales:
             app.add_message_catalog("sphinx", locale)

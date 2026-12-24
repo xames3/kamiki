@@ -4,49 +4,54 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 10 December 2026
+Last updated on: 24 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, its docstring lists each option, and each
 public property is a value of its template::
 
-    class Byline(Directive):
-        '''The byline directive.
+    class Repository(Directive):
+        '''The repository directive.
 
         Options::
 
-            - `align`: left, center or right.
-            - `class`: More classes for the byline.
+            - `hide-stars`: Whether the card has no stars.
+            - `hide-forks`: Whether the card has no forks.
+            - `class`: More classes for the card.
             - `name`: A name for links.
         '''
 
         has_content = True
-        align = Choice(
-            "left", "center", "right", default="left", config=True
-        )
+        required_arguments = 1
+        hide_stars = Switch(default=False)
+        hide_forks = Switch(default=False)
 
         @property
-        def centered(self):
-            return self.align == "center"
+        def url(self):
+            return f"https://github.com/{self.arguments[0]}"
 
-    kamiki.conf.byline.align = "center"
+    .. repository:: xames3/slowtorch
+        :hide-forks:
 
-The class name gives the directive, so `Byline` gives `.. byline::`
-and `CodeExplain` gives `.. code-explain::`. `directive = "banner"` in
-the class body gives a new directive with its own group, and the
-parent stays. An attribute `icon_position` gives the option
-`:icon-position:`. A value comes from an rST option, unless its
-contract says otherwise.
+        A subset of core PyTorch features re-built in pure Python.
+
+The class name gives the directive, so `Repository` gives
+`.. repository::`, and two words get a hyphen, as in
+`.. code-explain::`. A class that sets `directive` to another name
+gives a new directive with its own group, and its parent stays. The
+attribute `hide_stars` gives the option `:hide-stars:`. A value comes
+from an rST option, unless its contract says otherwise.
 
 Each use of the directive is one instance. `run` checks the options
 and gives one node, which keeps the given options, the arguments and
 the parsed content. When Sphinx writes the page, the machinery makes
 the instance again with each value in this order: the rST option, the
 page metadata, conf.py and the default. It reads the properties and
-renders the template, `byline/byline.html.jinja`, where each value is
-`kamiki.directive.<name>`::
+renders the template, `repository/repository.html.jinja`, where each
+value is `kamiki.directive.<name>`::
 
-    <div class="km-byline">{{ kamiki.directive.content }}</div>
+    <a class="{{ kamiki.directive.bem }}"
+       href="{{ kamiki.directive.url }}">
 """
 
 import typing as t

@@ -4,7 +4,7 @@ Kamiki Updated
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The day of the last change of a page, first in the line above its
 title. The day and its format come from the dates of the machinery. A
@@ -27,8 +27,8 @@ from kamiki.machinery.dates import Dates
 class Updated(Config):
     """The day of the last change of each page.
 
-    :cvar hide: Hide the day on each page, or on one page with
-        `:km-updated-hide:`.
+    :cvar hide: Whether the day is hidden on each page, or on one page
+        with `:km-updated-hide:`.
     """
 
     hide = Switch(default=False, metadata=True)

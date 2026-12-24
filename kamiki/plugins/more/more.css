@@ -11,7 +11,7 @@ lines fade into the page above the dock with the button. The fade is wider than
 the text, so it covers the blur of the entrance at the sides. While the page is
 open, the dock stays at the bottom of the window until the end of the text. A
 page without the script, a printed page and a fold that failed show the full
-text with no dock.
+text with no dock. While the page leaves, the fade is a layer above the text.
 */
 
 .km-more {
@@ -76,6 +76,11 @@ text with no dock.
 
     .km-more--folded > .km-more__dock::before {
         opacity: 1;
+    }
+
+    .km-document--leaving .km-more--folded > .km-more__dock::before {
+        view-transition-name: var(--km-leave-cover);
+        view-transition-class: km-cover;
     }
 
     .km-more__dock[hidden],

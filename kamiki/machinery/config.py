@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -613,7 +613,7 @@ def values_of(
                     *value.place,
                 )
             for keyword in ("required", "environ"):
-                if keyword == "required" and value.domain:
+                if keyword == "required" and (value.domain or value.inline):
                     continue
                 if getattr(value, keyword) and not value.config:
                     raise KamikiError(

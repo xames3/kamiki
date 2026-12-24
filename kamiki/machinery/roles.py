@@ -4,7 +4,7 @@ Kamiki Roles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
 contracts, and its docstring lists each option. One value can be the
@@ -17,16 +17,20 @@ come after `?`, with `&` between them::
         Options::
 
             - `color`: The colour of the line.
-            - `width`: The width of the line, from 1 to 6.
+            - `width`: The width of the line, from 0.5 to 4.
             - `class`: More classes.
         '''
 
-        color = Text(inline=True, config=True)
+        color = Paint(default="#FF9800", inline=True, config=True)
         width = Number(
-            min=1, max=6, default=2, query=True, config=True
+            min=0.5, max=4, default=2.5, query=True, config=True
         )
 
     :underline:`important <red?width=3>`
+
+With `required=True`, each use needs the value between `<` and `>`, or
+a preset. A role shows only its words in a link, in the header, in the
+sidebar and in a list of pages.
 
 A role without a value between `<` and `>` takes `?` in its text, as
 in `:ticker:`1200?short``. `.. role::` presets the values of a new
@@ -99,6 +103,9 @@ if t.TYPE_CHECKING:
 
 VALUE: t.Final[re.Pattern[str]] = re.compile(
     r"(?:^|(?<=\s))<([^<]*)(?<!\x00)>\Z"
+)
+OPENED: t.Final[re.Pattern[str]] = re.compile(
+    r"(?:^|(?<=\s))(?<!\x00)<(?=\S)[^>]*\Z"
 )
 QUERY: t.Final[re.Pattern[str]] = re.compile(r"(?<!\x00)\?")
 
@@ -241,6 +248,11 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                 self.fail(
                     f"expected {spec.inline} between < and >, got none instead"
                 )
+        elif spec.inline and OPENED.search(text):
+            self.fail(
+                f"expected {spec.inline} between < and >, got"
+                f" {utils.unescape(text)} instead"
+            )
         elif spec.queries and not spec.inline:
             text, *rest = QUERY.split(text, maxsplit=1)
             query = rest[0] if rest else None
@@ -293,7 +305,18 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         """Give the node of the use, which the template renders later.
 
         :return: The node, and no messages.
+        :raises KamikiError: For a use with no text, or with no value
+            that it needs.
         """
+        inline = self.spec.inline
+        if (
+            inline
+            and self.spec.values[inline].required
+            and (getattr(self, inline) is None)
+        ):
+            self.fail(f"expected {inline} between < and >, got none instead")
+        if not self.text:
+            self.fail("expected some text, got none instead")
         node = templates.km_role(
             self.rawtext,
             self.text,

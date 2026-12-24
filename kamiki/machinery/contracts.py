@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -236,7 +236,8 @@ class Contract:
         there is no value.
     :param required: Whether a site must set the value. With
         `domain=True`, whether each use must name the value, so there
-        is no role without a name after `:`.
+        is no role without a name after `:`. With `inline=True`,
+        whether each use of the role needs the value.
     :param config: Whether conf.py can set the value. `None` follows
         the convention of the class that owns it.
     :param option: Whether an rST option can set the value. `None`

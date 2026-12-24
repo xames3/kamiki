@@ -243,10 +243,8 @@ class Contract:
     :param option: Whether an rST option can set the value. `None`
         follows the convention of the class that owns it.
     :param metadata: Whether the page metadata can set the value.
-    :param inline: Whether the value of a role is the text between `<`
-        and `>`, as in `:underline:\`text <red>\``.
-    :param query: Whether the value of a role can come after `?`, as
-        in `:underline:\`text <red?width=3>\``.
+    :param inline: Whether the value of a role is all the text between
+        `<` and `>`, as in `:stylise:\`text <color: red;>\``.
     :param domain: Whether the value of a role comes from the name of
         the role, after `:`, as in `:fa-icon:solid:\`heart\``.
     :param environ: Whether an environment variable can set the value.
@@ -264,7 +262,6 @@ class Contract:
         option: bool | None = None,
         metadata: bool = False,
         inline: bool = False,
-        query: bool = False,
         domain: bool = False,
         environ: bool = False,
     ) -> None:
@@ -280,7 +277,6 @@ class Contract:
         self.option = option
         self.metadata = metadata
         self.inline = inline
-        self.query = query
         self.domain = domain
         self.environ = environ
         try:
@@ -297,16 +293,8 @@ class Contract:
             raise ValueError(
                 "expected a default or required=True, got both instead"
             )
-        places = [
-            each
-            for each in ("inline", "query", "domain")
-            if getattr(self, each)
-        ]
-        if len(places) > 1:
-            raise ValueError(
-                "expected one of inline, query or domain, got"
-                f" {' and '.join(places)} instead"
-            )
+        if self.inline and self.domain:
+            raise ValueError("expected inline or domain, got both instead")
         if self.domain:
             if self.option:
                 raise ValueError("expected domain or option, got both instead")

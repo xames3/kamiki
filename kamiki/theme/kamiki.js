@@ -1291,7 +1291,7 @@ A new colour mode sends km:colormode on the document::
             : number;
     }
 
-    function timeOf(value) {
+    function msOf(value) {
         const number = parseFloat(value);
         return value.trim().endsWith('ms') ? number : number * 1000;
     }
@@ -1448,7 +1448,7 @@ A new colour mode sends km:colormode on the document::
         doze() {
             this.timer = 0;
             if (!this.awake()) return;
-            const hold = timeOf(this.token('hold'));
+            const hold = msOf(this.token('hold'));
             const quiet = performance.now() - this.moved;
             if (quiet < hold) {
                 this.timer = window.setTimeout(() => this.doze(), hold - quiet);
@@ -1470,7 +1470,7 @@ A new colour mode sends km:colormode on the document::
             if (!this.timer) {
                 this.timer = window.setTimeout(
                     () => this.doze(),
-                    timeOf(this.token('hold')),
+                    msOf(this.token('hold')),
                 );
             }
         }

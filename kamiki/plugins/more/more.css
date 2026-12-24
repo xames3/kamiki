@@ -4,10 +4,11 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 19 December 2026
+Last updated on: 23 December 2026
 
 The fold of a long page. The content shows one screen of text, and its last
-lines fade into the page above the dock with the button. While the page is
+lines fade into the page above the dock with the button. The fade is wider than
+the text, so it covers the blur of the entrance at the sides. While the page is
 open, the dock stays at the bottom of the window until the end of the text. A
 page without the script, a printed page and a fold that failed show the full
 text with no dock.
@@ -59,7 +60,7 @@ text with no dock.
     .km-more__dock::before {
         content: "";
         position: absolute;
-        inset: 0 0 calc(-1 * var(--km-more-dock));
+        inset: 0 calc(-2 * var(--km-focus-blur)) calc(-1 * var(--km-more-dock));
         z-index: -1;
         background:
             linear-gradient(

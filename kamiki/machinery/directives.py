@@ -4,14 +4,14 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, its docstring lists each option, and each
 public property is a value of its template::
 
-    class Repository(Directive):
-        '''The repository directive.
+    class Github(Directive):
+        '''The github directive.
 
         Options::
 
@@ -30,25 +30,24 @@ public property is a value of its template::
         def url(self):
             return f"https://github.com/{self.arguments[0]}"
 
-    .. repository:: xames3/slowtorch
+    .. github:: xames3/slowtorch
         :hide-forks:
 
         A subset of core PyTorch features re-built in pure Python.
 
-The class name gives the directive, so `Repository` gives
-`.. repository::`, and two words get a hyphen, as in
-`.. code-explain::`. A class that sets `directive` to another name
-gives a new directive with its own group, and its parent stays. The
-attribute `hide_stars` gives the option `:hide-stars:`. A value comes
-from an rST option, unless its contract says otherwise.
+The class name gives the directive, so `Github` gives `.. github::`,
+and two words get a hyphen. A class that sets `directive` to another
+name gives a new directive with its own group, and its parent stays.
+The attribute `hide_stars` gives the option `:hide-stars:`. A value
+comes from an rST option, unless its contract says otherwise.
 
 Each use of the directive is one instance. `run` checks the options
 and gives one node, which keeps the given options, the arguments and
 the parsed content. When Sphinx writes the page, the machinery makes
 the instance again with each value in this order: the rST option, the
 page metadata, conf.py and the default. It reads the properties and
-renders the template, `repository/repository.html.jinja`, where each
-value is `kamiki.directive.<name>`::
+renders the template, `github/github.html.jinja`, where each value is
+`kamiki.directive.<name>`::
 
     <a class="{{ kamiki.directive.bem }}"
        href="{{ kamiki.directive.url }}">

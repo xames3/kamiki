@@ -4,13 +4,13 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
 
     [project.entry-points."kamiki.plugins"]
-    repository = "kamiki_repository"
+    github = "kamiki_github"
 
 Each installed plugin loads, unless the site turns it off with
 `kamiki.conf.plugins.disabled`. A plugin whose classes declare

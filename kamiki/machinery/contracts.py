@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -18,6 +18,11 @@ the file and the line of the declaration. `check` reads a value from
 Python (conf.py). `parse` reads a value from text (an rST option, the
 page metadata or a `-D`). Both give the value in one immutable form, or
 raise `TypeError` or `ValueError` with the reason.
+
+A contract reads one type. `|` joins two contracts for a value that
+takes two types, such as a number or the word `auto`::
+
+    span = Number(int, min=1, max=6, default=1) | Text("auto")
 
 The class that owns the contract keeps each checked value in its
 instance. A contract gives its default only when the instance has no
@@ -33,12 +38,15 @@ import types
 import typing as t
 from urllib.parse import urlsplit
 
+from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import suggestion
 from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Mapping as AbstractMapping
 
     from kamiki.machinery.errors import Form
@@ -57,6 +65,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "doctree",
         "env",
         "given",
+        "host",
         "ids",
         "lineno",
         "name",
@@ -145,6 +154,9 @@ FILE: t.Final[re.Pattern[str]] = re.compile(
     r"(?!(?:.*/)?\.\.(?:/|$))[\w.+-][\w./+-]*"
 )
 TIME: t.Final[re.Pattern[str]] = re.compile(r"([0-9]+(?:\.[0-9]+)?)(ms|s)")
+LENGTH: t.Final[re.Pattern[str]] = re.compile(
+    r"(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,3})?rem|0"
+)
 DATE_FORMAT: t.Final[str] = "%d %b %Y"
 DIRECTIVE: t.Final[re.Pattern[str]] = re.compile(r"%(-?.)")
 DATE_PARTS: t.Final[dict[str, str]] = {
@@ -188,6 +200,15 @@ WEEKDAYS: t.Final[tuple[str, ...]] = (
 )
 SAMPLE: t.Final[dt.date] = dt.date(2026, 3, 2)
 CENTURY: t.Final[int] = 69
+NOT_ARGUMENTS: t.Final[tuple[str, ...]] = (
+    "required",
+    "config",
+    "option",
+    "metadata",
+    "inline",
+    "domain",
+    "environ",
+)
 
 
 class ItemError(ValueError):
@@ -259,6 +280,9 @@ class Contract:
     :param environ: Whether an environment variable can set the value,
         defaults to `False`. Its name is the `-D` name in capitals, for
         example `KAMIKI_ICONS_KIT`.
+    :param argument: Whether the value is the argument of a directive,
+        as in `.. columns:: 3`, defaults to `False`. Each use must give
+        it.
     :raises KamikiError: For a declaration that isn't correct.
     """
 
@@ -273,10 +297,13 @@ class Contract:
         inline: bool = False,
         domain: bool = False,
         environ: bool = False,
+        argument: bool = False,
     ) -> None:
         """Keep the rules and check the declaration."""
         frame = sys._getframe()
-        while frame.f_back and frame.f_locals.get("self") is self:
+        while frame.f_back and isinstance(
+            frame.f_locals.get("self"), Contract
+        ):
             frame = frame.f_back
         self.place = frame.f_code.co_filename, frame.f_lineno
         self.name = ""
@@ -288,6 +315,7 @@ class Contract:
         self.inline = inline
         self.domain = domain
         self.environ = environ
+        self.argument = argument
         try:
             self.verify()
         except (TypeError, ValueError) as error:
@@ -306,7 +334,14 @@ class Contract:
             )
         if self.inline and self.domain:
             raise ValueError("expected inline or domain, got both instead")
-        if self.domain:
+        if self.argument:
+            for name in NOT_ARGUMENTS:
+                if getattr(self, name):
+                    raise ValueError(
+                        f"expected argument or {name}, got both instead"
+                    )
+            self.config = self.option = False
+        elif self.domain:
             if self.option:
                 raise ValueError("expected domain or option, got both instead")
             if self.required and (self.config or self.metadata):
@@ -319,12 +354,16 @@ class Contract:
             raise ValueError(
                 "expected config, option or metadata, got none instead"
             )
-        for name in ("metadata", "environ", "domain"):
+        for name in ("metadata", "environ", "domain", "argument"):
             if getattr(self, name) and not self.textual:
                 raise TypeError(
                     f"expected a contract with a text form for {name}=True,"
                     f" got {type(self).__name__} instead"
                 )
+        if self.argument and self.default is not None:
+            raise ValueError(
+                "expected no default with argument=True, got one instead"
+            )
         if self.default is not None:
             try:
                 self.default = self.check(self.default)
@@ -335,6 +374,15 @@ class Contract:
     def textual(self) -> bool:
         """Return whether the contract reads a value from text."""
         return type(self).parse is not Contract.parse
+
+    @property
+    def fixed(self) -> tuple[str, ...]:
+        """Return the fixed words that it takes, or none for others."""
+        return ()
+
+    def __or__(self, other: Contract) -> Either:
+        """Join two contracts, as in `Number() | Text("auto")`."""
+        return Either(self, other)
 
     def __set_name__(self, owner: type, name: str) -> None:
         """Keep the name of the value and check it.
@@ -587,6 +635,69 @@ class Duration(Contract):
         return self.check(text or "none", str)
 
 
+class Space(Contract):
+    """One or two lengths in `rem`, such as `1.5rem` or `1rem 2rem`.
+
+    The value is a tuple of two lengths. One length counts for the two.
+    A gap has the space between the rows, then between the columns. A
+    margin has the space above, then below::
+
+        gap = Choice(*SIZES, default="small") | Space(max=4)
+
+        .. columns:: 2
+            :gap: 1rem 2rem
+
+    :param max: The largest length, in `rem`.
+    :param keywords: The rules of all contracts.
+    """
+
+    def __init__(self, *, max: float, **keywords: t.Any) -> None:
+        """Keep the largest length."""
+        self.max = max
+        super().__init__(**keywords)
+
+    def verify(self) -> None:
+        """Check the largest length."""
+        if type(self.max) not in (int, float) or not self.max > 0:
+            raise ValueError(
+                f"expected max of more than 0, got {self.max!r} instead"
+            )
+        super().verify()
+
+    def check(self, value: t.Any, form: Form = repr) -> tuple[str, str]:
+        """Read the lengths as a tuple of two. `0` becomes `0rem`."""
+        lengths = value.split() if isinstance(value, str) else value
+        if (
+            not isinstance(lengths, list | tuple)
+            or len(lengths) not in (1, 2)
+            or not all(map(self.fits, lengths))
+        ):
+            half = f"{self.max / 2:g}rem"
+            examples = listed((half, f"{half} {self.max:g}rem"), form)
+            raise ValueError(
+                f"expected lengths up to {self.max:g}rem such as {examples},"
+                f" got {form(value)} instead"
+            )
+        found = ["0rem" if each == "0" else each for each in lengths]
+        return found[0], found[-1]
+
+    def parse(self, text: str | None) -> tuple[str, str]:
+        """Read the lengths, with a space between them."""
+        return self.check(text or "none", str)
+
+    def fits(self, length: object) -> bool:
+        """Return whether a length is correct and in the range.
+
+        :param length: The length, for example `1.5rem`.
+        :return: Whether it's text in `rem`, from 0 to `max`.
+        """
+        return (
+            isinstance(length, str)
+            and LENGTH.fullmatch(length) is not None
+            and float(length.removesuffix("rem")) <= self.max
+        )
+
+
 class Text(Contract):
     """Text that isn't blank and has no control characters.
 
@@ -609,6 +720,13 @@ class Text(Contract):
         :km-feedback-button: Tell me
         :km-page-title: The byline directive
 
+    `Text("auto")` takes only the word `auto`, next to another
+    contract::
+
+        span = Number(int, min=1, max=6, default=1) | Text("auto")
+
+    :param word: The one word that it takes, defaults to `None`. `None`
+        takes each text.
     :param min: The smallest number of characters, defaults to `1`.
     :param max: The largest number of characters, defaults to
         `TEXT_LENGTH`.
@@ -616,15 +734,27 @@ class Text(Contract):
     """
 
     def __init__(
-        self, *, min: int = 1, max: int = TEXT_LENGTH, **keywords: t.Any
+        self,
+        word: str | None = None,
+        /,
+        *,
+        min: int = 1,
+        max: int = TEXT_LENGTH,
+        **keywords: t.Any,
     ) -> None:
-        """Keep the lengths of the text."""
+        """Keep the word and the lengths of the text."""
+        self.word = word
         self.min = min
         self.max = max
         super().__init__(**keywords)
 
     def verify(self) -> None:
-        """Check the lengths."""
+        """Check the word and the lengths."""
+        if self.word is not None and (
+            not isinstance(self.word, str)
+            or self.word.split(maxsplit=1) != [self.word]
+        ):
+            raise ValueError(f"expected one word, got {self.word!r} instead")
         if type(self.min) is not int or self.min < 1:
             raise ValueError(
                 f"expected min of 1 or more, got {self.min!r} instead"
@@ -635,6 +765,11 @@ class Text(Contract):
             )
         super().verify()
 
+    @property
+    def fixed(self) -> tuple[str, ...]:
+        """Return the one word that it takes, if there is one."""
+        return () if self.word is None else (self.word,)
+
     def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the text without the spaces around it."""
         if not isinstance(value, str):
@@ -642,6 +777,8 @@ class Text(Contract):
         text = value.strip()
         if not text:
             raise ValueError("expected some text, got none instead")
+        if self.fixed and text not in self.fixed:
+            raise ValueError(one_of(self.fixed, text, form))
         if self.min > 1 and not self.min <= len(text) <= self.max:
             raise ValueError(
                 f"expected {self.min} to {self.max} characters, got"
@@ -749,6 +886,11 @@ class Choice(Contract):
                 )
         super().verify()
 
+    @property
+    def fixed(self) -> tuple[str, ...]:
+        """Return the words of the list."""
+        return self.choices
+
     def check(self, value: t.Any, form: Form = repr) -> str:
         """Read one of the words."""
         if value not in self.choices or not isinstance(value, str):
@@ -832,6 +974,21 @@ class List(Contract):
             except (TypeError, ValueError) as error:
                 raise ValueError(f"item {index}: {error}") from None
         return self.check(items, str)
+
+
+class Names(List):
+    """One name, or a list of names, for a class attribute."""
+
+    def check(self, value: t.Any, form: Form = repr) -> tuple[t.Any, ...]:
+        """Read one name as a list of one name."""
+        if isinstance(value, str):
+            value = (value,)
+        elif not isinstance(value, list | tuple):
+            raise TypeError(
+                f"expected a name or a list of names, got {form(value)}"
+                " instead"
+            )
+        return super().check(value, form)
 
 
 class Mapping(Contract):
@@ -1364,3 +1521,121 @@ class Icon(Contract):
                 f" got {form(value)} instead"
             )
         return rest
+
+
+class Either(Contract):
+    """Two contracts for one value, as `|` joins them.
+
+    The first contract that reads the value gives it. A rule of all
+    contracts, for example the default, goes on one of the two::
+
+        class Column(Directive):
+            span = Number(int, min=1, max=6, default=1) | Text("auto")
+
+        .. column::
+            :span: auto
+
+    A wrong value gives one message with the fixed words first, for
+    example `expected auto or 1 to 6, got 7 instead`.
+
+    :param pair: The two contracts. One that `|` made counts as its
+        own contracts.
+    """
+
+    def __init__(self, *pair: Contract) -> None:
+        """Keep the contracts, and take the rules of the two."""
+        self.pair = pair
+        self.contracts: tuple[Contract, ...] = tuple(
+            each
+            for one in pair
+            for each in (one.contracts if isinstance(one, Either) else (one,))
+        )
+        super().__init__(
+            **{
+                name: value
+                for each in pair
+                for name, value in given_rules(each).items()
+            }
+        )
+
+    def verify(self) -> None:
+        """Check that the two are contracts and give each rule once."""
+        for each in self.pair:
+            if not isinstance(each, Contract):
+                raise TypeError(f"expected a contract, got {each!r} instead")
+        first, second = map(given_rules, self.pair)
+        for name in first:
+            if name in second:
+                raise ValueError(
+                    f"expected {name} on one of the two contracts, got it on"
+                    " both instead"
+                )
+        super().verify()
+
+    @property
+    def textual(self) -> bool:
+        """Return whether each contract reads text."""
+        return all(each.textual for each in self.contracts)
+
+    @property
+    def fixed(self) -> tuple[str, ...]:
+        """Return the fixed words of all its contracts."""
+        return tuple(word for each in self.contracts for word in each.fixed)
+
+    def check(self, value: t.Any, form: Form = repr) -> t.Any:
+        """Read the value with the first contract that takes it."""
+        return self.first(lambda each: each.check(value, form), value, form)
+
+    def parse(self, text: str | None) -> t.Any:
+        """Read the text with the first contract that takes it."""
+        return self.first(lambda each: each.parse(text), text or "none", str)
+
+    def override(self, text: str) -> t.Any:
+        """Read a `-D` with the first contract that takes it."""
+        return self.first(lambda each: each.override(text), text, str)
+
+    def first(
+        self, read: Callable[[Contract], t.Any], value: object, form: Form
+    ) -> t.Any:
+        """Return what the first contract that takes a value reads.
+
+        :param read: How a contract reads the value.
+        :param value: The value, for the message.
+        :param form: How a value shows in the message.
+        :return: The value in its immutable form.
+        :raises ValueError: For a value that no contract takes.
+        """
+        others: list[str] = []
+        for each in self.contracts:
+            try:
+                return read(each)
+            except (TypeError, ValueError) as error:
+                if not each.fixed:
+                    text = str(error).removeprefix("expected ")
+                    others.append(text.partition(", got ")[0])
+        words = self.fixed
+        if not others:
+            raise ValueError(one_of(words, value, form))
+        if len(words) > SHOWN:
+            others.insert(0, listed(words, form))
+        elif words:
+            others.insert(0, ", ".join(map(form, words)))
+        raise ValueError(
+            f"expected {' or '.join(others)}, got {form(value)} instead"
+            + suggestion(value, words, form)
+        )
+
+
+def given_rules(contract: object) -> dict[str, t.Any]:
+    """Return the rules of all contracts that a contract gives.
+
+    :param contract: The contract.
+    :return: Each rule that isn't as `Contract` has it, for example
+        `{"default": "small"}`.
+    """
+    known = Contract.__init__.__kwdefaults__ or {}
+    return {
+        name: value
+        for name, unset in known.items()
+        if (value := getattr(contract, name, unset)) is not unset
+    }

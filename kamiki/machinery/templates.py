@@ -113,6 +113,7 @@ from kamiki.machinery.config import off_groups
 from kamiki.machinery.config import page_of
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import path
+from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
@@ -134,6 +135,8 @@ if t.TYPE_CHECKING:
     from sphinx.config import Config as SphinxConfig
     from sphinx.environment import BuildEnvironment
     from sphinx.writers.html5 import HTML5Translator
+
+    from kamiki.machinery.errors import Form
 
 SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
@@ -230,6 +233,37 @@ def classes(argument: str) -> list[str]:
         given if BEM_NAME.fullmatch(given) else each
         for given, each in zip(argument.split(), made, strict=True)
     ]
+
+
+class Classes(Contract):
+    """Class names, with a space between them.
+
+    The value is a tuple of names, each one as `classes` reads it::
+
+        column = Classes()
+
+        .. columns:: 2
+            :column: km-text--lead
+    """
+
+    def check(self, value: t.Any, form: Form = repr) -> tuple[str, ...]:
+        """Read the names as a tuple."""
+        names = " ".join(value) if isinstance(value, tuple) else value
+        try:
+            return tuple(classes(names))
+        except AttributeError, ValueError:
+            raise ValueError(
+                f"expected a class name such as {form('wide-image')}, got"
+                f" {form(value)} instead"
+            ) from None
+
+    def parse(self, text: str | None) -> tuple[str, ...]:
+        """Read the names."""
+        if not text:
+            raise ValueError(
+                "expected a class name such as wide-image, got none instead"
+            )
+        return self.check(text, str)
 
 
 @events.on("config-inited", priority=150)
@@ -998,7 +1032,9 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
 
 
 def use_of(
-    node: km_directive | km_role, pagename: str, doctree: nodes.document
+    node: km_directive | km_role,
+    pagename: str,
+    doctree: nodes.document | None,
 ) -> Markup:
     """Make the instance of one use of a directive or a role again.
 
@@ -1006,12 +1042,15 @@ def use_of(
     :param pagename: The page, for example `docs/slowtorch/tensor`.
     :param doctree: The page.
     :return: The instance, with the values of the site, of the page and
-        of the use.
+        of the use, and with its node.
     """
     cls = registered[node.kind][node["km_name"]].cls
     use = page_of(cls, pagename, doctree)
     vars(use).update(
-        node["km_values"], **node["km_parts"], name=node["km_name"]
+        node["km_values"],
+        **node["km_parts"],
+        name=node["km_name"],
+        _node=node,
     )
     return use
 

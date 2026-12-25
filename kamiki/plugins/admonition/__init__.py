@@ -4,7 +4,7 @@ Kamiki Admonition
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The box of a note, a tip or a warning. Each of the ten kinds of Sphinx
 has its colour and its icon, and the icon gives the title to the eye.
@@ -14,7 +14,7 @@ A site changes the icon of one kind::
 
 Caution and attention take the icon and the colour of a warning. A
 box of `.. admonition::` with its own title shows the title and has
-no icon.
+no icon. A box has no room for columns, so it refuses them.
 """
 
 import typing as t
@@ -29,6 +29,7 @@ if t.TYPE_CHECKING:
 class Admonition(Config):
     """The box of a note, a tip or a warning."""
 
+    disallows = "columns"
     icons = {
         "note": "circle-info",
         "seealso": "globe",

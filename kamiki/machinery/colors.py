@@ -4,7 +4,7 @@ Kamiki Colors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The colours of the site. A role takes a hex colour, hsl numbers or the
 name of a colour. `red`, `yellow`, `green` and `blue` are always there,
@@ -76,27 +76,6 @@ PALETTE: t.Final[dict[str, str]] = {
 }
 
 
-class Name(Text):
-    """The name of a colour, in lower case.
-
-    :param keywords: The rules of `Text`, other than `max`.
-    """
-
-    def __init__(self, **keywords: t.Any) -> None:
-        """Take a name of 64 characters at most."""
-        super().__init__(max=NAME_LENGTH, **keywords)
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the name."""
-        name = super().check(value, form).lower()
-        if not COLOR_NAME.fullmatch(name):
-            raise ValueError(
-                "expected a name of letters, digits, - and _, got"
-                f" {form(value)} instead"
-            )
-        return name
-
-
 class Color(Text):
     """A hex colour, or the three numbers of hsl."""
 
@@ -143,7 +122,17 @@ class Colors(Config):
         or hsl numbers.
     """
 
-    names = Mapping(Name(), Color(), default={})
+    names = Mapping(
+        Text(
+            max=NAME_LENGTH,
+            lower=True,
+            pattern=COLOR_NAME,
+            noun="a name of letters, digits, - and _",
+            example="brand",
+        ),
+        Color(),
+        default={},
+    )
 
     def draw(self, color: str) -> str:
         """Return a colour for CSS.

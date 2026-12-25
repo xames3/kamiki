@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -84,8 +84,6 @@ if t.TYPE_CHECKING:
     from sphinx.config import Config as SphinxConfig
     from sphinx.environment import BuildEnvironment
 
-    from kamiki.machinery.errors import Form
-
 ROBOTS: t.Final[tuple[str, ...]] = (
     "all",
     "follow",
@@ -119,50 +117,6 @@ ATTRIBUTES: t.Final[re.Pattern[str]] = re.compile(
 )
 
 
-class Host(Text):
-    """A host name, for example `mes3.dev`, in lower case.
-
-    A host is only itself, with no wildcard, so a site lists each
-    subdomain.
-
-    :param keywords: The rules of `Text`, other than `max`.
-    """
-
-    def __init__(self, **keywords: t.Any) -> None:
-        """Take a host name of 253 characters at most."""
-        super().__init__(max=HOST_LENGTH, **keywords)
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the host name."""
-        host = super().check(value, form).lower()
-        if not HOST.fullmatch(host):
-            raise ValueError(
-                f"expected a host name such as {form('mes3.dev')}, got"
-                f" {form(value)} instead"
-            )
-        return host
-
-
-class Attributes(Text):
-    """The `data-` and `aria-` attributes of a link, as HTML has them.
-
-    A booking widget, for example, reads `data-cal-link="you/30min"`.
-    Other attributes could change what the link does, so they stop
-    the build.
-    """
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the attributes."""
-        text = super().check(value, form)
-        if not ATTRIBUTES.fullmatch(text):
-            example = form('data-cal-link="you/30min"')
-            raise ValueError(
-                f"expected data- or aria- attributes such as {example}, got"
-                f" {form(value)} instead"
-            )
-        return text
-
-
 class Links(Config):
     """How the links of the site open.
 
@@ -171,10 +125,21 @@ class Links(Config):
 
     :cvar new_tab: Whether a link to another host opens in a new tab.
     :cvar hosts: The other hosts of the site, for example `mes3.dev`.
+        A host is only itself, with no wildcard, so a site lists each
+        subdomain.
     """
 
     new_tab = Switch(default=True)
-    hosts = List(Host(), default=())
+    hosts = List(
+        Text(
+            max=HOST_LENGTH,
+            lower=True,
+            pattern=HOST,
+            noun="a host name",
+            example="mes3.dev",
+        ),
+        default=(),
+    )
 
     @property
     def rel(self) -> str:
@@ -407,6 +372,8 @@ class Buttons(Config, abstract=True):
 
     :cvar buttons: The links by their name. Each has a `url`, an `icon`
         and `extras`, the `data-` and `aria-` attributes of the link.
+        Other attributes could change what the link does, so they stop
+        the build.
     """
 
     buttons = Mapping(
@@ -416,7 +383,11 @@ class Buttons(Config, abstract=True):
                 schemes=("https", "http", "mailto"), paths=True, required=True
             ),
             icon=Icon(),
-            extras=Attributes(),
+            extras=Text(
+                pattern=ATTRIBUTES,
+                noun="data- or aria- attributes",
+                example='data-cal-link="you/30min"',
+            ),
         ),
         default={},
     )

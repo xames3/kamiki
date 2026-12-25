@@ -4,7 +4,7 @@ Kamiki Email
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 A link that opens an email. The address comes after the text, or it's
 the text. The subject comes after the text too::
@@ -29,24 +29,8 @@ from kamiki.machinery.contracts import Text
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
-    from kamiki.machinery.errors import Form
-
 UNTITLED: t.Final[str] = "km_untitled"
 SUBJECT_LENGTH: t.Final[int] = 150
-
-
-class Address(Text):
-    """An email address, for example `xa@mes3.dev`."""
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the address."""
-        address = super().check(value, form)
-        if not EMAIL.fullmatch(address):
-            raise ValueError(
-                "expected an email address such as xa@mes3.dev, got"
-                f" {form(value)} instead"
-            )
-        return address
 
 
 class Email(Role):
@@ -59,7 +43,9 @@ class Email(Role):
         - `class`: More classes for the link.
     """
 
-    address = Address()
+    address = Text(
+        pattern=EMAIL, noun="an email address", example="xa@mes3.dev"
+    )
     subject = Text(max=SUBJECT_LENGTH)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:

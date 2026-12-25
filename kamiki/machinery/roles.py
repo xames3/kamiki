@@ -4,7 +4,7 @@ Kamiki Roles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
 contracts, and its docstring lists each option. A use gives them by
@@ -109,7 +109,6 @@ from sphinx.util.docutils import new_document
 from kamiki.machinery import events
 from kamiki.machinery import templates
 from kamiki.machinery.config import Attribute
-from kamiki.machinery.config import Spec
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import parent_of
@@ -190,13 +189,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
                     *spec.place,
                 )
             single[place] = "".join(names)
-        cls.spec = Spec(
-            **{
-                **vars(spec),
-                **single,
-                "text": text,
-            }
-        )
+        cls.spec = copy.replace(spec, **single, text=text)
         cls.options = templates.Options(
             {"class": templates.classes},
             **dict.fromkeys(spec.options, directives.unchanged),

@@ -73,6 +73,7 @@ the empty ones::
 """
 
 import ast
+import copy
 import difflib
 import json
 import logging
@@ -103,7 +104,6 @@ from kamiki.machinery import plugins
 from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
-from kamiki.machinery.config import Spec
 from kamiki.machinery.config import children
 from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import disabled_fix
@@ -798,21 +798,19 @@ class Markup(Config, abstract=True):
                 *spec.place,
             )
         parent = parent_of(cls)
-        cls.spec = Spec(
-            **{
-                **vars(spec),
-                "kind": kind,
-                "common": cls._common,
-                "name": name,
-                "options": types.MappingProxyType(
-                    {
-                        value.replace("_", "-"): value
-                        for value, contract in spec.values.items()
-                        if contract.option
-                    }
-                ),
-                "bem": parent.spec.bem if parent else BEM(name),
-            }
+        cls.spec = copy.replace(
+            spec,
+            kind=kind,
+            common=cls._common,
+            name=name,
+            options=types.MappingProxyType(
+                {
+                    value.replace("_", "-"): value
+                    for value, contract in spec.values.items()
+                    if contract.option
+                }
+            ),
+            bem=parent.spec.bem if parent else BEM(name),
         )
         documented(cls)
 

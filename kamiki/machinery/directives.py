@@ -52,29 +52,149 @@ value is `kamiki.directive.<name>`::
 
     <a class="{{ kamiki.directive.bem }}"
        href="{{ kamiki.directive.url }}">
+
+A directive also declares where it can go and what it can hold. Each
+rule is a line of its class::
+
+    class Byline(Directive):
+        allowed_in = "page"
+        once = True
+
+    class Tabs(Directive):
+        clickable = True
+        wide = True
+        allows = "tab"
+
+    class Tab(Directive):
+        allowed_in = "tabs"
+        disallows = "tabs"
+
+`disallow` declares a rule that depends on a value of the use. The
+machinery checks the names when the build starts, and it checks each
+page one time, when Sphinx reads it. It reads the nodes that the `run`
+of the base gives.
 """
 
+import types
 import typing as t
 
+from docutils import nodes
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import languages
+from docutils.utils import get_source_line
+from sphinx import addnodes
 from sphinx.util.docutils import SphinxDirective
 from sphinx.util.docutils import new_document
 
+from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import templates
 from kamiki.machinery.config import Attribute
+from kamiki.machinery.config import Spec
+from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
+from kamiki.machinery.config import methods_of
+from kamiki.machinery.config import parent_of
+from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import either
+from kamiki.machinery.errors import listed
+from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
-    from docutils import nodes
+    from collections.abc import Callable
+    from collections.abc import Iterator
+
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
+
+    from kamiki.machinery.errors import Form
+
+FACTS: t.Final[tuple[str, ...]] = ("clickable", "wide")
+PLACES: t.Final[dict[str, tuple[type[nodes.Element], ...]]] = {
+    "page": (nodes.document, nodes.section),
+    "section": (nodes.section,),
+}
+
+
+class Refusal(t.NamedTuple):
+    """One rule of a container, as `disallow` declares it.
+
+    :param function: The method that returns whether the rule applies.
+    :param names: What the container then refuses.
+    """
+
+    function: Callable[..., bool]
+    names: tuple[str, ...]
+
+
+refusals: t.Final[dict[Callable[..., t.Any], Refusal]] = {}
+
+
+def disallow[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
+    """Declare the method below as a rule that depends on a value.
+
+    The directive refuses the names only when the method returns
+    `True`. The name of the method gives the words of the error::
+
+        class Block(Directive):
+            has_content = True
+            target = Url()
+
+            @disallow("clickable")
+            def block_that_links(self):
+                return bool(self.target)
+
+    Tabs in a block with a target then stop the build with
+    `tabs: expected no block that links around it, got one instead`.
+
+    :param names: The directives that it refuses, or `clickable` and
+        `wide` for each directive with that switch.
+    :return: The decorator, which gives back the same function.
+    :raises KamikiError: For no names, or a function that isn't a
+        method.
+    """
+    given: tuple[t.Any, ...] = names
+
+    def declare(function: F) -> F:
+        """Record the function as a rule, and give it back."""
+        if not given or function in given:
+            raise KamikiError(
+                "expected @disallow with the names that the directive"
+                " refuses, got none instead",
+                *events.place_of(function),
+            )
+        if not events.is_method(function):
+            raise KamikiError(
+                "expected @disallow on a method of a Directive class, got"
+                f" the function {function.__name__} instead",
+                *events.place_of(function),
+            )
+        refusals[function] = Refusal(function, names)
+        return function
+
+    if given and callable(given[0]):
+        declare(given[0])
+    return declare
+
+
+class Names(List):
+    """One name, or a list of names, for a class attribute."""
+
+    def check(self, value: t.Any, form: Form = repr) -> tuple[t.Any, ...]:
+        """Read one name as a list of one name."""
+        if isinstance(value, str):
+            value = (value,)
+        elif not isinstance(value, list | tuple):
+            raise TypeError(
+                f"expected a name or a list of names, got {form(value)}"
+                " instead"
+            )
+        return super().check(value, form)
 
 
 class Directive(templates.Markup, SphinxDirective, abstract=True):
@@ -88,6 +208,16 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         take after them.
     :cvar final_argument_whitespace: Whether the last argument can
         have spaces.
+    :cvar clickable: Whether it has its own controls to click.
+    :cvar wide: Whether it needs more width than a table cell has. A
+        table cell refuses it.
+    :cvar once: Whether it goes only once on a page.
+    :cvar allowed_in: Where it must be: `page` for the page itself,
+        `section` for a section, or the directives that can hold it.
+    :cvar allows: The only things that it holds directly: directives,
+        or names of docutils such as `figure`.
+    :cvar disallows: What it refuses at each depth: directives, or
+        `clickable` and `wide` for each directive with that switch.
     """
 
     directive = Attribute(Text(), own_group=True)
@@ -95,14 +225,21 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     required_arguments = Attribute(Number(int, min=0, default=0))
     optional_arguments = Attribute(Number(int, min=0, default=0))
     final_argument_whitespace = Attribute(Switch(default=False))
+    clickable = Attribute(Switch(default=False))
+    wide = Attribute(Switch(default=False))
+    once = Attribute(Switch(default=False))
+    allowed_in = Attribute(Names(Text(), default=()))
+    allows = Attribute(Names(Text(), default=()))
+    disallows = Attribute(Names(Text(), default=()))
     _kind: t.ClassVar[str] = "directive"
     _common: t.ClassVar[tuple[str, ...]] = ("class", "name")
 
     def __init_subclass__(cls, **keywords: t.Any) -> None:
-        """Give docutils the options of the directive.
+        """Give docutils the options, and add the rules to the spec.
 
         :param keywords: What the parent class takes.
-        :raises KamikiError: For an `option_spec` in the class body.
+        :raises KamikiError: For an `option_spec` in the class body, or
+            rules that aren't correct together.
         """
         own = vars(cls).get("option_spec")
         super().__init_subclass__(**keywords)
@@ -118,6 +255,31 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             {"class": templates.classes, "name": directives.unchanged},
             **dict.fromkeys(cls.spec.options, directives.unchanged),
         )
+        spec = cls.spec
+        facts = (each for each in FACTS if getattr(spec, each))
+        cls.spec = Spec(
+            **{
+                **vars(spec),
+                "marks": frozenset((spec.name, *facts)),
+                "refusals": methods_of(
+                    cls, parent_of(cls), "refusals", refusals
+                ),
+            }
+        )
+        refuses = spec.disallows or cls.spec.refusals
+        if spec.allows and refuses:
+            raise KamikiError(
+                f"{cls.__name__}: expected either allows or disallows, got"
+                " both instead",
+                *spec.place,
+            )
+        if (spec.allows or refuses) and not spec.has_content:
+            raise KamikiError(
+                f"{cls.__name__}: expected has_content = True with"
+                f" {'allows' if spec.allows else 'disallows'}, got False"
+                " instead",
+                *spec.place,
+            )
 
     def __init__(self, *parts: t.Any) -> None:
         """Read one use of the directive.
@@ -166,7 +328,8 @@ def add_directives(app: Sphinx, _config: SphinxConfig) -> None:
         name that is taken.
     :param _config: The Sphinx configuration.
     :raises KamikiError: For a name that docutils, Sphinx, another
-        extension or another active directive has.
+        extension or another active directive has, or a rule that isn't
+        correct.
     """
     templates.registered["directive"].clear()
     for cls in groups.values():
@@ -175,6 +338,7 @@ def add_directives(app: Sphinx, _config: SphinxConfig) -> None:
             owner = templates.taken(app, "directive", name, built_in(name))
             templates.register(cls, owner, renders=cls.run is Directive.run)
             app.add_directive(name, cls)
+    check_rules()
     app.add_node(
         templates.km_directive, override=True, html=(templates.visit, None)
     )
@@ -188,3 +352,306 @@ def built_in(name: str) -> object:
     """
     english: t.Any = languages.get_language("en")
     return directives.directive(name, english, new_document("<kamiki>"))[0]
+
+
+def check_rules() -> None:
+    """Check the names in the rules of each active directive.
+
+    A rule can name a directive of a plugin that is off, as a site can
+    turn off each plugin. The rule then has nothing to refuse.
+
+    :raises KamikiError: For an unknown name, a directive that no
+        active place can hold or a `@disallow` on a class that isn't a
+        Directive.
+    """
+    active = templates.registered["directive"]
+    known = {*active, *off_directives()}
+    places = {*known, *PLACES}
+    things = {*known, *nodes.node_class_names}
+    refusable = {*known, *FACTS}
+    for cls in groups.values():
+        if not issubclass(cls, Directive):
+            for function in vars(cls).values():
+                if (
+                    isinstance(function, types.FunctionType)
+                    and function in refusals
+                ):
+                    raise KamikiError(
+                        f"{cls.__name__}: expected @disallow only on a"
+                        " Directive, got it on another class instead",
+                        *events.place_of(function),
+                    )
+            continue
+        spec, name = cls.spec, cls.__name__
+        check_names(f"{name}: allowed_in", spec.allowed_in, places, spec.place)
+        check_names(f"{name}: allows", spec.allows, things, spec.place)
+        check_names(
+            f"{name}: disallows", spec.disallows, refusable, spec.place
+        )
+        for method, (function, names) in spec.refusals.items():
+            place = events.place_of(function)
+            check_names(f"{name}.{method}: @disallow", names, refusable, place)
+        if spec.allowed_in and not {*active, *PLACES} & {*spec.allowed_in}:
+            raise KamikiError(
+                f"{name}: allowed_in: expected a directive of an active"
+                f" plugin, got {listed(spec.allowed_in)} instead, which is"
+                " off",
+                *spec.place,
+            )
+        for host in spec.allowed_in:
+            if host not in active:
+                continue
+            other = active[host].cls
+            allows = other.spec.allows
+            if (allows and spec.name not in allows) or refused(
+                spec, other.spec.disallows
+            ):
+                raise KamikiError(
+                    f"{name}: allowed_in: expected a directive that takes"
+                    f" {spec.name}, got {host!r} instead, which"
+                    f" {other.__name__} refuses",
+                    *spec.place,
+                )
+
+
+def off_directives() -> set[str]:
+    """Return the names of the directives that are off.
+
+    :return: The name of each directive of a built-in plugin that is
+        off, and the name of each disabled plugin from outside Kamiki.
+        Such a plugin doesn't import, and by convention its directive
+        has its name.
+    """
+    classes = (config.classes[group] for group in config.off_groups)
+    return {
+        *(cls.spec.name for cls in classes if issubclass(cls, Directive)),
+        *(name.replace("_", "-") for name in config.disabled),
+    }
+
+
+def check_names(
+    where: str,
+    names: tuple[str, ...],
+    known: set[str],
+    place: tuple[str, int] | tuple[()],
+) -> None:
+    """Check that each name of a rule is known.
+
+    :param where: The rule, for example `Tabs: allows`.
+    :param names: The names of the rule.
+    :param known: The names that the rule takes.
+    :param place: The file and the line of the rule.
+    :raises KamikiError: For an unknown name, with the closest name.
+    """
+    for name in names:
+        if name not in known:
+            raise KamikiError(
+                f"{where}: "
+                + unknown(
+                    "a known directive",
+                    name,
+                    known,
+                    fix=disabled_fix() or None,
+                ),
+                *place,
+            )
+
+
+@events.on("doctree-read", priority=350)
+def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
+    """Check the rules of each directive on a page.
+
+    This runs after `read_fields`, so a `@disallow` method can read a
+    value of the page metadata.
+
+    :param app: The Sphinx application.
+    :param doctree: The page, just read.
+    :raises KamikiError: For the first directive in a place that a rule
+        refuses, the first wrong thing in a directive or the second use
+        of a directive that goes once on a page.
+    """
+    seen: set[str] = set()
+    for node in doctree.findall(templates.km_directive):
+        spec = spec_of(node)
+        if spec.once and spec.name in seen:
+            stop(spec, node, "expected once on a page, got twice instead")
+        seen.add(spec.name)
+        host = next(hosts(node))
+        if spec.allowed_in and not any(
+            fits(host, each) for each in spec.allowed_in
+        ):
+            places = either([*spec.allowed_in], place_name)
+            stop(
+                spec,
+                node,
+                f"expected {places} around it, got {called(host)} instead",
+            )
+        for host in hosts(node):
+            if found := refuser(host, spec, app.env.docname, doctree):
+                stop(
+                    spec,
+                    node,
+                    f"expected no {found} around it, got one instead",
+                )
+        if not spec.allows:
+            continue
+        for child in contents(node):
+            if name_of(child) not in spec.allows:
+                stop(
+                    spec,
+                    child,
+                    f"expected only {listed(spec.allows, str)} in it, got"
+                    f" {called(child)} instead",
+                )
+
+
+def stop(spec: Spec, node: nodes.Node, message: str) -> t.NoReturn:
+    """Stop the build at the line of a node.
+
+    :param spec: The spec of the directive that has the rule.
+    :param node: What is wrong. A node without a line has the line of
+        the node around it.
+    :param message: The message, without the name of the directive.
+    :raises KamikiError: Always.
+    """
+    source, line = get_source_line(node)
+    raise KamikiError(f"{spec.name}: {message}", source or "", line or 0)
+
+
+def spec_of(node: nodes.Element) -> Spec:
+    """Return the spec of the directive that made a node.
+
+    :param node: The node of one use of a directive.
+    :return: The spec of its class.
+    """
+    return templates.registered["directive"][node["km_name"]].cls.spec
+
+
+def hosts(node: nodes.Node) -> Iterator[nodes.Element]:
+    """Give each node around a node, the nearest one first.
+
+    :param node: The node.
+    :return: Each node around it that isn't an `.. only::`.
+    """
+    while node := node.parent:
+        if not isinstance(node, addnodes.only):
+            yield node
+
+
+def contents(node: nodes.Element) -> Iterator[nodes.Element]:
+    """Give each thing that a node holds directly.
+
+    :param node: The node.
+    :return: Each child that the page shows. An `.. only::` gives what
+        it holds, and an image with a link gives the image.
+    """
+    for child in node.children:
+        if isinstance(child, addnodes.only):
+            yield from contents(child)
+        elif (
+            isinstance(child, nodes.reference)
+            and len(child) == 1
+            and isinstance(child[0], nodes.image)
+        ):
+            yield child[0]
+        elif isinstance(child, nodes.Element) and not isinstance(
+            child, nodes.Invisible | nodes.system_message
+        ):
+            yield child
+
+
+def fits(host: nodes.Element, place: str) -> bool:
+    """Return whether a node is the place that a rule names.
+
+    :param host: The node around a directive.
+    :param place: `page`, `section` or the name of a directive.
+    :return: Whether the directive can be there.
+    """
+    if place in PLACES:
+        return isinstance(host, PLACES[place])
+    return bool(host.get("km_name") == place)
+
+
+def refused(spec: Spec, names: tuple[str, ...]) -> bool:
+    """Return whether the names of a rule include a directive.
+
+    :param spec: The spec of the directive.
+    :param names: The names, for example `("block", "clickable")`.
+    :return: Whether its name or one of its switches is in them.
+    """
+    return not spec.marks.isdisjoint(names)
+
+
+def refuser(
+    host: nodes.Element, spec: Spec, pagename: str, doctree: nodes.document
+) -> str:
+    """Return the words for a node that refuses a directive.
+
+    :param host: A node around the directive.
+    :param spec: The spec of the directive.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
+    :param doctree: The page.
+    :return: For example `table cell` or `block that links`, or nothing
+        when the node takes the directive.
+    """
+    if isinstance(host, nodes.entry):
+        return words(name_of(host)) if spec.wide else ""
+    if not isinstance(host, templates.km_directive):
+        return ""
+    own = spec_of(host)
+    if refused(spec, own.disallows):
+        return words(name_of(host))
+    for method, refusal in own.refusals.items():
+        if refused(spec, refusal.names):
+            use = templates.use_of(host, pagename, doctree)
+            if getattr(use, method)():
+                return words(method)
+    return ""
+
+
+def name_of(node: nodes.Element) -> str:
+    """Return the name of a node, as a rule writes it.
+
+    :param node: The node.
+    :return: The name of its directive, else the name that docutils
+        gives it, for example `list_item`.
+    """
+    if isinstance(node, templates.km_directive):
+        return str(node["km_name"])
+    return node.tagname.removeprefix("km_")
+
+
+def words(name: str) -> str:
+    """Return a name as a message writes it.
+
+    :param name: The name of a directive, a node or a method.
+    :return: For example `list item`. The `entry` of docutils is a
+        `table cell`.
+    """
+    return "table cell" if name == "entry" else name.replace("_", " ")
+
+
+def called(node: nodes.Element) -> str:
+    """Return what a node is, for the end of a message.
+
+    :param node: The node.
+    :return: For example `a column`, `tabs` or `the page itself`.
+    """
+    if isinstance(node, PLACES["page"]):
+        return place_name("page")
+    return place_name(name_of(node))
+
+
+def place_name(name: str) -> str:
+    """Return a name with its article.
+
+    :param name: The name of a directive, a node or a place.
+    :return: For example `an accordion`. `page` gives `the page
+        itself`, and `tabs` stays, as it's the plural of a directive.
+    """
+    if name == "page":
+        return "the page itself"
+    if name[:-1] in templates.registered["directive"] and name[-1] == "s":
+        return name
+    text = words(name)
+    return f"{'an' if text[0] in 'aeiou' else 'a'} {text}"

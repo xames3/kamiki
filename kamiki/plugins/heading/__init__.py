@@ -30,6 +30,7 @@ from docutils import nodes
 from kamiki.machinery import Directive
 from kamiki.machinery import Translator
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.directives import called
 from kamiki.machinery.errors import either
 from kamiki.machinery.errors import option
 from kamiki.machinery.site import LEAD
@@ -105,9 +106,7 @@ class Heading(Directive):
         if not isinstance(last, nodes.title):
             if isinstance(last, nodes.document):
                 return "none instead"
-            name = last.get("km_name", last.tagname.removeprefix("km_"))
-            name = name.replace("_", " ")
-            return f"{'an' if name[0] in 'aeiou' else 'a'} {name} instead"
+            return f"{called(last)} instead"
         if isinstance(parent.parent, nodes.document):
             return (
                 "the title of the page instead; write the text below it with"

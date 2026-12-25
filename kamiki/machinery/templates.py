@@ -977,10 +977,7 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     cls, template, _ = registered[kind][node["km_name"]]
     builder = translator.builder
     pagename, doctree = builder.current_docname, translator.document
-    use = page_of(cls, pagename, doctree)
-    vars(use).update(
-        node["km_values"], **node["km_parts"], name=node["km_name"]
-    )
+    use = use_of(node, pagename, doctree)
     values = {name: getattr(use, name) for name in cls.spec.values}
     values |= {name: getattr(use, name) for name in cls.spec.properties}
     values |= node["km_parts"]
@@ -998,6 +995,25 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     )
     translator.body.append(render(builder, template, found))
     raise nodes.SkipNode
+
+
+def use_of(
+    node: km_directive | km_role, pagename: str, doctree: nodes.document
+) -> Markup:
+    """Make the instance of one use of a directive or a role again.
+
+    :param node: The node of the use.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
+    :param doctree: The page.
+    :return: The instance, with the values of the site, of the page and
+        of the use.
+    """
+    cls = registered[node.kind][node["km_name"]].cls
+    use = page_of(cls, pagename, doctree)
+    vars(use).update(
+        node["km_values"], **node["km_parts"], name=node["km_name"]
+    )
+    return use
 
 
 def linked(node: nodes.Node | None) -> bool:

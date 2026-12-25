@@ -55,6 +55,7 @@ from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import located
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import unknown
 
@@ -128,9 +129,7 @@ class Current:
             place = (frame.f_code.co_filename, frame.f_lineno)
             if spec and (plugin := off_groups.get(spec.group)):
                 raise KamikiError(
-                    f"{where}: expected a group of an active plugin, got one"
-                    f" of plugin {plugin!r} instead, which is off",
-                    *place,
+                    f"{where}: " + inactive("a group", plugin), *place
                 )
             raise KamikiError(
                 f"{where}: expected a read after setup, got one before"
@@ -1258,9 +1257,7 @@ def refuse_flat_names(
             )
         if name in off_names:
             raise KamikiError(
-                f"{name}: expected a value of an active plugin, got one of"
-                f" plugin {off_names[name]!r} instead, which is off",
-                *place,
+                f"{name}: " + inactive("a value", off_names[name]), *place
             )
         if name not in flat_names:
             given = "conf.py" if name in raw else "-D"
@@ -1362,8 +1359,7 @@ def check_name(group: str, name: str, setting: Setting) -> None:
     where = "kamiki.conf"
     if plugin := off_groups.get(group):
         raise KamikiError(
-            f"{where}.{group}.{name}: expected a value of an active plugin,"
-            f" got one of plugin {plugin!r} instead, which is off",
+            f"{where}.{group}.{name}: " + inactive("a value", plugin),
             setting.file,
             setting.line,
         )

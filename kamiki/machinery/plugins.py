@@ -53,6 +53,7 @@ from kamiki.machinery.config import path
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import is_machinery
 from kamiki.machinery.events import on
@@ -489,9 +490,8 @@ def refuse_subclass(
     for _parent, child in itertools.pairwise(bases):
         if plugin_of(child, installed) != plugin:
             raise KamikiError(
-                f"{child.__name__}: expected a subclass of a class of an"
-                f" active plugin, got one of plugin {plugin!r} instead, which"
-                " is off",
+                f"{child.__name__}: "
+                + inactive("a subclass of a class", plugin),
                 *child.spec.place,
             )
 

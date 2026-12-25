@@ -4,7 +4,7 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
@@ -159,6 +159,14 @@ def one_of(names: Iterable[str], got: object, form: Form = repr) -> str:
         `expected either 'a' or 'b', got 'c' instead`.
     """
     return unknown("a valid value", got, names, form, sort=False)
+
+
+def inactive(what: str, plugin: str) -> str:
+    """Return the message for a part of a plugin that is off."""
+    return (
+        f"expected {what} of an active plugin, got one of plugin {plugin!r}"
+        " instead, which is off"
+    )
 
 
 def unknown(

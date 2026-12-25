@@ -4,7 +4,7 @@ Kamiki Metadata
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
@@ -27,6 +27,7 @@ from kamiki.machinery import events
 from kamiki.machinery.config import line_of
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import unknown
 
@@ -111,9 +112,7 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
             )
         if name in off_fields:
             raise KamikiError(
-                f":{name}: expected a field of an active plugin, got one of"
-                f" plugin {off_fields[name]!r} instead, which is off",
-                *place,
+                f":{name}: " + inactive("a field", off_fields[name]), *place
             )
         if name not in fields:
             raise KamikiError(

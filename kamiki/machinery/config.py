@@ -651,13 +651,14 @@ def methods_of[M](
     kind: str,
     known: dict[Callable[..., t.Any], M],
 ) -> types.MappingProxyType[str, M]:
-    """Return the handlers or the rules of the parent and of the class.
+    """Return the declared methods of the parent and of the class.
 
     :param cls: The class.
     :param parent: The class that it extends, if there is one. A method
         with the name of a handler or a rule of the parent replaces it,
         also without its decorator.
-    :param kind: `handlers` or `rules`, the name in the spec.
+    :param kind: `handlers`, `rules` or `refusals`, the name in the
+        spec.
     :param known: Each handler or rule by its function.
     :return: The handlers or the rules by the name of their method.
     """
@@ -733,7 +734,7 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
     found: dict[str, t.Any] = {}
     for name, attribute in names.items():
         value = getattr(cls, name)
-        if name in vars(cls):
+        if value is not attribute.contract.default:
             try:
                 value = attribute.contract.check(value)
             except (TypeError, ValueError) as error:

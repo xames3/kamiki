@@ -100,9 +100,8 @@ msgstr ""
 msgid "<a href=\"%(path)s\">Copyright</a> %(copyright)s"
 msgstr ""
 
-msgid ""
-"Built with <a href=\"https://www.sphinx-doc.org\" "
-"rel=\"noreferrer\">Sphinx</a>."
+#, python-format
+msgid "Built with %(km_sphinx)s."
 msgstr ""
 
 #, python-format

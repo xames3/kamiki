@@ -288,10 +288,13 @@ The shell of each page.
                                 </p>
                             {%- endif %}
                             {%- if show_sphinx %}
+                                {%- set km_sphinx -%}
+                                    <a href="https://www.sphinx-doc.org"
+                                       {{ km_tab(kamiki.links.new_tab) }}>Sphinx</a>
+                                {%- endset %}
                                 <p class="km-footer__text">
-                                    {%- trans trimmed -%}
-                                    Built with <a href="https://www.sphinx-doc.org"
-                                                  rel="noreferrer">Sphinx</a>.
+                                    {%- trans km_sphinx=km_sphinx -%}
+                                    Built with {{ km_sphinx }}.
                                     {%- endtrans -%}
                                 </p>
                             {%- endif %}

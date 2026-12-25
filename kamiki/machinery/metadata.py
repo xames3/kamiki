@@ -25,7 +25,6 @@ from docutils import nodes
 from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery.config import line_of
-from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import option
@@ -55,12 +54,8 @@ def add_fields() -> None:
     for cls in config.groups.values():
         for name, field in cls.spec.fields.items():
             if other := fields.get(field):
-                raise KamikiError(
-                    f"expected one value for :{field}:, got"
-                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}"
-                    " instead",
-                    *cls.spec.values[name].place,
-                )
+                message = config.shared(option(field), other, (cls, name))
+                raise KamikiError(message, *cls.spec.values[name].place)
             fields[field] = cls, name
 
 

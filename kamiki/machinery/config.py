@@ -1060,16 +1060,18 @@ def add_config_values(app: Sphinx) -> None:
                     page_names[flat] = f"kamiki.conf.{group}.{name}"
                 continue
             if other := flat_names.get(flat):
-                raise KamikiError(
-                    f"expected one value for {flat}, got"
-                    f" {path(other[0])}.{other[1]} and {path(cls)}.{name}"
-                    " instead",
-                    *contract.place,
-                )
+                message = shared(flat, other, (cls, name))
+                raise KamikiError(message, *contract.place)
             flat_names[flat] = cls, name
             app.add_config_value(
                 flat, constant(plain(contract.default)), "env", types=t.Any
             )
+
+
+def shared(shown: str, *values: tuple[type[Config], str]) -> str:
+    """Return the message for two values that have one name."""
+    first, last = (f"{path(cls)}.{name}" for cls, name in values)
+    return f"expected one value for {shown}, got {first} and {last} instead"
 
 
 def constant(value: t.Any) -> Callable[[SphinxConfig], t.Any]:

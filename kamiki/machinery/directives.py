@@ -102,6 +102,7 @@ each page one time, when Sphinx reads it. It reads the nodes that the
 `run` of the base gives.
 """
 
+import copy
 import functools
 import types
 import typing as t
@@ -277,16 +278,12 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             cls.required_arguments = 1  # type: ignore[assignment]
         spec = cls.spec
         facts = (each for each in FACTS if getattr(spec, each))
-        cls.spec = Spec(
-            **{
-                **vars(spec),
-                "argument": argument,
-                "required_arguments": cls.required_arguments,
-                "marks": frozenset((spec.name, *facts)),
-                "refusals": methods_of(
-                    cls, parent_of(cls), "refusals", refusals
-                ),
-            }
+        cls.spec = copy.replace(
+            spec,
+            argument=argument,
+            required_arguments=cls.required_arguments,
+            marks=frozenset((spec.name, *facts)),
+            refusals=methods_of(cls, parent_of(cls), "refusals", refusals),
         )
         refuses = spec.disallows or cls.spec.refusals
         if spec.allows and refuses:

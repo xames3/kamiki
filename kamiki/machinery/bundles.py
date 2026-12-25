@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -12,9 +12,9 @@ into one `_static/kamiki.css`, and their JS into one
 of the plugins by the name of the plugin. A plugin keeps its files
 next to its module, with the name of the plugin::
 
-    kamiki_repository/__init__.py
-    kamiki_repository/repository.css
-    kamiki_repository/repository.js
+    kamiki_github/__init__.py
+    kamiki_github/github.css
+    kamiki_github/github.js
 
 The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
 block of each of its directives and roles. It can also read a state of

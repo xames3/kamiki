@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -910,7 +910,7 @@ def described(found: object, kind: str) -> str:
     :param found: The directive or the role that has the name.
     :param kind: `directive` or `role`.
     :return: For example `a built-in role` or
-        `a directive of kamiki_repository`.
+        `a directive of kamiki_github`.
     """
     module = getattr(found, "__module__", None) or ""
     if module.startswith(("docutils.", "sphinx.")) and not module.startswith(

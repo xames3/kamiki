@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -425,8 +425,8 @@ def parent_of(cls: type) -> type[Config] | None:
 def group_of(cls: type) -> str:
     """Return the group of a class, from its name in snake case.
 
-    :param cls: The class, for example `CodeExplain`.
-    :return: The group, for example `code_explain`.
+    :param cls: The class, for example `Github`.
+    :return: The group, for example `github`.
     """
     return SNAKE.sub("_", cls.__name__).lower()
 
@@ -869,7 +869,7 @@ def path(cls: type) -> str:
 
     :param cls: The class. Sphinx runs conf.py without a module name,
         so a class from conf.py has only its name.
-    :return: The path, for example `kamiki_repository.Repository`.
+    :return: The path, for example `kamiki_github.Github`.
     """
     if cls.__module__ == "builtins":
         return cls.__qualname__
@@ -1389,7 +1389,7 @@ def disabled_fix() -> str:
     for an unknown name adds the fix, or nothing when there are none.
 
     :return: For example
-        `; remove 'repository' from kamiki.conf.plugins.disabled`, or
+        `; remove 'github' from kamiki.conf.plugins.disabled`, or
         nothing.
     """
     if not disabled:

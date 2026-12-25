@@ -4,7 +4,7 @@ Kamiki Prefetch
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 20 December 2026
-Last updated on: 20 December 2026
+Last updated on: 24 December 2026
 
 The page that a reader is about to open is fetched while the reader reaches
 for its link: a pointer that rests on it, focus or a finger on it. When the
@@ -19,9 +19,9 @@ saves data or has a 2G connection.
 
     const HOVER_MS = 65;
     const CALM_MS = 2500;
-    const NEIGHBOURS = 'link[rel="next"], link[rel="prev"]';
+    const NEIGHBORS = 'link[rel="next"], link[rel="prev"]';
     const RULES = HTMLScriptElement.supports?.('speculationrules');
-    const { attempt, calm } = window.Kamiki;
+    const { attempt, calm, launch } = window.Kamiki;
     const fetched = new Set();
     let waiting = 0;
 
@@ -81,10 +81,10 @@ saves data or has a 2G connection.
             () => window.clearTimeout(waiting),
             { passive: true },
         );
-        calm(() => document.querySelectorAll(NEIGHBOURS).forEach(
+        calm(() => document.querySelectorAll(NEIGHBORS).forEach(
             (link) => prefetch(link.href),
         ), CALM_MS);
     }
 
-    attempt(initPrefetch);
+    launch(initPrefetch);
 })();

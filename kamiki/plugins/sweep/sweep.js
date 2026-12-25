@@ -12,24 +12,20 @@ The band of light that changes a phrase into the next one.
 (() => {
     'use strict';
 
-    const { attempt, motion, spoken, takeTurns } = window.Kamiki;
-
     const OLD_ENDS = 0.7;
     const NEW_STARTS = 0.4;
     const RESIZE_LAG = 0.25;
     const RESIZE_SHARE = 0.5;
+    const { launch, motion, span, spoken, takeTurns } = window.Kamiki;
 
     function part(stage, name, text) {
-        const node = document.createElement('span');
-        node.className = `km-sweep__${name}`;
-        node.textContent = text;
+        const node = span(`km-sweep__${name}`, text);
         stage.append(node);
         return node;
     }
 
     async function sweep(field, current, next) {
-        const stage = document.createElement('span');
-        stage.className = 'km-sweep__stage';
+        const stage = span('km-sweep__stage');
         stage.setAttribute('aria-hidden', 'true');
         const old = part(stage, 'old', current);
         field.replaceChildren(spoken(next), stage);
@@ -75,7 +71,7 @@ The band of light that changes a phrase into the next one.
         await Promise.all(moves.map((move) => move.finished));
     }
 
-    attempt(() => takeTurns('.km-sweep', {
+    launch(() => takeTurns('.km-sweep', {
         hold: () => motion.time('--km-sweep-hold'),
         change: sweep,
     }));

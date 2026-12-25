@@ -4,7 +4,7 @@ Kamiki Nav
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 12 December 2026
+Last updated on: 24 December 2026
 
 The top nav of the header. A section is a caption with a dropdown, or a
 top link, with a dropdown when it has pages below it on this page.
@@ -13,7 +13,7 @@ top link, with a dropdown when it has pages below it on this page.
 {%- macro km_links(links) -%}
     {%- for km_link in links %}
         <li>
-            <a href="{{ km_link.url|e }}">
+            <a href="{{ km_link.url }}">
                 {{- km_link.title -}}
                 {%- if km_link.tagline -%}
                     <span class="km-header__tagline">{{ km_link.tagline }}</span>
@@ -45,7 +45,7 @@ top link, with a dropdown when it has pages below it on this page.
                         {{- km_arrow -}}
                     </button>
                 {%- elif km_count %}
-                    <a href="{{ km_section.url|e }}"
+                    <a href="{{ km_section.url }}"
                        class="km-header__trigger{{ ' km-header__trigger--current' if km_section.current }}"
                        aria-controls="{{ km_id }}"
                        aria-expanded="false">
@@ -53,7 +53,7 @@ top link, with a dropdown when it has pages below it on this page.
                         {{- km_arrow -}}
                     </a>
                 {%- else %}
-                    <a href="{{ km_section.url|e }}"
+                    <a href="{{ km_section.url }}"
                        class="km-header__trigger{{ ' km-header__trigger--current' if km_section.current }}">
                         {{- km_section.title -}}
                     </a>

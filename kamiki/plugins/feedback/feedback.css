@@ -4,7 +4,7 @@ Kamiki Feedback
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The feedback box after the content of a page: a title, a text and a round
 button. With split, the title and the button share one row from 768 px.
@@ -54,15 +54,15 @@ button. With split, the title and the button share one row from 768 px.
 }
 
 .km-feedback__button {
-    display: flex;
     order: 2;
+    display: flex;
     align-items: center;
     gap: var(--km-glyph-gap);
     max-width: fit-content;
     padding: calc(var(--km-space-2) + 2px) calc(var(--km-space-4) + 2px);
+    border-radius: var(--km-radius-round);
     font-size: var(--km-font-size-down-1);
     font-weight: var(--km-weight-button);
-    border-radius: var(--km-radius-round);
     background-color: hsl(var(--km-color-feedback__button-bg));
     color: hsl(var(--km-color-feedback__button-fg));
     transition: background-color var(--km-motion-press) var(--km-ease-smooth);

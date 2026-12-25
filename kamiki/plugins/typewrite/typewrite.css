@@ -23,7 +23,7 @@ is typed.
     width: 2px;
     height: 1.15em;
     margin-bottom: 0.15rem;
-    margin-left: 2px;
+    margin-inline-start: 2px;
     vertical-align: middle;
     background-color: currentcolor;
     animation: km-typewrite-blink var(--km-typewrite-blink) step-end infinite;

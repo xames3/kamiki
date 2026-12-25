@@ -46,8 +46,8 @@ darker, so each one is easy to read.
     display: block;
     padding-block: 0.1em;
     margin-block: -0.1em;
-    color: inherit;
     -webkit-text-fill-color: transparent;
+    color: inherit;
     background-image:
         linear-gradient(
             var(--km-sweep-angle),

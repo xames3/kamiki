@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 24 December 2026
 
 The way to other pages after the content: a strip of cards, or the
 previous and the next arrows. Both kinds take one height. With no
@@ -22,7 +22,7 @@ A missing previous or next page is an arrow that is off.
                  data-km-strip-start="{{ km_pager.start }}">
             <div class="km-pager__head">
                 <h2 class="km-pager__title"
-                    id="km-pager-title">{{ (km_pager.title or _("Read next"))|e }}</h2>
+                    id="km-pager-title">{{ km_pager.title or _("Read next") }}</h2>
                 {%- if km_pager.arrows %}
                     <div class="km-strip__arrows">
                         {%- for km_way, km_label in [("previous", _("Previous cards")), ("next", _("Next cards"))] %}
@@ -38,14 +38,14 @@ A missing previous or next page is an arrow that is off.
             </div>
             <div class="km-strip__track">
                 {%- for km_card in km_cards %}
-                    <a href="{{ km_card.url|e }}"
+                    <a href="{{ km_card.url }}"
                        class="km-pager__card">
                         <span class="km-pager__cover"
                               aria-hidden="true"></span>
                         {%- if km_card.updated or km_card.section %}
                             <span class="km-pager__eyebrow">
                                 {%- if km_card.updated %}
-                                    <time datetime="{{ km_card.iso }}">{{ km_card.updated|e }}</time>
+                                    <time datetime="{{ km_card.iso }}">{{ km_card.updated }}</time>
                                 {%- endif %}
                                 {%- if km_card.updated and km_card.section %}
                                     <span aria-hidden="true">{{ "&middot;"|safe }}</span>
@@ -55,7 +55,7 @@ A missing previous or next page is an arrow that is off.
                                 {%- endif %}
                             </span>
                         {%- endif %}
-                        <span class="km-pager__name">{{ km_card.title|e }}</span>
+                        <span class="km-pager__name">{{ km_card.title }}</span>
                     </a>
                 {%- endfor %}
             </div>
@@ -66,11 +66,11 @@ A missing previous or next page is an arrow that is off.
          aria-label="{{ _('Pagination') }}">
         {%- for km_way, km_page, km_label in [("previous", prev, _("Previous page")), ("next", next, _("Next page"))] %}
             {%- if km_page %}
-                <a href="{{ km_page.link|e }}"
+                <a href="{{ km_page.link }}"
                    class="km-pager__arrow"
                    rel="{{ 'prev' if km_way == 'previous' else 'next' }}">
                     {{ km_glyph(km_pager.icons[km_way]) }}
-                    <span class="km-sr-only">{{ km_label }}: {{ km_page.title|striptags|e }}</span>
+                    <span class="km-sr-only">{{ km_label }}: {{ km_page.title|striptags }}</span>
                 </a>
             {%- else %}
                 <a role="link"

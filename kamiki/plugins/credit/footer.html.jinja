@@ -4,14 +4,14 @@ Kamiki Credit
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 18 December 2026
+Last updated on: 24 December 2026
 
 The credit line in the footer, with a link to the docs of Kamiki.
 #}
 {%- from "components/helpers.html.jinja" import km_tab with context %}
 {%- if not kamiki.credit.hide %}
     {%- set km_theme -%}
-        <a href="{{ kamiki.credit.url|e }}"
+        <a href="{{ kamiki.credit.url }}"
            {{ km_tab(kamiki.credit.new_tab) }}>Kamiki</a>
     {%- endset %}
     <p class="km-footer__text">

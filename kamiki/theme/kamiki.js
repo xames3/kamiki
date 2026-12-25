@@ -45,6 +45,11 @@ screen reader::
         link, say(copied ? 'permalink.copied' : 'permalink.failed'),
     ));
 
+A plugin starts its script with launch. An error then shows in the console, and
+the next scripts still run::
+
+    launch(initCopy);
+
 A plugin that starts a motion when a part comes into view uses onVisible, which
 also waits for the entrance of the part::
 
@@ -132,6 +137,7 @@ A new colour mode sends km:colormode on the document::
     const LEAVE_KEY = 'km-leave';
     const COLOR_KEY = 'km-color-mode';
     const COLOR_MODES = ['light', 'dark', 'system'];
+    const SOLID_RATIO = 0.98;
     const REVEAL_FEATHER_SHARE = 0.5;
     const REVEAL_FEATHER_MIN_PX = 280;
     const REVEAL_FEATHER_MAX_PX = 900;
@@ -146,6 +152,21 @@ A new colour mode sends km:colormode on the document::
         } catch {
             return undefined;
         }
+    }
+
+    function launch(fn) {
+        try {
+            fn();
+        } catch (error) {
+            reportError(error);
+        }
+    }
+
+    function span(name, text = '') {
+        const node = document.createElement('span');
+        if (name) node.className = name;
+        node.textContent = text;
+        return node;
     }
 
     function isModifiedClick(event) {
@@ -175,6 +196,11 @@ A new colour mode sends km:colormode on the document::
         );
     }
 
+    function msOf(value) {
+        const number = parseFloat(value);
+        return value.trim().endsWith('ms') ? number : number * 1000;
+    }
+
     let timeProbe = null;
 
     function durationMs(name) {
@@ -190,8 +216,7 @@ A new colour mode sends km:colormode on the document::
             `var(${name}, 0ms)`,
             'important',
         );
-        const raw = getComputedStyle(timeProbe).transitionDuration;
-        return raw.endsWith('ms') ? parseFloat(raw) : parseFloat(raw) * 1000;
+        return msOf(getComputedStyle(timeProbe).transitionDuration);
     }
 
     function flatDecay(target) {
@@ -228,13 +253,13 @@ A new colour mode sends km:colormode on the document::
             return getComputedStyle(root)
                 .getPropertyValue('--km-ease-smooth').trim();
         }
-        const span = spring.settleMs * until;
-        const settled = springProgressAt(spring, span);
+        const time = spring.settleMs * until;
+        const settled = springProgressAt(spring, time);
         const samples = [];
         for (let i = 0; i <= SPRING_POINTS; i += 1) {
             samples.push(springProgressAt(
                 spring,
-                (span * i) / SPRING_POINTS,
+                (time * i) / SPRING_POINTS,
             ) / settled);
         }
         samples[0] = 0;
@@ -757,10 +782,10 @@ A new colour mode sends km:colormode on the document::
         const seen = Array.from(blocks.keys())
             .filter((block) => inView(block, clip));
         const slow = seen.findIndex((block) => loadingImages(block).length);
-        const shown = slow < 0 ? seen : seen.slice(0, slow);
+        const ready = slow < 0 ? seen : seen.slice(0, slow);
         const later = new Map();
         blocks.forEach((parts, block) => {
-            if (shown.includes(block)) return;
+            if (ready.includes(block)) return;
             if (!seen.includes(block)) entrance.blocks.get(block).pass();
             if (aside(block, clip)) {
                 parts.forEach((animation) => animation.cancel());
@@ -769,7 +794,7 @@ A new colour mode sends km:colormode on the document::
             }
         });
         let at = hold - step;
-        const delays = new Map(shown.map((block) => {
+        const delays = new Map(ready.map((block) => {
             at += wait(block, step, cardStep);
             return [block, at];
         }));
@@ -828,12 +853,12 @@ A new colour mode sends km:colormode on the document::
             let at = null;
             let own = 0;
             for (const [block] of queue) {
-                const pause = at === null ? 0 : wait(block, step, cardStep);
-                own += pause;
+                const gap = at === null ? 0 : wait(block, step, cardStep);
+                own += gap;
                 const delay = at === null
                     ? Math.max(0, next - now)
                     : Math.max(at, Math.min(
-                        at + pause,
+                        at + gap,
                         Math.max(own, ENTRANCE_LAG_MS),
                     ));
                 if (held.has(block)) {
@@ -929,7 +954,7 @@ A new colour mode sends km:colormode on the document::
     function abandon(error) {
         entrance.animations.forEach((animation) => animation.cancel());
         entrance.finish();
-        console.error(error);
+        reportError(error);
     }
 
     function whenReady(fn) {
@@ -1293,11 +1318,6 @@ A new colour mode sends km:colormode on the document::
             : number;
     }
 
-    function msOf(value) {
-        const number = parseFloat(value);
-        return value.trim().endsWith('ms') ? number : number * 1000;
-    }
-
     class Fold {
         constructor(host, part, settled) {
             const [block] = host.classList;
@@ -1492,10 +1512,7 @@ A new colour mode sends km:colormode on the document::
     }
 
     function spoken(text) {
-        const label = document.createElement('span');
-        label.className = 'km-sr-only';
-        label.textContent = text;
-        return label;
+        return span('km-sr-only', text);
     }
 
     function blockOf(node) {
@@ -1578,7 +1595,7 @@ A new colour mode sends km:colormode on the document::
             look,
             { signal: stop.signal },
         );
-        afterEntrance(field, () => run().catch(console.error));
+        afterEntrance(field, () => run().catch(reportError));
         return () => {
             stop.abort();
             watch.disconnect();
@@ -1626,7 +1643,6 @@ A new colour mode sends km:colormode on the document::
     }
 
     function initLogoInvert() {
-        const SOLID_RATIO = 0.98;
         const tone = (image) => {
             if (!image.naturalWidth) return '';
             const scale = Math.min(
@@ -1692,7 +1708,7 @@ A new colour mode sends km:colormode on the document::
         const { onPage } = window.Kamiki;
 
         let current = null;
-        let leave = null;
+        let release = null;
         let timer = 0;
         const trail = [];
         const track = (event) => {
@@ -1732,12 +1748,11 @@ A new colour mode sends km:colormode on the document::
             if (current && !current.section.contains(event.target)) hide();
         };
 
-        const place = ({ section, trigger, list }) => {
+        const align = ({ section, trigger, list }) => {
             section.style.setProperty('--km-dropdown-shift', '0px');
             const start = section.getBoundingClientRect().left
                 + list.offsetLeft;
-            const room = document.documentElement.clientWidth
-                - DROPDOWN_EDGE_PX;
+            const room = root.clientWidth - DROPDOWN_EDGE_PX;
             const left = Math.max(
                 DROPDOWN_EDGE_PX - start,
                 Math.min(0, room - start - list.offsetWidth),
@@ -1760,34 +1775,34 @@ A new colour mode sends km:colormode on the document::
             });
         };
         const hide = () => {
-            clearTimeout(timer);
+            window.clearTimeout(timer);
             if (!current) return;
             current.section.classList.remove('km-header__section--open');
             current.trigger.setAttribute('aria-expanded', 'false');
             current = null;
             document.removeEventListener('mousemove', track);
-            leave?.();
+            release?.();
             trail.length = 0;
         };
         const show = (menu, hover = false) => {
-            clearTimeout(timer);
+            window.clearTimeout(timer);
             if (current === menu) return;
             hide();
             menu.section.classList.add('km-header__section--open');
-            place(menu);
+            align(menu);
             menu.trigger.setAttribute('aria-expanded', 'true');
             current = menu;
             hovered = hover ? performance.now() : 0;
             document.addEventListener('mousemove', track, { passive: true });
-            leave = onPage(document, 'pointerdown', outside);
+            release = onPage(document, 'pointerdown', outside);
         };
         const toggle = (menu) => {
             if (current !== menu) show(menu);
             else if (performance.now() - hovered > DROPDOWN_PIN_MS) hide();
         };
         const later = (fn, delay) => {
-            clearTimeout(timer);
-            timer = setTimeout(fn, delay);
+            window.clearTimeout(timer);
+            timer = window.setTimeout(fn, delay);
         };
 
         const dropdown = (section, trigger, list) => {
@@ -1797,18 +1812,18 @@ A new colour mode sends km:colormode on the document::
             section.addEventListener('pointerenter', (event) => {
                 if (!mouse(event)) return;
                 if (current === menu) {
-                    clearTimeout(timer);
+                    window.clearTimeout(timer);
                 } else if (!current) {
                     later(() => show(menu, true), DROPDOWN_OPEN_DELAY_MS);
                 } else {
                     const until = performance.now()
                         + DROPDOWN_SWITCH_DELAY_MS + DROPDOWN_AIM_MS;
-                    const attempt = () => {
+                    const decide = () => {
                         if (aimed() && performance.now() < until) {
-                            later(attempt, DROPDOWN_AIM_STEP_MS);
+                            later(decide, DROPDOWN_AIM_STEP_MS);
                         } else show(menu, true);
                     };
-                    later(attempt, DROPDOWN_SWITCH_DELAY_MS);
+                    later(decide, DROPDOWN_SWITCH_DELAY_MS);
                 }
             }, { passive: true });
             section.addEventListener('pointerleave', (event) => {
@@ -1816,12 +1831,12 @@ A new colour mode sends km:colormode on the document::
                 if (section.querySelector(':focus-visible')) return;
                 const until = performance.now()
                     + DROPDOWN_CLOSE_DELAY_MS + DROPDOWN_AIM_MS;
-                const attempt = () => {
+                const decide = () => {
                     if (aimed() && performance.now() < until) {
-                        later(attempt, DROPDOWN_AIM_STEP_MS);
+                        later(decide, DROPDOWN_AIM_STEP_MS);
                     } else hide();
                 };
-                later(attempt, DROPDOWN_CLOSE_DELAY_MS);
+                later(decide, DROPDOWN_CLOSE_DELAY_MS);
             }, { passive: true });
             section.addEventListener('focusout', (event) => {
                 if (current === menu
@@ -1969,7 +1984,7 @@ A new colour mode sends km:colormode on the document::
                 frames('transform', from, target),
                 { duration, easing, fill: 'forwards' },
             );
-            const fade = backdrop?.animate(
+            const dim = backdrop?.animate(
                 frames('opacity', 1 - Math.min(1, from / width), close ? 0 : 1),
                 { duration, easing, fill: 'forwards' },
             );
@@ -1983,7 +1998,7 @@ A new colour mode sends km:colormode on the document::
                 dragging(false);
                 if (backdrop) backdrop.style.opacity = '';
                 move.cancel();
-                fade?.cancel();
+                dim?.cancel();
                 requestAnimationFrame(() => layers.forEach((layer) => {
                     layer.style.transition = '';
                 }));
@@ -2075,8 +2090,8 @@ A new colour mode sends km:colormode on the document::
             icons.forEach((icon) => {
                 icon.hidden = icon.dataset.kmColorMode !== mode;
             });
-            const shown = icons.find((icon) => !icon.hidden);
-            const label = shown?.dataset.kmLabel ?? mode;
+            const chosen = icons.find((icon) => !icon.hidden);
+            const label = chosen?.dataset.kmLabel ?? mode;
             const name = `${button.dataset.kmColorName}: ${label}`;
             button.setAttribute('aria-label', name);
             button.title = name;
@@ -2099,11 +2114,11 @@ A new colour mode sends km:colormode on the document::
 
         let turns = 0;
         const fadeTo = (mode) => {
-            const turn = ++turns;
+            const round = ++turns;
             root.classList.add('km-document--fading');
             apply(mode, false);
             window.setTimeout(() => requestAnimationFrame(() => {
-                if (turn === turns) {
+                if (round === turns) {
                     root.classList.remove('km-document--fading');
                 }
             }), motionMs('recolor'));
@@ -2114,7 +2129,7 @@ A new colour mode sends km:colormode on the document::
             REVEAL_FEATHER_MIN_PX,
             REVEAL_FEATHER_MAX_PX,
         ));
-        const reveal = (mode, event) => {
+        const spread = (mode, event) => {
             if (reduced('reveal')) {
                 fadeTo(mode);
                 return;
@@ -2123,7 +2138,7 @@ A new colour mode sends km:colormode on the document::
                 apply(mode);
                 return;
             }
-            const turn = ++turns;
+            const round = ++turns;
             const spot = button.getBoundingClientRect();
             const keyed = event.detail === 0;
             const x = keyed ? spot.left + spot.width / 2 : event.clientX;
@@ -2142,16 +2157,16 @@ A new colour mode sends km:colormode on the document::
             const end = soft + (across - soft) * motionCurve(total)(cut);
             root.style.setProperty('--km-reveal-feather', `${soft}px`);
             root.classList.add('km-document--revealing');
-            const place = (size, { left, top }) => (
+            const placeOf = (size, { left, top }) => (
                 `0px 0px, ${x - left - size / 2}px ${y - top - size / 2}px`
             );
-            const spread = (picture, box) => root.animate(
+            const grow = (picture, box) => root.animate(
                 {
                     maskSize: [
                         `100% 100%, ${soft}px ${soft}px`,
                         `100% 100%, ${end}px ${end}px`,
                     ],
-                    maskPosition: [place(soft, box), place(end, box)],
+                    maskPosition: [placeOf(soft, box), placeOf(end, box)],
                 },
                 {
                     duration: total * cut,
@@ -2162,17 +2177,17 @@ A new colour mode sends km:colormode on the document::
             );
             const change = document.startViewTransition(() => apply(mode));
             change.ready.then(() => {
-                spread('old(root)', { left: 0, top: 0 });
+                grow('old(root)', { left: 0, top: 0 });
                 const header = document.querySelector('.km-header__inner');
                 if (!header) return;
                 const { viewTransitionName } = getComputedStyle(header);
                 if (viewTransitionName !== 'km-header') return;
                 const box = header.getBoundingClientRect();
-                spread('old(km-header)', box);
-                spread('new(km-header)', box);
+                grow('old(km-header)', box);
+                grow('new(km-header)', box);
             }).catch(() => {});
             change.finished.catch(() => {}).finally(() => {
-                if (turn === turns) {
+                if (round === turns) {
                     root.classList.remove('km-document--revealing');
                     root.style.removeProperty('--km-reveal-feather');
                 }
@@ -2183,7 +2198,7 @@ A new colour mode sends km:colormode on the document::
             const next = COLOR_MODES[
                 (COLOR_MODES.indexOf(colorMode()) + 1) % COLOR_MODES.length
             ];
-            reveal(next, event);
+            spread(next, event);
             attempt(() => window.localStorage.setItem(COLOR_KEY, next));
         });
 
@@ -2361,6 +2376,7 @@ A new colour mode sends km:colormode on the document::
         holdPlace,
         isLightMode,
         isModifiedClick,
+        launch,
         motion: {
             ease: motionEasing,
             length: animateLength,
@@ -2374,10 +2390,11 @@ A new colour mode sends km:colormode on the document::
         say,
         settleHash,
         showCopied,
+        span,
         spoken,
         takeTurns,
     };
-    for (const init of [
+    [
         initAnnounce,
         markLoadedIcons,
         initHeaderHeight,
@@ -2393,11 +2410,5 @@ A new colour mode sends km:colormode on the document::
         initAnchors,
         initEntrance,
         initLeave,
-    ]) {
-        try {
-            init();
-        } catch (error) {
-            console.error(error);
-        }
-    }
+    ].forEach(launch);
 })();

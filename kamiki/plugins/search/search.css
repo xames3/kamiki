@@ -30,15 +30,15 @@ Sphinx needs one.
 }
 
 .km-search__input {
-    background-color: hsl(var(--km-color-search__input-bg));
+    padding: var(--km-space-2) var(--km-space-3);
     font-size: var(--km-font-size-down-2);
     font-family: var(--km-font-mono);
     --km-tracking: normal;
-    padding: var(--km-space-2) var(--km-space-3);
+    background-color: hsl(var(--km-color-search__input-bg));
 
     &::placeholder {
-        color: hsl(var(--km-color-secondary));
         font-size: var(--km-font-size-down-2);
+        color: hsl(var(--km-color-secondary));
     }
 }
 
@@ -49,7 +49,7 @@ Sphinx needs one.
     justify-content: center;
     width: 2rem;
     height: 2rem;
-    padding-right: var(--km-space-2);
+    padding-inline-end: var(--km-space-2);
     border-radius: var(--km-radius-round);
     color: hsl(var(--km-color-button-dark-fg));
     transition: background-color var(--km-motion-press) var(--km-ease-smooth);
@@ -80,8 +80,8 @@ Sphinx needs one.
     height: 2rem;
     margin-inline-start: 0;
     border-radius: var(--km-radius-round);
-    background-color: transparent;
     overflow: hidden;
+    background-color: transparent;
     transition:
         width var(--km-motion-surface) var(--km-ease-smooth),
         margin-inline-start var(--km-motion-surface) var(--km-ease-smooth),
@@ -106,7 +106,7 @@ Sphinx needs one.
     }
 
     & .km-search__submit {
-        padding-right: 0;
+        padding-inline-end: 0;
 
         &:active {
             background-color: transparent;
@@ -172,8 +172,8 @@ Sphinx needs one.
     margin-top: var(--km-space-3);
     margin-bottom: var(--km-space-6);
     border-radius: var(--km-radius-round);
-    background: hsl(var(--km-color-search-bg));
     overflow: hidden;
+    background: hsl(var(--km-color-search-bg));
 
     & .km-search__label {
         display: flex;
@@ -183,8 +183,8 @@ Sphinx needs one.
 
     & .km-search__input {
         width: 100%;
-        background: transparent;
         padding-inline: var(--km-space-4) var(--km-space-2);
+        background: transparent;
     }
 
     &:focus-within {
@@ -193,7 +193,7 @@ Sphinx needs one.
     }
 
     & .km-search__submit {
-        margin-right: var(--km-space-1);
+        margin-inline-end: var(--km-space-1);
     }
 }
 
@@ -260,10 +260,10 @@ Sphinx needs one.
     }
 
     & :where(ul.search .context) {
-        color: hsl(var(--km-color-secondary));
+        margin-top: 0.5rem;
         font-size: var(--km-font-size-baseline);
         line-height: 1.625;
-        margin-top: 0.5rem;
+        color: hsl(var(--km-color-secondary));
     }
 
     & :where(ul.search li:first-of-type)::before {
@@ -278,38 +278,38 @@ Sphinx needs one.
     }
 
     & :where(.search-summary) {
-        color: hsl(var(--km-color-secondary));
+        width: 95%;
+        margin: 0 0 var(--km-space-12);
         font-size: var(--km-font-size-up-1);
         line-height: 1.625;
         font-weight: var(--km-weight-lead);
         --km-tracking: var(--km-tracking-lead);
-        width: 95%;
-        margin: 0 0 var(--km-space-12);
+        color: hsl(var(--km-color-secondary));
     }
 }
 
 .highlighted {
+    padding-inline: var(--km-space-1);
+    border-radius: 0.35rem;
     text-decoration: none;
     color: hsl(var(--km-color-link));
     background-color: hsl(var(--km-color-highlight) / 0.5);
-    padding-inline: var(--km-space-1);
-    border-radius: 0.35rem;
 }
 
 .highlight-link {
     position: fixed;
     top: 4rem;
-    right: 0.5rem;
+    inset-inline-end: 0.5rem;
     z-index: var(--km-layer-scrolltop);
 
     & a {
         display: block;
         padding: calc(var(--km-space-2) + 2px) calc(var(--km-space-4) + 2px);
         border-radius: var(--km-radius-round);
-        background-color: hsl(var(--km-color-button-dark-bg));
-        color: hsl(var(--km-color-button-dark-fg));
         font-size: var(--km-font-size-down-1);
         font-weight: var(--km-weight-button);
+        background-color: hsl(var(--km-color-button-dark-bg));
+        color: hsl(var(--km-color-button-dark-fg));
         transition: background-color var(--km-motion-press)
             var(--km-ease-smooth);
 
@@ -327,6 +327,6 @@ Sphinx needs one.
 
 @media (width >= 1024px) {
     .highlight-link {
-        right: 4rem;
+        inset-inline-end: 4rem;
     }
 }

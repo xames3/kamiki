@@ -14,8 +14,6 @@ piece, and a script with joined letters rolls as a word.
 (() => {
     'use strict';
 
-    const { attempt, motion, spoken, takeTurns } = window.Kamiki;
-
     const TURN_EASE = 'cubic-bezier(0.42, 0, 1, 1)';
     const SHIFT_EASE = 'cubic-bezier(0.8, 0, 0.4, 1)';
     const BLUR_EM = 0.07;
@@ -40,6 +38,8 @@ piece, and a script with joined letters rolls as a word.
     const marks = typeof Intl.Segmenter === 'function'
         ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
         : null;
+
+    const { launch, motion, span, spoken, takeTurns } = window.Kamiki;
 
     const joined = (word) => !marks || JOINED.test(word);
 
@@ -77,9 +77,10 @@ piece, and a script with joined letters rolls as a word.
     }
 
     function faceOf(slot, name, letter, left) {
-        const face = document.createElement('span');
-        face.className = `km-roll__face km-roll__face--${name}`;
-        face.textContent = letter.part;
+        const face = span(
+            `km-roll__face km-roll__face--${name}`,
+            letter.part,
+        );
         face.style.left = `${letter.x - left}px`;
         slot.append(face);
         return face;
@@ -101,13 +102,10 @@ piece, and a script with joined letters rolls as a word.
         const was = measure(field, current);
         const now = measure(field, next);
         if (was.wrapped || now.wrapped) return;
-        const stage = document.createElement('span');
-        stage.className = 'km-roll__stage';
+        const stage = span('km-roll__stage');
         stage.setAttribute('aria-hidden', 'true');
         stage.style.setProperty('--km-roll-edge', `${was.height}px`);
-        const ghost = document.createElement('span');
-        ghost.className = 'km-roll__ghost';
-        ghost.textContent = current;
+        const ghost = span('km-roll__ghost', current);
         stage.append(ghost);
         field.replaceChildren(spoken(next), stage);
         const held = ghost.getBoundingClientRect().width;
@@ -136,8 +134,7 @@ piece, and a script with joined letters rolls as a word.
             const both = pair.filter(Boolean);
             const left = Math.min(...both.map(({ x }) => x));
             const right = Math.max(...both.map(({ x, width }) => x + width));
-            const slot = document.createElement('span');
-            slot.className = 'km-roll__slot';
+            const slot = span('km-roll__slot');
             slot.style.left = `${left}px`;
             slot.style.width = `${right - left}px`;
             slots.append(slot);
@@ -182,7 +179,7 @@ piece, and a script with joined letters rolls as a word.
         await Promise.all(moves.map((move) => move.finished));
     }
 
-    attempt(() => takeTurns('.km-roll', {
+    launch(() => takeTurns('.km-roll', {
         hold: (field) => motion.time('--km-roll-hold', field, 'interval'),
         change: roll,
     }));

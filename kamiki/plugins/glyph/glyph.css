@@ -23,11 +23,11 @@ icon.
 }
 
 .km-glyph--prefix {
-    margin-right: var(--km-glyph-gap);
+    margin-inline-end: var(--km-glyph-gap);
 }
 
 .km-glyph--suffix {
-    margin-left: var(--km-glyph-gap);
+    margin-inline-start: var(--km-glyph-gap);
 }
 
 :is(nav li, li[class*="toctree-l"]) .km-glyph--prefix {

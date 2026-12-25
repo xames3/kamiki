@@ -4,7 +4,7 @@ Kamiki Code Colours
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The colours of the code in a code block and the bar of a highlighted line. The
 machinery writes this file to _static/code.css after the CSS of Pygments. The
@@ -72,11 +72,11 @@ A site can also replace the full file with a code.css in html_static_path.
 }
 
 .highlight .hll {
-    background-color: hsl(var(--km-color-highlight));
-    box-shadow: var(--km-code-bar-offset) 0 0 hsl(var(--km-color-highlight));
     position: relative;
     display: block;
     min-width: var(--km-code-width, 0px);
+    background-color: hsl(var(--km-color-highlight));
+    box-shadow: var(--km-code-bar-offset) 0 0 hsl(var(--km-color-highlight));
 }
 
 .highlight .hll::before {
@@ -129,15 +129,15 @@ A site can also replace the full file with a code.css in html_static_path.
 
 .highlight .cp,
 .highlight .cs {
-    color: hsl(var(--km-color-code-comment));
     font-weight: 500;
     font-style: italic;
+    color: hsl(var(--km-color-code-comment));
 }
 
 .highlight .err {
+    border: 0;
     color: hsl(var(--km-color-code-error));
     background-color: transparent;
-    border: 0;
 }
 
 .highlight {
@@ -172,8 +172,8 @@ A site can also replace the full file with a code.css in html_static_path.
 .highlight .kt,
 .highlight .ow,
 .highlight .gp {
-    color: hsl(var(--km-color-code-keyword));
     font-weight: 500;
+    color: hsl(var(--km-color-code-keyword));
 }
 
 .highlight .l,
@@ -214,33 +214,33 @@ A site can also replace the full file with a code.css in html_static_path.
 .highlight .sr,
 .highlight .gh,
 .highlight .gu {
-    color: hsl(var(--km-color-code-object));
     font-weight: 500;
+    color: hsl(var(--km-color-code-object));
 }
 
 .highlight .nb,
 .highlight .nd,
 .highlight .nf,
 .highlight .fm {
-    color: hsl(var(--km-color-code-function));
     font-weight: 500;
+    color: hsl(var(--km-color-code-function));
 }
 
 .highlight .ge {
-    color: hsl(var(--km-color-text-baseline));
     font-style: italic;
+    color: hsl(var(--km-color-text-baseline));
 }
 
 .highlight .ges {
-    color: hsl(var(--km-color-text-baseline));
     font-weight: 500;
     font-style: italic;
+    color: hsl(var(--km-color-text-baseline));
 }
 
 .highlight .gs,
 .highlight .nn {
-    color: hsl(var(--km-color-text-baseline));
     font-weight: 500;
+    color: hsl(var(--km-color-text-baseline));
 }
 
 .highlight .gr {
@@ -257,8 +257,8 @@ A site can also replace the full file with a code.css in html_static_path.
 
 .highlight .nc,
 .highlight .ne {
-    color: hsl(var(--km-color-code-class));
     font-weight: 500;
+    color: hsl(var(--km-color-code-class));
 }
 
 .highlight .ni {

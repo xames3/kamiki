@@ -12,9 +12,9 @@ The start of the pencil, when the text comes into view.
 (() => {
     'use strict';
 
-    const { attempt, onVisible } = window.Kamiki;
+    const { launch, onVisible } = window.Kamiki;
 
-    attempt(() => onVisible(
+    launch(() => onVisible(
         document.querySelectorAll('.km-underline'),
         (words) => words.classList.add('km-underline--visible'),
         { threshold: 0.1 },

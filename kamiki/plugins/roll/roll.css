@@ -27,8 +27,8 @@ changes, and gives the text back at the end.
 }
 
 .km-roll__ghost {
-    color: transparent;
     text-shadow: none;
+    color: transparent;
 }
 
 .km-roll__slot {

@@ -119,6 +119,7 @@ from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import below
 from kamiki.machinery.errors import either
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option
@@ -448,10 +449,7 @@ class Namespace:
         if name.startswith("_"):
             raise AttributeError(name)
         if plugin := off_groups.get(name):
-            raise KamikiError(
-                f"{NAME}.{name}: expected a group of an active plugin, got"
-                f" one of plugin {plugin!r} instead, which is off"
-            )
+            raise KamikiError(f"{NAME}.{name}: " + inactive("a group", plugin))
         if (cls := groups.get(name)) is None:
             raise KamikiError(
                 f"{NAME}: "
@@ -1282,10 +1280,7 @@ def unknown_markup(kind: str, name: str) -> str:
                 )
             )
         ):
-            return (
-                f"{name}: expected a {kind} of an active plugin, got one of"
-                f" plugin {plugin!r} instead, which is off"
-            )
+            return f"{name}: " + inactive(f"a {kind}", plugin)
     module = directives if kind == "directive" else roles
     names = [
         *getattr(module, f"_{kind}_registry", {}),

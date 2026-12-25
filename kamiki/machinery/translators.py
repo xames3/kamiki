@@ -4,7 +4,7 @@ Kamiki Translators
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 `Translator` is the base of each part that a plugin adds to the HTML
 writer. A part declares the methods of the Sphinx translator that it
@@ -43,6 +43,7 @@ from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import origin
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
@@ -193,8 +194,7 @@ def active() -> list[type[Translator]]:
             and plugins.plugin_of(cls, installed) != plugin
         ):
             raise KamikiError(
-                f"{cls.__name__}: expected a subclass of a part of an active"
-                f" plugin, got one of plugin {plugin!r} instead, which is off",
+                f"{cls.__name__}: " + inactive("a subclass of a part", plugin),
                 *parts[cls].place,
             )
     kept = [

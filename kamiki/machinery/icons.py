@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -80,6 +80,7 @@ from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import suggestion
 from kamiki.machinery.errors import unknown
@@ -875,11 +876,7 @@ class Icons(Config):
         for key, icon in self.names.items():
             group, _, part = key.rpartition(".")
             if plugin := off_groups.get(group):
-                raise ItemError(
-                    key,
-                    "expected a part of an active plugin, got one of plugin"
-                    f" {plugin!r} instead, which is off",
-                )
+                raise ItemError(key, inactive("a part", plugin))
             if key not in known:
                 raise ItemError(
                     key,

@@ -4,7 +4,7 @@ Kamiki Toctree
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The top nav and the sidebar, read from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
@@ -21,6 +21,7 @@ gives the group "Docs": a section with a dropdown in the top nav, and a
 caption above a list in the sidebar. Both link to SlowTorch.
 """
 
+import functools
 import posixpath
 import typing as t
 
@@ -36,7 +37,6 @@ if t.TYPE_CHECKING:
     from sphinx.builders.html import StandaloneHTMLBuilder
 
 LINE: t.Final[str] = "km-nav-tagline"
-SECTIONS: t.Final[str] = "kamiki_sections"
 
 
 class Entry(t.NamedTuple):
@@ -225,12 +225,10 @@ def section_of(app: Sphinx, pagename: str) -> markupsafe.Markup:
     :return: The caption as HTML, or nothing for the root page, a page
         in a toctree without a caption and a page in no toctree.
     """
-    found = vars(app.builder).get(SECTIONS)
-    if found is None:
-        found = vars(app.builder)[SECTIONS] = sections_of(app)
-    return found.get(pagename, markupsafe.Markup())
+    return sections_of(app).get(pagename, markupsafe.Markup())
 
 
+@functools.lru_cache(maxsize=1)
 def sections_of(app: Sphinx) -> dict[str, markupsafe.Markup]:
     """Return the section of each page that has one.
 

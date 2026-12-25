@@ -170,8 +170,8 @@ def collect() -> None:
         if len(found := places[place]) > 1:
             first, second = (part.partition("/")[0] for part in found[:2])
             raise KamikiError(
-                f"plugin {first!r}: expected one plugin with"
-                f" {place}.html.jinja, got {second!r} too",
+                f"plugin {first!r}: expected no other plugin with"
+                f" {place}.html.jinja, got {second!r} instead",
                 p.join(plugins.folders[first], f"{place}.html.jinja"),
             )
     theme = (inline(file),) if p.isfile(file := p.join(THEME, HEAD)) else ()

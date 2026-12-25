@@ -30,6 +30,7 @@ from urllib.parse import unquote
 
 from kamiki.machinery import Config
 from kamiki.machinery import on
+from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import line_of
 from kamiki.machinery.dates import Dates
 from kamiki.machinery.errors import KamikiError
@@ -63,7 +64,7 @@ class Sitemap(Config):
         if config[BASE]:
             return
         name = plugin_names[self.spec.group]
-        conf_py = p.join(app.confdir, "conf.py")
+        conf_py = conf_path(app)
         line = 0 if BASE in config.overrides else line_of(conf_py, BASE)
         raise KamikiError(
             f"plugin {name!r}: expected {BASE} such as"

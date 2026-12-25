@@ -97,9 +97,7 @@ def on[F: Callable[..., t.Any]](
                 " html=True on 'config-inited' instead",
                 *place_of(function),
             )
-        if not (
-            is_method(function) or function.__module__.startswith(MACHINERY)
-        ):
+        if not (is_method(function) or is_machinery(function)):
             raise KamikiError(
                 "expected @on on a method of a plugin class, got the"
                 f" function {function.__name__} instead",
@@ -131,6 +129,15 @@ def is_method(function: Callable[..., t.Any]) -> bool:
     """
     owner = function.__qualname__.rpartition(".")[0]
     return bool(owner) and not owner.endswith("<locals>")
+
+
+def is_machinery(found: type | Callable[..., t.Any]) -> bool:
+    """Return whether a class or a function is in `kamiki.machinery`.
+
+    :param found: The class or the function.
+    :return: Whether the machinery declares it.
+    """
+    return found.__module__.startswith(MACHINERY)
 
 
 def gate(callback: Callable[..., t.Any]) -> Callable[..., t.Any]:

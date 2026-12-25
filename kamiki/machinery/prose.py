@@ -42,6 +42,7 @@ from kamiki.machinery.translators import Translator
 LONG: t.Final[int] = 20
 ASIDE: t.Final[re.Pattern[str]] = re.compile(r"\A(</?)aside\b")
 HEADING: t.Final[str] = ' role="heading"'
+SIZED: t.Final[str] = "km-image--sized"
 SIZES: t.Final[tuple[str, ...]] = ("width", "height", "scale")
 
 
@@ -111,7 +112,7 @@ class ProseParts(Translator):
             )
         node["classes"].append("km-image")
         if any(name in node for name in SIZES):
-            node["classes"].append("km-image--sized")
+            node["classes"].append(SIZED)
             if isinstance(outer, nodes.TextElement):
                 node["classes"].append("km-image--inline")
         for name in SIZES[:2]:

@@ -20,8 +20,6 @@ The text below the fold is in the page, so search and the find of the
 browser read it. Without the script, the page shows the full text.
 """
 
-import typing as t
-
 from kamiki.machinery import Config
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
@@ -41,9 +39,6 @@ class More(Config):
     hide = Switch(default=False, metadata=True)
     icons = {"button": "fa-solid fa-chevron-down"}
     head_order = 20
-
-    if t.TYPE_CHECKING:
-        pagename: str
 
     @property
     def folds(self) -> bool:

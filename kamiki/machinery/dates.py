@@ -29,6 +29,7 @@ from pathlib import PurePath
 from sphinx.util.i18n import format_date
 
 from kamiki.machinery.config import Config
+from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import line_of
 from kamiki.machinery.contracts import DATE_FORMAT
 from kamiki.machinery.contracts import Date
@@ -88,9 +89,6 @@ class Dates(Config):
 
     format = DateFormat(max=40)
 
-    if t.TYPE_CHECKING:
-        pagename: str
-
     _final: str = DATE_FORMAT
     _today: dt.date
     _history: dict[str, dt.date]
@@ -112,7 +110,7 @@ class Dates(Config):
                 message = f"{error}; set kamiki.conf.dates.format"
                 if FALLBACK in config.overrides:
                     raise KamikiError(f"-D {FALLBACK}: {message}") from None
-                conf_py = os.path.join(app.confdir, "conf.py")
+                conf_py = conf_path(app)
                 raise KamikiError(
                     f"{FALLBACK}: {message}",
                     conf_py,

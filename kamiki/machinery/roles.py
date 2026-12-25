@@ -174,8 +174,8 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             ]
             if len(names) > 1:
                 raise KamikiError(
-                    f"{cls.__name__}: expected {place}=True on 1 value, got"
-                    f" {len(names)} instead",
+                    f"{cls.__name__}: expected {place}=True on at most 1"
+                    f" value, got {len(names)} instead",
                     *spec.place,
                 )
             single[place] = "".join(names)
@@ -351,7 +351,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         if (
             inline
             and self.spec.values[inline].required
-            and (getattr(self, inline) is None)
+            and getattr(self, inline) is None
         ):
             self.fail(f"expected {inline} between < and >, got none instead")
         if not self.text:
@@ -412,7 +412,9 @@ def add_roles(app: Sphinx, _config: SphinxConfig) -> None:
         if issubclass(cls, Role):
             name, domain = cls.spec.name, cls.spec.domain
             plain = not (domain and cls.spec.values[domain].required)
-            owner = taken(app, name) if plain else ""
+            owner = ""
+            if plain:
+                owner = templates.taken(app, "role", name, built_in(name))
             if domain and name in domains:
                 owner = templates.described(domains[name], "domain")
             templates.register(cls, owner, renders=cls.run is Role.run)
@@ -427,27 +429,12 @@ def add_roles(app: Sphinx, _config: SphinxConfig) -> None:
     )
 
 
-def taken(app: Sphinx, name: str) -> str:
-    """Return what already has a role name, or nothing.
+def built_in(name: str) -> object:
+    """Return the role that docutils has for a name.
 
-    :param app: The Sphinx application.
     :param name: The name of the role.
-    :return: For example `a built-in role`. Sphinx finds a name of the
-        std domain and of `primary_domain` first, so a role with that
-        name would never run.
+    :return: The function, or `None`.
     """
     english: t.Any = languages.get_language("en")
     reporter = new_document("<kamiki>").reporter
-    found: object
-    found, _ = roles.role(name, english, 0, reporter)
-    registry = app.registry
-    for domain in ("std", app.config.primary_domain):
-        if domain in registry.domains:
-            names = {
-                **registry.domains[domain].roles,
-                **registry.domain_roles.get(domain, {}),
-            }
-            found = names.get(name, found)
-    if found is None or isinstance(found, Role):
-        return ""
-    return templates.described(found, "role")
+    return roles.role(name, english, 0, reporter)[0]

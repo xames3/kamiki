@@ -25,14 +25,20 @@ A plugin declares a value with `Paint` and writes it for CSS with
     Colors.current.draw(self.color)
 """
 
+import os.path as p
 import re
 import typing as t
 
+from kamiki.machinery.bundles import read
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import instances
+from kamiki.machinery.contracts import TONES
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import suggestion
+from kamiki.machinery.templates import NAME
+from kamiki.machinery.templates import THEME
 
 if t.TYPE_CHECKING:
     from kamiki.machinery.errors import Form
@@ -45,17 +51,29 @@ HSL: t.Final[re.Pattern[str]] = re.compile(
     r" ([0-9]{1,3}(?:\.[0-9]+)?)%"
 )
 HSL_MOST: t.Final[tuple[int, ...]] = (360, 100, 100)
-NAME: t.Final[re.Pattern[str]] = re.compile(r"[a-z0-9_-]+")
+COLOR_NAME: t.Final[re.Pattern[str]] = re.compile(r"[a-z0-9_-]+")
 NAME_LENGTH: t.Final[int] = 64
-PALETTE: t.Final[dict[str, str]] = {
-    "red": "357.87 68.98% 57%",
-    "yellow": "38.9 100% 57.06%",
-    "green": "131.25 41.03% 45.88%",
-    "blue": "205.88 100% 50%",
-}
 FORMS: t.Final[str] = (
     "a hex colour such as #7c3aed or hsl numbers such as 262 83% 58%"
 )
+
+
+def token(name: str) -> str:
+    """Return the value of a token of `kamiki.css`.
+
+    :param name: The token, for example `--km-color-red`.
+    :return: The value, for example `357.87 68.98% 57%`.
+    :raises KamikiError: For a token that the stylesheet doesn't have.
+    """
+    file = p.join(THEME, f"{NAME}.css")
+    if not (found := re.search(rf"{name}: ([^;]+);", read(file))):
+        raise KamikiError(f"expected {name} in it, got none instead", file)
+    return found[1]
+
+
+PALETTE: t.Final[dict[str, str]] = {
+    tone: token(f"--km-color-{tone}") for tone in TONES
+}
 
 
 class Name(Text):
@@ -71,7 +89,7 @@ class Name(Text):
     def check(self, value: t.Any, form: Form = repr) -> str:
         """Read the name."""
         name = super().check(value, form).lower()
-        if not NAME.fullmatch(name):
+        if not COLOR_NAME.fullmatch(name):
             raise ValueError(
                 "expected a name of letters, digits, - and _, got"
                 f" {form(value)} instead"

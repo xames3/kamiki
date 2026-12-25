@@ -27,15 +27,15 @@ A page changes its own cards above its title::
 `kamiki.conf.pager.skip` does the same for a list of pages.
 """
 
-import dataclasses
 import functools
-import os.path as p
 import typing as t
 
 from sphinx.util.osutil import relative_uri
 
 from kamiki.machinery import toctree
 from kamiki.machinery.config import Config
+from kamiki.machinery.config import conf_path
+from kamiki.machinery.config import flat_name
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
 from kamiki.machinery.config import rule
@@ -66,7 +66,6 @@ CARDS_ONLY: t.Final[tuple[str, ...]] = (
     "skip",
 )
 UPDATED: t.Final[str] = "updated"
-OVERRIDE: t.Final[str] = "kamiki_pager_skip"
 
 
 class Skip(List):
@@ -103,8 +102,7 @@ class Pages(List):
         return found
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Card:
+class Card(t.NamedTuple):
     """One card of the strip, as one page shows it.
 
     :param url: The address of the page, from the page that shows it.
@@ -147,13 +145,6 @@ class Pager(Config):
     pages = Pages(Text(), config=False, metadata=True)
     align = Choice("left", "center", "right", default="center")
     icons = {"previous": "chevron-left", "next": "chevron-right"}
-    free = {
-        "chevron-left": "fa-solid fa-chevron-left",
-        "chevron-right": "fa-solid fa-chevron-right",
-    }
-
-    if t.TYPE_CHECKING:
-        pagename: str
 
     @rule(*CARDS_ONLY)
     def cards_only(self) -> str | None:
@@ -210,9 +201,9 @@ class Pager(Config):
             if name in env.found_docs:
                 continue
             message = f"expected a page of the site, got {name} instead"
-            if OVERRIDE in app.config.overrides:
-                raise KamikiError(f"-D {OVERRIDE}: {message}")
-            conf_py = p.join(app.confdir, "conf.py")
+            if (flat := flat_name("pager", "skip")) in app.config.overrides:
+                raise KamikiError(f"-D {flat}: {message}")
+            conf_py = conf_path(app)
             raise KamikiError(
                 f"kamiki.conf.pager.skip: {message}",
                 conf_py,

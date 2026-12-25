@@ -53,9 +53,6 @@ class Reading(Config):
 
     speed = Number(int, min=100, max=350, default=238)
 
-    if t.TYPE_CHECKING:
-        pagename: str
-
     @on("doctree-read", priority=340)
     def count(self, app: Sphinx, doctree: nodes.document) -> None:
         """Keep the words of the paragraphs of a page.

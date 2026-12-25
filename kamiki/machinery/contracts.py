@@ -39,6 +39,8 @@ from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
+    from collections.abc import Mapping as AbstractMapping
+
     from kamiki.machinery.errors import Form
 
 RESERVED: t.Final[frozenset[str]] = frozenset(
@@ -122,12 +124,13 @@ FAMILY_NAMES: t.Final[dict[str, tuple[str, str | None]]] = {
     "fass": ("sharp", "solid"),
     "fasds": ("sharp-duotone", "solid"),
 }
+TONES: t.Final[tuple[str, ...]] = ("red", "yellow", "green", "blue")
 MODIFIERS: t.Final[re.Pattern[str]] = re.compile(
     r"fa-(?:fw|spin|pulse|beat|fade|beat-fade|bounce|shake|spin-pulse"
     r"|spin-reverse|flip-horizontal|flip-vertical|flip-both"
     r"|rotate-(?:90|180|270)|2xs|xs|sm|lg|xl|2xl|[1-9]x|10x"
     r"|swap-opacity)"
-    r"|km-tone--(?:red|yellow|blue|green)"
+    rf"|km-tone--(?:{'|'.join(TONES)})"
 )
 ICON_NAME: t.Final[re.Pattern[str]] = re.compile(
     r"(?:fa-)?[a-z0-9]+(?:-[a-z0-9]+)*"
@@ -936,7 +939,7 @@ class Mapping(Contract):
         return self.fields[key]
 
     def read_fields(
-        self, value: t.Mapping[t.Any, t.Any], form: Form = repr
+        self, value: AbstractMapping[t.Any, t.Any], form: Form = repr
     ) -> dict[str, t.Any]:
         """Read each field. A field that isn't set gets its default.
 
@@ -1104,8 +1107,7 @@ class Path(Contract):
         if not isinstance(value, str) or not FILE.fullmatch(name := value):
             raise ValueError(
                 f"expected a file name such as {form('favicons/favicon.svg')},"
-                " got"
-                f" {form(value)} instead"
+                f" got {form(value)} instead"
             )
         if self.static and not any(
             p.isfile(p.join(folder, name)) for folder in self.folders

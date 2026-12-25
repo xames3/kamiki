@@ -22,6 +22,7 @@ from docutils import nodes
 from kamiki.machinery import Config
 from kamiki.machinery import Translator
 
+BLOCK: t.Final[str] = "km-lists"
 PLAIN: t.Final[frozenset[str]] = frozenset(("contents", "toctree-wrapper"))
 
 
@@ -55,14 +56,14 @@ class ListTicks(Translator):
 
         :param node: The item.
         """
-        marked = "km-lists" in node.parent["classes"]
+        marked = BLOCK in node.parent["classes"]
         if marked:
-            node["classes"].append("km-lists__item")
+            node["classes"].append(f"{BLOCK}__item")
         super().visit_list_item(node)
         if marked and isinstance(node.parent, nodes.bullet_list):
             icon = vars(Lists.current.icons)["tick"]
             self.body.append(
-                f'<i class="{icon} km-lists__tick" aria-hidden="true"></i>'
+                f'<i class="{icon} {BLOCK}__tick" aria-hidden="true"></i>'
             )
 
     def km_mark(self, node: nodes.Element) -> None:
@@ -78,4 +79,4 @@ class ListTicks(Translator):
             if PLAIN.intersection(parent["classes"]):
                 return
             parent = parent.parent
-        node["classes"].append("km-lists")
+        node["classes"].append(BLOCK)

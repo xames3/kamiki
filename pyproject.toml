@@ -32,6 +32,7 @@ dependencies = [
     "jinja2>=3.1.6",
     "lightningcss>=0.3.2",
     "markupsafe>=2.1",
+    "pygments>=2.19",
     "sphinx>=9.1,<11",
 ]
 classifiers = [

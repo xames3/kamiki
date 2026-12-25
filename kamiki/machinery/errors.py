@@ -31,6 +31,7 @@ from sphinx.util import logging
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
+    from collections.abc import Iterable
     from collections.abc import Iterator
 
     from sphinx._cli.util.errors import SupportsWrite
@@ -103,7 +104,7 @@ def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
 
 
 def listed(
-    names: t.Iterable[t.Any], form: Form = repr, got: object = None
+    names: Iterable[t.Any], form: Form = repr, got: object = None
 ) -> str:
     """Return names as one list, for example `'a', 'b' or 'c'`.
 
@@ -145,7 +146,7 @@ def either(names: list[t.Any], form: Form = repr) -> str:
     return f"either {text}" if len(names) > 1 else text
 
 
-def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
+def one_of(names: Iterable[str], got: object, form: Form = repr) -> str:
     """Return the message for a value that isn't one of some values.
 
     :param names: The values that are correct, in the order of the
@@ -163,7 +164,7 @@ def one_of(names: t.Iterable[str], got: object, form: Form = repr) -> str:
 def unknown(
     kind: str,
     got: object,
-    names: t.Iterable[str],
+    names: Iterable[str],
     form: Form = repr,
     fix: str | None = None,
     cutoff: float = CUTOFF,
@@ -204,7 +205,7 @@ def unknown(
 
 def suggestion(
     got: object,
-    names: t.Iterable[str],
+    names: Iterable[str],
     form: Form = repr,
     cutoff: float = CUTOFF,
 ) -> str:

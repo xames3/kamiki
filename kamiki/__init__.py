@@ -19,20 +19,16 @@ plugin imports the first time that conf.py asks for it::
     from kamiki import Preview
 """
 
+import importlib
+import pkgutil
 import typing as t
 
+from kamiki import machinery
 from kamiki.machinery import bundles
-from kamiki.machinery import colors  # noqa: F401
 from kamiki.machinery import config
-from kamiki.machinery import dates  # noqa: F401
 from kamiki.machinery import errors
 from kamiki.machinery import events
-from kamiki.machinery import icons  # noqa: F401
 from kamiki.machinery import metadata
-from kamiki.machinery import pager  # noqa: F401
-from kamiki.machinery import prose  # noqa: F401
-from kamiki.machinery import reading  # noqa: F401
-from kamiki.machinery import site  # noqa: F401
 from kamiki.machinery import templates
 from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
@@ -49,6 +45,9 @@ __all__: list[str] = ["KamikiError", "__version__", "conf", "setup"]
 __version__: t.Final[str] = "0.1.0"
 
 errors.install_handler()
+
+for module in pkgutil.iter_modules(machinery.__path__):
+    importlib.import_module(f"{machinery.__name__}.{module.name}")
 
 
 def __getattr__(name: str) -> type[config.Config]:

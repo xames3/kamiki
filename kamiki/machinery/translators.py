@@ -32,7 +32,6 @@ subclass of a part takes the place of its parent. With the translator
 of Sphinx, this gives the class `KamikiHTML5Translator`.
 """
 
-import importlib.metadata
 import typing as t
 
 from docutils import nodes
@@ -47,6 +46,8 @@ from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
+    import importlib.metadata
+
     from sphinx.application import Sphinx
 
     base = HTML5Translator
@@ -54,11 +55,11 @@ else:
     base = object
 
 SPHINX: t.Final[frozenset[str]] = frozenset(dir(HTML5Translator))
+VISITS: t.Final[tuple[str, str]] = ("visit_", "depart_")
 VISITORS: t.Final[tuple[str, ...]] = tuple(
-    sorted(name for name in SPHINX if name.startswith(("visit_", "depart_")))
+    sorted(name for name in SPHINX if name.startswith(VISITS))
 )
 PREFIX: t.Final[str] = "km_"
-MACHINERY: t.Final[str] = f"{__package__}."
 
 
 class Part(t.NamedTuple):
@@ -120,7 +121,7 @@ def read(cls: type, place: tuple[str, int]) -> Part:
     for name, value in vars(cls).items():
         if name.startswith("__"):
             continue
-        visitor = name.startswith(("visit_", "depart_"))
+        visitor = name.startswith(VISITS)
         if visitor:
             visits.append(name)
         if name not in SPHINX:
@@ -183,11 +184,8 @@ def active() -> list[type[Translator]]:
     """
     if not parts:
         return []
-    installed = {
-        point.name: point
-        for point in importlib.metadata.entry_points(group=plugins.GROUP)
-    }
-    owners = {cls: owner(cls, installed) for cls in parts}
+    installed = plugins.entry_points()
+    owners = {cls: part_owner(cls, installed) for cls in parts}
     for cls, plugin in owners.items():
         if (
             plugin
@@ -214,14 +212,14 @@ def active() -> list[type[Translator]]:
     return sorted(
         last,
         key=lambda cls: (
-            cls.__module__.startswith(MACHINERY),
+            events.is_machinery(cls),
             owners[cls] is not None,
             owners[cls] or "",
         ),
     )
 
 
-def owner(
+def part_owner(
     cls: type, installed: dict[str, importlib.metadata.EntryPoint]
 ) -> str | None:
     """Return the plugin of the first part in the chain of a part.

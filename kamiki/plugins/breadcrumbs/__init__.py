@@ -35,7 +35,3 @@ class Breadcrumbs(Config):
 
     hide = Switch(default=False, metadata=True)
     icons = {"first": "angles-right", "next": "angle-right"}
-    free = {
-        "angles-right": "fa-solid fa-angles-right",
-        "angle-right": "fa-solid fa-angle-right",
-    }

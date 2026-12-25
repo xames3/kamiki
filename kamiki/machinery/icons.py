@@ -22,14 +22,14 @@ Free doesn't have uses its fallback, else the build stops::
 
 A plugin declares the icon of each of its parts, and the Free icon of
 each Pro name in them. The machinery draws each one time, and the
-plugin reads `self.icons.next` and its template
-`kamiki.breadcrumbs.icons.next`::
+plugin reads `self.icons.dark` and its template
+`kamiki.appearance.icons.dark`::
 
-    class Breadcrumbs(Config):
-        icons = {"first": "angles-right", "next": "angle-right"}
+    class Appearance(Config):
+        icons = {"light": "lightbulb", "dark": "lightbulb-slash"}
         free = {
-            "angles-right": "fa-solid fa-angles-right",
-            "angle-right": "fa-solid fa-angle-right",
+            "lightbulb": "fa-solid fa-sun",
+            "lightbulb-slash": "fa-solid fa-moon",
         }
 
 A site changes the icon of a part by the group and the key::
@@ -88,6 +88,8 @@ from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import Values
 
 if t.TYPE_CHECKING:
+    from collections.abc import Mapping as AbstractMapping
+
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
@@ -99,9 +101,7 @@ STYLES: t.Final[tuple[str, ...]] = (
     *(f"duotone {weight}" for weight in CLASSIC),
 )
 PRO: t.Final[tuple[str, ...]] = ("light", "thin")
-REGULAR_FIRST: t.Final[frozenset[str]] = frozenset(
-    ("regular", "light", "thin")
-)
+REGULAR_FIRST: t.Final[frozenset[str]] = frozenset(("regular", *PRO))
 KIT: t.Final[re.Pattern[str]] = re.compile(r"/[A-Za-z0-9]+\.js")
 NONE: t.Final[types.MappingProxyType[str, str]] = types.MappingProxyType({})
 FREE_VERSION: t.Final[str] = "7.3.1"
@@ -817,7 +817,7 @@ class Free(Icon):
         return icon
 
 
-class Part(Icon):
+class PartIcon(Icon):
     """The icon that a site gives a part, or "" for no icon."""
 
     def check(self, value: t.Any, form: Form = repr) -> str:
@@ -845,7 +845,7 @@ class Icons(Config):
 
     style = Choice(*STYLES, default="regular")
     kit = Kit(environ=True)
-    names = Mapping(Text(), Part(), default={})
+    names = Mapping(Text(), PartIcon(), default={})
     fallbacks = Mapping(Text(), Free(), default={})
     languages = Mapping(Text(), Icon(), default={})
     marks: t.ClassVar[dict[str, str]] = {}
@@ -994,7 +994,7 @@ class Icons(Config):
         """Return the hash of the CSS of Free, or nothing for a kit."""
         return "" if self.kit else FREE_INTEGRITY
 
-    def form(self, icon: str, forms: t.Mapping[str, str]) -> str | None:
+    def form(self, icon: str, forms: AbstractMapping[str, str]) -> str | None:
         """Return the Free form of an icon, else nothing.
 
         :param icon: The icon, as `Icon` reads it.
@@ -1029,7 +1029,7 @@ class Icons(Config):
                 return self.marks[each]
         return self.marks[""]
 
-    def draw(self, icon: str, forms: t.Mapping[str, str] = NONE) -> str:
+    def draw(self, icon: str, forms: AbstractMapping[str, str] = NONE) -> str:
         """Return the classes of an icon, as the site can draw it.
 
         With a kit, an icon without a style gets the style of the site.

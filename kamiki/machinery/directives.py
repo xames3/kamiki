@@ -129,7 +129,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         SphinxDirective.__init__(self, *parts)
         vars(self).update(vars(instances[self.spec.group]))
         for option, text in self.options.items():
-            if option not in self._common:
+            if option not in self.spec.common:
                 value = self.read(option, text)
                 setattr(self, self.spec.options[option], value)
 
@@ -172,36 +172,19 @@ def add_directives(app: Sphinx, _config: SphinxConfig) -> None:
     for cls in groups.values():
         if issubclass(cls, Directive):
             name = cls.spec.name
-            templates.register(
-                cls, taken(app, name), renders=cls.run is Directive.run
-            )
+            owner = templates.taken(app, "directive", name, built_in(name))
+            templates.register(cls, owner, renders=cls.run is Directive.run)
             app.add_directive(name, cls)
     app.add_node(
         templates.km_directive, override=True, html=(templates.visit, None)
     )
 
 
-def taken(app: Sphinx, name: str) -> str:
-    """Return what already has a directive name, or nothing.
+def built_in(name: str) -> object:
+    """Return the directive that docutils has for a name.
 
-    :param app: The Sphinx application.
     :param name: The name of the directive.
-    :return: For example `a built-in directive`. Sphinx finds a name of
-        the std domain and of `primary_domain` first, so a directive
-        with that name would never run.
+    :return: The class or the function, or `None`.
     """
     english: t.Any = languages.get_language("en")
-    found, _ = directives.directive(name, english, new_document("<kamiki>"))
-    registry = app.registry
-    for domain in ("std", app.config.primary_domain):
-        if domain in registry.domains:
-            names = {
-                **registry.domains[domain].directives,
-                **registry.domain_directives.get(domain, {}),
-            }
-            found = names.get(name, found)
-    if found is None or (
-        isinstance(found, type) and issubclass(found, Directive)
-    ):
-        return ""
-    return templates.described(found, "directive")
+    return directives.directive(name, english, new_document("<kamiki>"))[0]

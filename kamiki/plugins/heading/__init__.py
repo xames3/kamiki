@@ -128,7 +128,7 @@ class HeadingTexts(Translator):
         """
         if texts := self.km_texts(node):
             self.body.append(
-                self.starttag(texts, "hgroup", CLASS="km-heading")
+                self.starttag(texts, "hgroup", CLASS=str(Heading.spec.bem))
             )
             self.km_write_text(texts, "above")
         super().visit_title(node)
@@ -149,8 +149,9 @@ class HeadingTexts(Translator):
         :param texts: The texts of the title.
         :param name: `above` or `below`.
         """
+        element = str(getattr(Heading.spec.bem, name))
         for text in texts.findall(nodes.paragraph):
-            if f"km-heading__{name}" in text["classes"]:
+            if element in text["classes"]:
                 text.walkabout(self)
 
     def km_texts(self, node: nodes.title) -> km_heading | None:

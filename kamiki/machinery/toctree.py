@@ -21,7 +21,6 @@ gives the group "Docs": a section with a dropdown in the top nav, and a
 caption above a list in the sidebar. Both link to SlowTorch.
 """
 
-import dataclasses
 import posixpath
 import typing as t
 
@@ -40,8 +39,7 @@ LINE: t.Final[str] = "km-nav-tagline"
 SECTIONS: t.Final[str] = "kamiki_sections"
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Entry:
+class Entry(t.NamedTuple):
     """One caption, page, heading or address of the nav.
 
     The machinery makes each entry one time for each build.
@@ -66,8 +64,7 @@ class Entry:
     entries: tuple[Entry, ...] = ()
 
 
-@dataclasses.dataclass(frozen=True, slots=True)
-class Link:
+class Link(t.NamedTuple):
     """One section or link of the nav, as one page shows it.
 
     :param title: The title as HTML, with its icons.

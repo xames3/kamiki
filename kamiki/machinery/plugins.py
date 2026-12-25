@@ -54,7 +54,7 @@ from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import unknown
-from kamiki.machinery.events import MACHINERY
+from kamiki.machinery.events import is_machinery
 from kamiki.machinery.events import on
 from kamiki.machinery.events import place_of
 
@@ -130,6 +130,17 @@ def env_version(version: str) -> int:
     return major * 1_000_000 + minor * 1_000 + patch
 
 
+def entry_points() -> dict[str, importlib.metadata.EntryPoint]:
+    """Return the entry points of the installed plugins by name.
+
+    :return: The entry points of the group `kamiki.plugins`.
+    """
+    return {
+        point.name: point
+        for point in importlib.metadata.entry_points(group=GROUP)
+    }
+
+
 @functools.cache
 def shipped() -> dict[str, type[Config]]:
     """Return each class of the built-in plugins by its name.
@@ -141,7 +152,7 @@ def shipped() -> dict[str, type[Config]]:
     :raises KamikiError: For two built-in classes with one name.
     """
     found: dict[str, type[Config]] = {}
-    for point in importlib.metadata.entry_points(group=GROUP):
+    for point in entry_points().values():
         if not point.module.startswith(BUILT_IN):
             continue
         module = importlib.import_module(point.module)
@@ -176,11 +187,9 @@ def load(app: Sphinx) -> bool:
     :raises KamikiError: For a wrong name in a list, a plugin that
         fails at import or classes that don't agree on `load`.
     """
-    enabled, disabled = listed(app, "enabled"), listed(app, "disabled")
-    installed = {
-        point.name: point
-        for point in importlib.metadata.entry_points(group=GROUP)
-    }
+    enabled = read_list(app, "enabled")
+    disabled = read_list(app, "disabled")
+    installed = entry_points()
     check_lists(enabled, disabled, installed)
     imported = [
         load_module(name, point)
@@ -248,28 +257,28 @@ def load(app: Sphinx) -> bool:
     return all(cls.spec.parallel_safe for cls in site)
 
 
-def listed(app: Sphinx, name: str) -> Listed:
+def read_list(app: Sphinx, name: str) -> Listed:
     """Return one list of `Plugins`: `-D`, else conf.py, else empty.
 
     :param app: The Sphinx application. Its overrides have the `-D`.
     :param name: `enabled` or `disabled`.
     :return: The names, with the place to show in an error.
     """
-    flat = f"kamiki_plugins_{name}"
-    entry = config.entries.get(("plugins", name))
+    flat = config.flat_name("plugins", name)
+    setting = config.settings.get(("plugins", name))
     override = app.config.overrides.get(flat)
     names = config.resolve(
         Plugins.spec.values[name],
         "plugins",
         name,
-        entry,
+        setting,
         None,
         override,
         None,
     )
     if override is not None:
         return Listed(names, f"-D {flat}", ())
-    place = (entry.file, entry.line) if entry else ()
+    place = (setting.file, setting.line) if setting else ()
     return Listed(names, f"kamiki.conf.plugins.{name}", place)
 
 
@@ -461,15 +470,6 @@ def agreed(owners: dict[str, str | None]) -> dict[str, bool]:
                     *cls.spec.place,
                 )
     return {plugin: cls.spec.load for plugin, cls in loads.items()}
-
-
-def is_machinery(cls: type) -> bool:
-    """Return whether a class is in `kamiki.machinery`.
-
-    :param cls: The class.
-    :return: Whether the machinery declares it.
-    """
-    return cls.__module__.startswith(MACHINERY)
 
 
 def refuse_subclass(

@@ -32,6 +32,8 @@ from kamiki.machinery.colors import Paint
 from kamiki.machinery.contracts import Number
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from docutils import nodes
 
 HEIGHT: t.Final[int] = 8
@@ -113,7 +115,7 @@ def stroke(
     stop: float,
     box: int,
     wobble: float,
-    uniform: t.Callable[[float, float], float],
+    uniform: Callable[[float, float], float],
 ) -> str:
     """Return the path of the pencil between two heights.
 

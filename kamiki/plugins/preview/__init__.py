@@ -116,9 +116,6 @@ class Preview(Config):
     site = Text()
     twitter = Twitter()
 
-    if t.TYPE_CHECKING:
-        pagename: str
-
     @rule("image")
     def based(self) -> str | None:
         """Refuse a path for the picture of the site with no base."""

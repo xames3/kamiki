@@ -69,9 +69,6 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
 )
 NEAR: t.Final[float] = 0.8
 HYPHENS: t.Final[dict[int, int]] = str.maketrans("_.", "--")
-MEMBERS: t.Final[frozenset[str]] = frozenset(
-    ("directive", "head", "parts", "role", "strings")
-)
 REPLACEABLE: t.Final[frozenset[str]] = frozenset(("run",))
 METHODS: t.Final[tuple[type, ...]] = (
     types.FunctionType,
@@ -236,6 +233,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     return declare
 
 
+members: t.Final[set[str]] = set()
 owners: t.Final[dict[str, type]] = {}
 classes: t.Final[dict[str, type[Config]]] = {}
 groups: t.Final[dict[str, type[Config]]] = {}
@@ -268,6 +266,8 @@ class Config:
         reads, for example `Icons.current.draw(icon)`.
     :cvar given: Each value of the group that conf.py, `-D` or the
         environment set, as the site wrote it.
+    :cvar pagename: The page, which a property reads.
+    :cvar doctree: The page, or `None` for a page without a doctree.
     """
 
     load = Attribute(Switch(default=True))
@@ -280,6 +280,8 @@ class Config:
     files = Attribute(List(Text(), default=()))
     current = Current()
     given: types.MappingProxyType[str, str] = types.MappingProxyType({})
+    pagename: str
+    doctree: nodes.document | None
     spec: t.ClassVar[Spec]
     _conventions: t.ClassVar[dict[str, bool]] = {
         "config": True,
@@ -325,10 +327,10 @@ class Config:
             group = group_of(cls)
         else:
             group = parent.spec.group
-        if group in MEMBERS:
+        if group in members:
             raise KamikiError(
                 f"{cls.__name__}: expected a group other than"
-                f" {listed(MEMBERS, str)}, got {group} instead",
+                f" {listed(sorted(members), str, group)}, got {group} instead",
                 *place,
             )
         if within is not None:
@@ -362,7 +364,7 @@ class Config:
             check_parts(cls.spec)
         except ValueError as error:
             raise KamikiError(f"{cls.__name__}: {error}", *place) from None
-        if not cls.spec.load and cls.__module__.startswith(events.MACHINERY):
+        if not cls.spec.load and events.is_machinery(cls):
             raise KamikiError(
                 f"{cls.__name__}: expected load = True on a class of the"
                 " machinery, got load = False instead",
@@ -452,7 +454,7 @@ def nested(
     where = f"{cls.__name__}: within"
     if parent is not None:
         raise KamikiError(
-            f"{where}: expected it only on a new group, got it on a subclass"
+            f"{where}: expected only on a new group, got on a subclass"
             f" of {parent.__name__} instead",
             *place,
         )
@@ -495,7 +497,7 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
         and (
             base is cls
             or "spec" in vars(base)
-            or not base.__module__.startswith(events.MACHINERY)
+            or not events.is_machinery(base)
         )
         for name, value in vars(base).items()
         if isinstance(value, property) and not name.startswith("_")
@@ -647,7 +649,7 @@ def methods_of[M](
     cls: type[Config],
     parent: type[Config] | None,
     kind: str,
-    declared: dict[Callable[..., t.Any], M],
+    known: dict[Callable[..., t.Any], M],
 ) -> types.MappingProxyType[str, M]:
     """Return the handlers or the rules of the parent and of the class.
 
@@ -656,14 +658,14 @@ def methods_of[M](
         with the name of a handler or a rule of the parent replaces it,
         also without its decorator.
     :param kind: `handlers` or `rules`, the name in the spec.
-    :param declared: Each handler or rule by its function.
+    :param known: Each handler or rule by its function.
     :return: The handlers or the rules by the name of their method.
     """
     methods = dict(getattr(parent.spec, kind)) if parent else {}
     for body in bodies(cls, parent):
         for name, value in vars(body).items():
-            if isinstance(value, types.FunctionType) and value in declared:
-                methods[name] = declared[value]
+            if isinstance(value, types.FunctionType) and value in known:
+                methods[name] = known[value]
     return types.MappingProxyType(methods)
 
 
@@ -697,7 +699,7 @@ def rules_of(
                 )
             if not values[name].config:
                 raise KamikiError(
-                    f"@rule: expected a value that conf.py sets, got"
+                    "@rule: expected a value that conf.py sets, got"
                     f" {name!r} instead, which only the page can set",
                     *events.place_of(each.function),
                 )
@@ -747,7 +749,7 @@ def attributes_of(cls: type) -> dict[str, t.Any]:
         if owner := owners.get(name):
             raise ValueError(
                 f"{name}: expected only on a subclass of {owner.__name__},"
-                " got it on another class instead"
+                " got on another class instead"
             )
         if difflib.get_close_matches(name, names, 1, NEAR):
             raise ValueError(
@@ -770,7 +772,7 @@ def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
     kept = {
         name
         for base in cls.__mro__
-        if base.__module__.startswith(events.MACHINERY)
+        if events.is_machinery(base)
         for name, value in vars(base).items()
         if isinstance(value, types.FunctionType)
         and not name.startswith("__")
@@ -778,7 +780,7 @@ def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
         and value not in rules
     } - REPLACEABLE
     for body in bodies(cls, parent):
-        if body.__module__.startswith(events.MACHINERY):
+        if events.is_machinery(body):
             continue
         for name, value in vars(body).items():
             if name in kept and isinstance(value, types.FunctionType):
@@ -873,7 +875,7 @@ def path(cls: type) -> str:
     return f"{cls.__module__}.{cls.__qualname__}"
 
 
-class Entry(t.NamedTuple):
+class Setting(t.NamedTuple):
     """One value that conf.py set on `kamiki.conf`, with its place.
 
     A dict also keeps each key with its value at that time and its
@@ -891,7 +893,7 @@ class Entry(t.NamedTuple):
     keys: dict[t.Any, tuple[t.Any, int]]
 
 
-entries: t.Final[dict[tuple[str, str], Entry]] = {}
+settings: t.Final[dict[tuple[str, str], Setting]] = {}
 flat_names: t.Final[dict[str, tuple[type[Config], str]]] = {}
 page_names: t.Final[dict[str, str]] = {}
 instances: t.Final[dict[str, Config]] = {}
@@ -925,7 +927,7 @@ class Group:
         line = frame.f_lineno
         keys = {}
         if isinstance(value, dict):
-            before = entries.get((self._name, name))
+            before = settings.get((self._name, name))
             seen = before.keys if before else {}
             keys = {
                 key: seen[key]
@@ -933,7 +935,7 @@ class Group:
                 else (each, line)
                 for key, each in value.items()
             }
-        entries[self._name, name] = Entry(
+        settings[self._name, name] = Setting(
             value, frame.f_code.co_filename, line, keys
         )
 
@@ -945,8 +947,8 @@ class Group:
         """
         if name.startswith("_"):
             raise AttributeError(name)
-        if entry := entries.get((self._name, name)):
-            return entry.value
+        if setting := settings.get((self._name, name)):
+            return setting.value
         if "." in self._name:
             unset(f"{self._name}.{name}", sys._getframe(1))
         return Group(f"{self._name}.{name}")
@@ -1047,7 +1049,7 @@ def add_config_values(app: Sphinx) -> None:
             )
 
 
-def constant(value: t.Any) -> t.Callable[[SphinxConfig], t.Any]:
+def constant(value: t.Any) -> Callable[[SphinxConfig], t.Any]:
     """Return a default that Sphinx calls to get the value.
 
     :param value: The default.
@@ -1078,19 +1080,20 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         raise KamikiError(
             "expected Config._raw_config in this Sphinx, got none instead"
         )
-    conf_py = p.join(app.confdir, "conf.py")
-    given = dict(entries)
-    entries.clear()
+    conf_py = conf_path(app)
+    given = dict(settings)
+    settings.clear()
     Path.folders = tuple(
         p.join(app.confdir, folder) for folder in config.html_static_path
     )
     refuse_flat_names(raw, config.overrides, conf_py)
     refuse_index(config, raw, conf_py)
     refuse_theme(config, raw, conf_py)
-    for (group, name), entry in sorted(
+    config["html_use_index"] = False
+    for (group, name), setting in sorted(
         given.items(), key=lambda item: item[1].line
     ):
-        check_name(group, name, entry)
+        check_name(group, name, setting)
     sources: dict[tuple[str, str], Source] = {}
     for group, cls in groups.items():
         instance = instances[group]
@@ -1098,7 +1101,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         for name, contract in cls.spec.values.items():
             if contract.config:
                 flat = flat_name(group, name)
-                entry = given.get((group, name))
+                setting = given.get((group, name))
                 found = None
                 if contract.environ:
                     found = os.environ.get(variable(group, name))
@@ -1106,7 +1109,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                     contract,
                     group,
                     name,
-                    entry,
+                    setting,
                     raw.get(flat),
                     override := config.overrides.get(flat),
                     found,
@@ -1119,13 +1122,13 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                     written[name] = (
                         typed if isinstance(typed, str) else repr(typed)
                     )
-                elif entry:
+                elif setting:
                     sources[group, name] = Source(
                         f"kamiki.conf.{group}.{name}",
-                        (entry.file, entry.line),
-                        {key: line for key, (_, line) in entry.keys.items()},
+                        (setting.file, setting.line),
+                        {key: line for key, (_, line) in setting.keys.items()},
                     )
-                    written[name] = repr(entry.value)
+                    written[name] = repr(setting.value)
                 elif found:
                     sources[group, name] = Source(
                         variable(group, name), (), {}
@@ -1265,7 +1268,7 @@ def refuse_flat_names(
 def refuse_index(
     config: SphinxConfig, raw: dict[str, t.Any], conf_py: str
 ) -> None:
-    """Turn `html_use_index` off.
+    """Stop the build for a site that turns `html_use_index` on.
 
     :param config: The Sphinx configuration.
     :param raw: The names that conf.py set.
@@ -1282,7 +1285,6 @@ def refuse_index(
             conf_py,
             line_of(conf_py, name),
         )
-    config[name] = False
 
 
 def refuse_theme(
@@ -1321,12 +1323,12 @@ def is_dotted(value: t.Any) -> bool:
     )
 
 
-def check_name(group: str, name: str, entry: Entry) -> None:
+def check_name(group: str, name: str, setting: Setting) -> None:
     """Check that a value that conf.py set has a known place.
 
     :param group: The group, for example `button`.
     :param name: The name of the value, for example `scheme`.
-    :param entry: The value with its place in conf.py.
+    :param setting: The value with its place in conf.py.
     :raises KamikiError: For an unknown group or name, a value of a
         plugin that is off or a value that only the page metadata can
         set.
@@ -1336,8 +1338,8 @@ def check_name(group: str, name: str, entry: Entry) -> None:
         raise KamikiError(
             f"{where}.{group}.{name}: expected a value of an active plugin,"
             f" got one of plugin {plugin!r} instead, which is off",
-            entry.file,
-            entry.line,
+            setting.file,
+            setting.line,
         )
     if group not in groups:
         raise KamikiError(
@@ -1345,22 +1347,22 @@ def check_name(group: str, name: str, entry: Entry) -> None:
             + unknown(
                 "a valid Kamiki group", group, groups, str, disabled_fix()
             ),
-            entry.file,
-            entry.line,
+            setting.file,
+            setting.line,
         )
     values = groups[group].spec.values
     if f"{group}.{name}" in groups:
         raise KamikiError(
             f"{where}.{group}.{name}: expected a value in the group such as"
             f" {where}.{group}.{name}.<name>, got the group instead",
-            entry.file,
-            entry.line,
+            setting.file,
+            setting.line,
         )
     if name not in values:
         raise KamikiError(
             f"{where}.{group}: " + unknown("a valid value", name, values, str),
-            entry.file,
-            entry.line,
+            setting.file,
+            setting.line,
         )
     if not (value := values[name]).config:
         found = [
@@ -1374,8 +1376,8 @@ def check_name(group: str, name: str, entry: Entry) -> None:
         raise KamikiError(
             f"{where}.{group}.{name}: expected a value in"
             f" {listed(found, str)}, got one in conf.py instead",
-            entry.file,
-            entry.line,
+            setting.file,
+            setting.line,
         )
 
 
@@ -1398,7 +1400,7 @@ def resolve(
     contract: Contract,
     group: str,
     name: str,
-    entry: Entry | None,
+    setting: Setting | None,
     dotted: t.Any,
     override: t.Any,
     found: str | None,
@@ -1415,7 +1417,7 @@ def resolve(
     :param contract: The contract of the value.
     :param group: The group, for example `button`.
     :param name: The name of the value, for example `scheme`.
-    :param entry: The value from conf.py, with its place, if set.
+    :param setting: The value from conf.py, with its place, if set.
     :param dotted: The keys of each `-D flat.key=value`, if any.
     :param override: The value of a `-D flat=value`, if any.
     :param found: The text of the environment variable of the value,
@@ -1427,21 +1429,21 @@ def resolve(
     """
     flat = flat_name(group, name)
     where = f"kamiki.conf.{group}.{name}"
-    place = (entry.file, entry.line) if entry else ()
+    place = (setting.file, setting.line) if setting else ()
     if override is not None:
         try:
             return read(contract, override)
         except (TypeError, ValueError) as error:
             raise KamikiError(f"-D {flat}={override}: {error}") from None
-    value = entry.value if entry else contract.default
+    value = setting.value if setting else contract.default
     if isinstance(contract, Mapping) and isinstance(dotted, dict):
-        value = dict(entry.value if entry else {})
+        value = dict(setting.value if setting else {})
         for key, text in dotted.items():
             try:
                 value[key] = read(contract.item(key), text)
             except (TypeError, ValueError) as error:
                 raise KamikiError(f"-D {flat}.{key}={text}: {error}") from None
-    elif not entry:
+    elif not setting:
         if found:
             try:
                 return contract.parse(found)
@@ -1456,8 +1458,12 @@ def resolve(
     try:
         return contract.check(value)
     except (TypeError, ValueError) as error:
-        if entry and isinstance(error, ItemError) and error.key in entry.keys:
-            place = (entry.file, entry.keys[error.key][1])
+        if (
+            setting
+            and isinstance(error, ItemError)
+            and error.key in setting.keys
+        ):
+            place = (setting.file, setting.keys[error.key][1])
         raise KamikiError(located(where, error), *place) from None
 
 
@@ -1471,6 +1477,15 @@ def read(contract: Contract, value: t.Any) -> t.Any:
     if isinstance(value, str):
         return contract.override(value)
     return contract.check(value)
+
+
+def conf_path(app: Sphinx) -> str:
+    """Return the path of conf.py.
+
+    :param app: The Sphinx application.
+    :return: The path.
+    """
+    return p.join(app.confdir, "conf.py")
 
 
 def line_of(file: str, name: str) -> int:

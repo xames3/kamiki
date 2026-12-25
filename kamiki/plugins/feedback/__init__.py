@@ -21,13 +21,13 @@ A page changes its own box above its title::
     :km-feedback-button: Tell me
 """
 
-import os
 import typing as t
 from urllib.parse import quote
 
 from sphinx.locale import get_translator
 
 from kamiki.machinery import Config
+from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import line_of
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import Switch
@@ -67,9 +67,6 @@ class Feedback(Config):
     hide = Switch(default=False, metadata=True)
     icons = {"button": "paper-plane"}
     free = {"paper-plane": "fa-regular fa-paper-plane"}
-
-    if t.TYPE_CHECKING:
-        pagename: str
 
     @property
     def link(self) -> str:
@@ -115,7 +112,7 @@ class Feedback(Config):
                 source = str(self._app.env.doc2path(self.pagename))
             else:
                 where = "kamiki.conf.feedback.icon:"
-                source = os.path.join(self._app.confdir, "conf.py")
+                source = conf_path(self._app)
             raise KamikiError(
                 f"{where} {error}", source, line_of(source, where.rstrip(":"))
             ) from None

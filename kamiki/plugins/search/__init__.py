@@ -28,8 +28,8 @@ hides the search matches. Escape hides them too.
 import typing as t
 
 from kamiki.machinery import Config
+from kamiki.machinery import on
 from kamiki.machinery.contracts import Switch
-from kamiki.machinery.events import on
 
 if t.TYPE_CHECKING:
     from docutils import nodes
@@ -45,7 +45,6 @@ class Search(Config):
 
     hide = Switch(default=False, metadata=True)
     icons = {"submit": "magnifying-glass"}
-    free = {"magnifying-glass": "fa-solid fa-magnifying-glass"}
 
     @on("html-page-context", html=True)
     def results(

@@ -17,8 +17,6 @@ A page hides it above its title::
     :km-updated-hide:
 """
 
-import typing as t
-
 from kamiki.machinery import Config
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.dates import Dates
@@ -32,9 +30,6 @@ class Updated(Config):
     """
 
     hide = Switch(default=False, metadata=True)
-
-    if t.TYPE_CHECKING:
-        pagename: str
 
     @property
     def iso(self) -> str:

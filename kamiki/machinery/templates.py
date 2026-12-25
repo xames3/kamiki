@@ -105,6 +105,7 @@ from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import Spec
 from kamiki.machinery.config import children
+from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
@@ -374,6 +375,8 @@ class Namespace:
     :param doctree: The page, or `None` for a page without a doctree.
     :param uses: The values of one use of a directive or a role, as
         `directive` or `role`, for its template.
+    :cvar directive: The values of one use of a directive.
+    :cvar role: The values of one use of a role.
     :cvar head: The text of each head script, in its order. The
         machinery sets it one time for each build.
     :cvar transitions: The text of the transitions script, or empty
@@ -387,6 +390,8 @@ class Namespace:
         machinery sets them one time for each build.
     """
 
+    directive: Values
+    role: Values
     head: tuple[str, ...] = ()
     transitions: str = ""
     parts: Values = Values(f"{NAME}.parts", {"head": ()})
@@ -450,6 +455,11 @@ class Namespace:
         raise AttributeError(f"{NAME} can't change")
 
 
+config.members.update(
+    name for name in Namespace.__annotations__ if not name.startswith("_")
+)
+
+
 @events.on("html-page-context", priority=100, html=True)
 def add_namespace(
     _app: Sphinx,
@@ -485,7 +495,7 @@ def add_theme(app: Sphinx) -> None:
     :raises KamikiError: For the theme without the extension.
     """
     if NAME not in app.config.extensions:
-        conf_py = p.join(app.confdir, "conf.py")
+        conf_py = conf_path(app)
         raise KamikiError(
             f"extensions: expected {NAME!r} in it, got"
             f" {app.config.extensions!r} instead",
@@ -757,6 +767,8 @@ class Markup(Config, abstract=True):
         cls.spec = Spec(
             **{
                 **vars(spec),
+                "kind": kind,
+                "common": cls._common,
                 "name": name,
                 "options": types.MappingProxyType(
                     {
@@ -818,7 +830,7 @@ class Markup(Config, abstract=True):
         """
         known = self.spec.options
         if name not in known:
-            names = [*self._common, *known]
+            names = [*self.spec.common, *known]
             self.fail(unknown("a valid option", name, names, option), name)
         try:
             return self.spec.values[known[name]].parse(text)
@@ -837,7 +849,7 @@ def documented(cls: type[Markup]) -> None:
     text = next((base.__doc__ for base in cls.__mro__ if base.__doc__), "")
     block = text.partition("Options::")[2].split("::\n", 1)[0]
     given = set(LISTED.findall(block))
-    expected = {*cls._common, *cls.spec.options}
+    expected = {*cls.spec.common, *cls.spec.options}
     if missing := sorted(expected - given):
         message = f"expected {option(missing[0])} in it, got none instead"
     elif extra := sorted(given - expected):
@@ -867,6 +879,31 @@ registered: t.Final[dict[str, dict[str, Registered]]] = {
 }
 
 
+def taken(app: Sphinx, kind: str, name: str, found: object) -> str:
+    """Return what already has a directive or role name, or nothing.
+
+    :param app: The Sphinx application.
+    :param kind: `directive` or `role`.
+    :param name: The name of the directive or the role.
+    :param found: What docutils has for the name, or `None`.
+    :return: For example `a built-in role`. Sphinx finds a name of the
+        std domain and of `primary_domain` first, so a directive or a
+        role with that name would never run.
+    """
+    registry = app.registry
+    for domain in ("std", app.config.primary_domain):
+        if domain in registry.domains:
+            names = {
+                **getattr(registry.domains[domain], f"{kind}s"),
+                **getattr(registry, f"domain_{kind}s").get(domain, {}),
+            }
+            found = names.get(name, found)
+    cls = found if isinstance(found, type) else type(found)
+    if found is None or issubclass(cls, Markup):
+        return ""
+    return described(found, kind)
+
+
 def described(found: object, kind: str) -> str:
     """Return what already has a name, for an error.
 
@@ -892,7 +929,7 @@ def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
         the `run` of the base.
     :raises KamikiError: For a name that is taken.
     """
-    name, kind = cls.spec.name, cls._kind
+    name, kind = cls.spec.name, cls.spec.kind
     if other := registered[kind].get(name):
         owner = f"a {kind} of {path(other.cls)}"
     if owner:
@@ -1183,7 +1220,7 @@ def unknown_markup(kind: str, name: str) -> str:
         cls = config.classes[group]
         if (
             issubclass(cls, Markup)
-            and cls._kind == kind
+            and cls.spec.kind == kind
             and (
                 cls.spec.name == name
                 or (
@@ -1235,7 +1272,7 @@ def given_value(text: str) -> str:
     """
     value = ast.literal_eval(text)
     return (
-        value.strip() if isinstance(value, str) and value.strip() else ("none")
+        value.strip() if isinstance(value, str) and value.strip() else "none"
     )
 
 

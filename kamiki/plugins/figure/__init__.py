@@ -29,6 +29,7 @@ from kamiki.machinery import Translator
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option_line
+from kamiki.machinery.prose import SIZED
 
 BLOCK: t.Final[str] = "km-figure"
 ZOOM: t.Final[str] = f"{BLOCK}--zoom"
@@ -72,7 +73,7 @@ class FigureEffects(Translator):
         start = len(self.body)
         super().visit_image(node)
         names = [f"{BLOCK}__clip", *node["classes"], *given]
-        if "km-image--sized" in names:
+        if SIZED in names:
             names.append(f"{BLOCK}__clip--sized")
         self.body.insert(
             start,

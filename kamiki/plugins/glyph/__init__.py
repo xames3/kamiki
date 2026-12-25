@@ -63,7 +63,7 @@ class km_glyph(nodes.inline):
     """An icon, which the stylesheet draws in an empty span."""
 
 
-class Style(Choice):
+class IconStyle(Choice):
     """A style, a family or a family and one of its styles."""
 
     def check(self, value: t.Any, form: Form = repr) -> str:
@@ -84,7 +84,7 @@ class Glyph(Role):
     """
 
     role = "fa-icon"
-    style = Style(*STYLES, domain=True)
+    style = IconStyle(*STYLES, domain=True)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
         """Give the node of the icon.

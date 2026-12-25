@@ -86,16 +86,6 @@ if t.TYPE_CHECKING:
 
     from kamiki.machinery.errors import Form
 
-PARTS: t.Final[tuple[str, ...]] = (
-    "entrance",
-    "leave",
-    "fold",
-    "glide",
-    "sidebar",
-    "menu",
-    "hover",
-    "reveal",
-)
 ROBOTS: t.Final[tuple[str, ...]] = (
     "all",
     "follow",
@@ -277,18 +267,25 @@ class Motion(Config):
     menu = Switch(default=True)
     hover = Switch(default=True)
     reveal = Switch(default=True)
+    _parts: tuple[str, ...] = tuple(
+        name
+        for name, value in vars().items()
+        if isinstance(value, Switch) and name != "reduce"
+    )
 
     @property
     def reduced(self) -> str:
         """Return the parts that are off, such as `sidebar hover`."""
-        return " ".join(part for part in PARTS if not getattr(self, part))
+        return " ".join(
+            part for part in self._parts if not getattr(self, part)
+        )
 
-    @rule(*PARTS, "speed", "reduce")
+    @rule(*_parts, "speed", "reduce")
     def ignored(self) -> str | None:
         """Refuse a part or `speed` that is set with `reduce`."""
         if not self.reduce:
             return None
-        for name in (*PARTS, "speed"):
+        for name in (*self._parts, "speed"):
             if name in self.given:
                 return (
                     "expected no value with kamiki.conf.motion.reduce ="
@@ -483,9 +480,6 @@ class Tree(Config, abstract=True):
     maxdepth = Number(int, min=0, max=4, default=0)
     titles_only = Switch(default=True)
 
-    if t.TYPE_CHECKING:
-        pagename: str
-
     _entries: tuple[toctree.Entry, ...] = ()
 
     @on("env-updated", html=True)
@@ -589,10 +583,6 @@ class Sidebar(Buttons, Tree):
     """
 
     icons = {"external": "arrow-up-right-from-square", "menu": "bars"}
-    free = {
-        "arrow-up-right-from-square": "fa-solid fa-arrow-up-right-from-square",
-        "bars": "fa-solid fa-bars",
-    }
 
     @property
     def sections(self) -> tuple[toctree.Link, ...]:
@@ -665,10 +655,6 @@ class Page(Config):
     robots = List(Choice(*ROBOTS), config=False, metadata=True)
     updated = Date(config=False, metadata=True)
 
-    if t.TYPE_CHECKING:
-        pagename: str
-        doctree: nodes.document | None
-
     @property
     def summary(self) -> str:
         """Return the description of the page.
@@ -707,7 +693,7 @@ class Page(Config):
         return str(found.get("author", ""))
 
     @on("doctree-read", priority=310)
-    def hide(self, app: Sphinx, _doctree: nodes.document) -> None:
+    def unlist(self, app: Sphinx, _doctree: nodes.document) -> None:
         """Keep a page that isn't for search engines out of search.
 
         :param app: The Sphinx application.

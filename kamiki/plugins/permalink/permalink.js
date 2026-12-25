@@ -4,7 +4,7 @@ Kamiki Permalink
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The link of each heading. A click on the text of a heading clicks its link.
 With permalink.copy, the click copies the address of the part, shows
@@ -19,11 +19,11 @@ the page stays where it is. Else the link glides to the part.
     const HEADING = 'h1, h2, h3, h4, h5, h6';
     const {
         FOCUSABLE,
-        attempt,
         clamp,
         copyText,
         flashTooltip,
         isModifiedClick,
+        launch,
         say,
     } = window.Kamiki;
     const root = document.documentElement;
@@ -79,5 +79,5 @@ the page stays where it is. Else the link glides to the part.
         });
     }
 
-    attempt(initPermalink);
+    launch(initPermalink);
 })();

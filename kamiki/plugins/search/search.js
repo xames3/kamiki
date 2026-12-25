@@ -4,7 +4,7 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 20 December 2026
+Last updated on: 24 December 2026
 
 The search box in the header opens on a click and closes when it loses the
 focus with no words in it, on Escape or on a click outside it. Cmd+K on an
@@ -25,6 +25,7 @@ and the page sends km:match on it.
     const TERMS = 'sphinx_highlight_terms';
     const MARKS = '#km-content span.highlighted';
     const MATCH_WAIT_MS = 2000;
+    const { attempt, launch } = window.Kamiki;
 
     function initHeaderSearch() {
         const search = document.querySelector('.km-search--header');
@@ -103,7 +104,6 @@ and the page sends km:match on it.
 
     function initMatch() {
         if (typeof Search !== 'undefined') return;
-        const { attempt } = window.Kamiki;
         const asked = attempt(() => window.localStorage.getItem(TERMS))
             || new URLSearchParams(window.location.search).get('highlight');
         if (!asked?.trim()) return;
@@ -127,11 +127,5 @@ and the page sends km:match on it.
         window.setTimeout(() => watch.disconnect(), MATCH_WAIT_MS);
     }
 
-    for (const init of [initHeaderSearch, initResultText, initMatch]) {
-        try {
-            init();
-        } catch (error) {
-            console.error(error);
-        }
-    }
+    [initHeaderSearch, initResultText, initMatch].forEach(launch);
 })();

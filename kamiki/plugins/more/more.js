@@ -34,6 +34,7 @@ document.
         decodeId,
         entrance,
         holdPlace,
+        launch,
         rafThrottle,
         settleHash,
     } = window.Kamiki;
@@ -285,5 +286,5 @@ document.
         host.classList.add('km-more--ready');
     }
 
-    attempt(initMore);
+    launch(initMore);
 })();

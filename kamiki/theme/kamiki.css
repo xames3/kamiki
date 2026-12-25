@@ -198,7 +198,6 @@ that is light. Keep the two blocks the same.
 }
 
 :root[data-km-mode="light"] {
-    color-scheme: only light;
     --km-color-surface-baseline: 0 0% 100%;
     --km-color-surface-up-1: 0 0% 97%;
     --km-color-surface-up-2: 0 0% 94%;
@@ -225,11 +224,11 @@ that is light. Keep the two blocks the same.
     --km-color-version-added: 142 70% 31%;
     --km-color-version-changed: 40 90% 32%;
     --km-color-version-deprecated: 0 70% 45%;
+    color-scheme: only light;
 }
 
 @media (prefers-color-scheme: light) {
     :root[data-km-mode="system"] {
-        color-scheme: light dark;
         --km-color-surface-baseline: 0 0% 100%;
         --km-color-surface-up-1: 0 0% 97%;
         --km-color-surface-up-2: 0 0% 94%;
@@ -256,6 +255,7 @@ that is light. Keep the two blocks the same.
         --km-color-version-added: 142 70% 31%;
         --km-color-version-changed: 40 90% 32%;
         --km-color-version-deprecated: 0 70% 45%;
+        color-scheme: light dark;
     }
 }
 
@@ -418,8 +418,8 @@ each rule outside it overrides them.
     }
 
     hr {
-        color: inherit;
         height: 0;
+        color: inherit;
     }
 
     abbr:where([title]) {
@@ -427,8 +427,8 @@ each rule outside it overrides them.
     }
 
     a {
-        color: inherit;
         text-decoration: inherit;
+        color: inherit;
     }
 
     small {
@@ -437,9 +437,9 @@ each rule outside it overrides them.
 
     sub,
     sup {
+        position: relative;
         font-size: 75%;
         line-height: 0;
-        position: relative;
         vertical-align: initial;
     }
 
@@ -462,11 +462,11 @@ each rule outside it overrides them.
     optgroup,
     select,
     textarea {
-        color: inherit;
+        padding: 0;
         font-family: inherit;
         font-size: 100%;
         line-height: inherit;
-        padding: 0;
+        color: inherit;
     }
 
     button,
@@ -504,8 +504,8 @@ each rule outside it overrides them.
     }
 
     ::file-selector-button {
-        appearance: auto;
         font: inherit;
+        appearance: auto;
     }
 
     blockquote,
@@ -536,9 +536,9 @@ each rule outside it overrides them.
     menu,
     ol,
     ul {
-        list-style: none;
         margin: 0;
         padding: 0;
+        list-style: none;
     }
 
     dialog {
@@ -621,9 +621,9 @@ i[class*="fa-"] {
     padding: 0;
     margin: -1px;
     overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
     border: 0;
+    white-space: nowrap;
+    clip-path: inset(50%);
 }
 
 b,
@@ -650,9 +650,9 @@ code {
 }
 
 :is(h1, h2, h3, h4, h5, h6) code {
+    padding: 0.1em;
     font-size: 0.85em;
     line-height: 1.25;
-    padding: 0.1em;
 }
 
 a:has(> code) {
@@ -680,13 +680,13 @@ table tbody tr {
 }
 
 table th {
-    font-weight: var(--km-weight-medium);
     padding: var(--km-space-2);
-    text-align: left;
+    font-weight: var(--km-weight-medium);
+    text-align: start;
 }
 
 table th:first-child {
-    padding-left: 0;
+    padding-inline-start: 0;
 }
 
 table tbody td {
@@ -694,32 +694,32 @@ table tbody td {
 }
 
 table tbody td:first-child {
-    padding-left: 0;
+    padding-inline-start: 0;
 }
 
 .footnote > .label {
     float: left;
-    padding-right: 0.5rem;
+    padding-inline-end: 0.5rem;
 }
 
 .footnote > :not(.label) {
     margin-bottom: var(--km-space-6);
-    margin-left: var(--km-space-8);
+    margin-inline-start: var(--km-space-8);
     margin-top: 1.5rem;
 }
 
 .admonition-title {
-    font-weight: var(--km-weight-medium);
     margin-bottom: var(--km-space-2);
+    font-weight: var(--km-weight-medium);
 }
 
 div.versionadded,
 div.versionchanged,
 div.deprecated {
     margin-top: var(--km-space-4);
+    padding: 0.25rem 1rem;
     font-size: var(--km-font-size-down-1);
     line-height: 1.25rem;
-    padding: 0.25rem 1rem;
 }
 
 div.versionadded .versionmodified {
@@ -738,8 +738,8 @@ div.deprecated .versionmodified {
 }
 
 div.highlight {
-    background-color: initial;
     position: relative;
+    background-color: initial;
 }
 
 .highlight .gp,
@@ -754,19 +754,19 @@ code em {
 }
 
 code.highlight {
-    background-color: hsl(var(--km-color-code-bg));
-    background-clip: padding-box;
     border: 1px solid hsl(var(--km-color-text-down-2) / 0.3);
     border-radius: 0.25rem;
     padding: var(--km-space-0-5) var(--km-space-1);
+    background-color: hsl(var(--km-color-code-bg));
+    background-clip: padding-box;
     box-decoration-break: clone;
 }
 
 pre code {
-    background-color: initial;
-    color: inherit;
     padding: 0;
     white-space: pre;
+    background-color: initial;
+    color: inherit;
 }
 
 pre span.linenos {
@@ -811,10 +811,10 @@ pre span.linenos {
 
 .guilabel,
 .menuselection {
-    background-color: hsl(var(--km-color-menuselection-bg));
     border-radius: calc(var(--km-radius-normal) - 4px);
-    font-weight: var(--km-weight-medium);
     padding: 1px 0.5rem;
+    font-weight: var(--km-weight-medium);
+    background-color: hsl(var(--km-color-menuselection-bg));
 }
 
 /*
@@ -865,19 +865,19 @@ script shows it with Kamiki.flashTooltip(element, message) for
         z-index: 1;
         top: var(--km-tooltip-top, -25%);
         left: var(--km-tooltip-x, 50%);
-        transform: translate(-50%, -100%);
         padding: var(--km-space-0-5) var(--km-space-2);
+        border-radius: calc(var(--km-radius-normal) / 4);
         white-space: nowrap;
-        pointer-events: none;
-        opacity: 0;
         font-family: var(--km-font-sans);
         font-size: var(--km-font-size-down-1);
         font-weight: var(--km-weight-body);
         line-height: 1.125rem;
         --km-tracking: normal;
+        transform: translate(-50%, -100%);
+        pointer-events: none;
+        opacity: 0;
         background: hsl(var(--km-color-tooltip-bg));
         color: hsl(var(--km-color-text-baseline));
-        border-radius: calc(var(--km-radius-normal) / 4);
         transition: opacity var(--km-motion-fade) var(--km-ease-smooth);
     }
 }
@@ -971,7 +971,7 @@ from its content.
 
     & > table > caption {
         position: sticky;
-        left: 0;
+        inset-inline-start: 0;
         width: min(100%, 100cqi);
         margin-top: var(--km-space-4);
         padding: 0 var(--km-space-1);
@@ -1003,10 +1003,10 @@ pre {
     max-height: 480px;
     overflow: auto;
     border-radius: var(--km-radius-normal);
-    background-color: hsl(var(--km-color-code-bg));
     font-size: var(--km-font-size-down-2);
     line-height: var(--km-code-line-height);
     text-align: left;
+    background-color: hsl(var(--km-color-code-bg));
 }
 
 li .highlight pre {
@@ -1050,12 +1050,12 @@ li .highlight pre {
     height: var(--km-code-caption);
     padding: 0 var(--km-space-4);
     border-radius: var(--km-radius-normal) var(--km-radius-normal) 0 0;
-    background-color: hsl(var(--km-color-code-caption-bg));
-    color: hsl(var(--km-color-secondary));
     font-family: var(--km-font-mono);
     font-size: var(--km-font-size-down-2);
     font-weight: var(--km-weight-body);
     --km-tracking: normal;
+    background-color: hsl(var(--km-color-code-caption-bg));
+    color: hsl(var(--km-color-secondary));
 
     & a {
         color: inherit;
@@ -1102,7 +1102,7 @@ li .highlight pre {
     }
 
     & .linenos pre {
-        padding-right: 0;
+        padding-inline-end: 0;
         border-start-end-radius: 0;
         border-end-end-radius: 0;
         color: hsl(var(--km-color-secondary));
@@ -1283,19 +1283,19 @@ value of the root, so the page transition draws the same one.
 .km-header__title {
     min-width: 0;
     overflow: hidden;
+    margin-bottom: var(--km-space-2);
     text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--km-font-size-up-3);
     font-weight: var(--km-weight-h2);
     --km-tracking: var(--km-tracking-brand);
-    margin-bottom: var(--km-space-2);
 }
 
 .km-header__actions {
     display: flex;
     align-items: center;
     gap: var(--km-space-1);
-    margin-left: auto;
+    margin-inline-start: auto;
 }
 
 .km-header__menu,
@@ -1306,11 +1306,11 @@ value of the root, so the page transition draws the same one.
     justify-content: center;
     flex: 0 0 auto;
     padding-inline: var(--km-space-2);
-    color: hsl(var(--km-color-button-dark-fg));
-    cursor: pointer;
     height: 2rem;
     width: 2rem;
     border-radius: var(--km-radius-round);
+    color: hsl(var(--km-color-button-dark-fg));
+    cursor: pointer;
     transition: background-color var(--km-motion-press) var(--km-ease-smooth);
 
     @media (hover: hover) {
@@ -1413,8 +1413,8 @@ with the arrow keys.
     }
 
     &:is(button) {
-        appearance: none;
         text-align: inherit;
+        appearance: none;
         -webkit-user-select: none;
         user-select: none;
     }
@@ -1455,20 +1455,16 @@ with the arrow keys.
 }
 
 .km-header__dropdown {
-    display: grid;
-    visibility: hidden;
-    opacity: 0;
-    transform: scale(var(--km-motion-shrink));
-    transform-origin: var(--km-dropdown-origin, 50%) 0;
-    transition:
-        opacity var(--km-motion-menu) ease,
-        transform var(--km-motion-menu) ease,
-        visibility var(--km-motion-menu);
+    --km-dropdown-column: 25.5rem;
     position: absolute;
     top: calc(100% + 1rem);
-    margin-left: var(--km-dropdown-shift, 0px);
     z-index: var(--km-layer-dropdown);
-    --km-dropdown-column: 25.5rem;
+    display: grid;
+    gap: var(--km-space-1);
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(var(--km-dropdown-rows, 3), auto);
+    margin-left: var(--km-dropdown-shift, 0px);
     width: max-content;
     min-width: min(
         calc(var(--km-dropdown-column) + 0.375rem),
@@ -1486,18 +1482,21 @@ with the arrow keys.
     padding: var(--km-space-2) var(--km-space-2);
     border: 1px solid hsl(var(--km-color-border));
     border-radius: var(--km-radius-normal);
+    visibility: hidden;
+    opacity: 0;
+    transform: scale(var(--km-motion-shrink));
+    transform-origin: var(--km-dropdown-origin, 50%) 0;
     background-color: hsl(var(--km-color-dropdown-bg));
-    gap: var(--km-space-1);
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
-    grid-template-rows: repeat(var(--km-dropdown-rows, 3), auto);
+    transition:
+        opacity var(--km-motion-menu) ease,
+        transform var(--km-motion-menu) ease,
+        visibility var(--km-motion-menu);
 
     &::before {
         content: "";
         position: absolute;
         top: calc(-1rem - 1px);
-        left: 0;
-        right: 0;
+        inset-inline: 0;
         height: 1rem;
     }
 
@@ -1507,11 +1506,11 @@ with the arrow keys.
         align-items: baseline;
         padding: var(--km-space-2);
         border-radius: 0.5rem;
-        color: hsl(var(--km-color-nav-fg));
-        transition: color var(--km-motion-hover) var(--km-ease-hover);
         font-size: var(--km-font-size-down-2);
         --km-tracking: var(--km-tracking-small);
         font-weight: var(--km-weight-lead);
+        color: hsl(var(--km-color-nav-fg));
+        transition: color var(--km-motion-hover) var(--km-ease-hover);
 
         &:focus-visible {
             outline-offset: -2px;
@@ -1537,7 +1536,7 @@ with the arrow keys.
     }
 
     & ul {
-        padding-left: var(--km-space-7);
+        padding-inline-start: var(--km-space-7);
     }
 
     .km-header__section--open > & {
@@ -1551,16 +1550,16 @@ with the arrow keys.
 
 .km-header__tagline {
     grid-column: 1 / -1;
-    margin-top: var(--km-space-1);
-    color: hsl(var(--km-color-meta));
-    transition: color var(--km-motion-hover) var(--km-ease-hover);
-    font-size: var(--km-font-size-down-2);
-    line-height: 1.4;
     display: -webkit-box;
     -webkit-box-orient: vertical;
+    margin-top: var(--km-space-1);
+    overflow: hidden;
+    font-size: var(--km-font-size-down-2);
+    line-height: 1.4;
     -webkit-line-clamp: 2;
     line-clamp: 2;
-    overflow: hidden;
+    color: hsl(var(--km-color-meta));
+    transition: color var(--km-motion-hover) var(--km-ease-hover);
 }
 
 @media (width >= 960px) {
@@ -1588,7 +1587,7 @@ colour that wouldn't show on the page: black in dark, white in light.
     height: var(--km-logo-size, 2rem);
     width: auto;
     object-fit: contain;
-    margin-right: var(--km-space-2);
+    margin-inline-end: var(--km-space-2);
 }
 
 :root:not([data-km-mode="light"], [data-km-mode="system"]) .km-logo--light,
@@ -1619,7 +1618,7 @@ Else it's a drawer behind the menu button, above a backdrop, and a finger or a
 pointer pulls it shut. With no script, the menu link opens the drawer as the
 target of the page.
 */
-.km-document:not(.km-document--scripted) button.km-header__menu {
+:root:not(.km-document--scripted) button.km-header__menu {
     display: none;
 }
 
@@ -1659,21 +1658,21 @@ target of the page.
     max-width: min(88vw, calc(100vw - 4.5rem));
     height: 100svh;
     padding: var(--km-space-4);
+    overscroll-behavior: contain;
     font-size: var(--km-font-size-down-1);
     line-height: 1.625;
     background-color: hsl(var(--km-color-surface-baseline));
     box-shadow: 0 8px 24px hsl(var(--km-color-black) / 0.18);
-    overscroll-behavior: contain;
     visibility: hidden;
     transform: translateX(100%);
+    touch-action: pan-y;
     transition:
         transform var(--km-motion-sidebar) var(--km-ease-smooth),
         visibility var(--km-motion-sidebar);
-    touch-action: pan-y;
 }
 
 .km-sidebar--open,
-html:not(.km-document--scripted) .km-sidebar:target {
+:root:not(.km-document--scripted) .km-sidebar:target {
     visibility: visible;
     transform: translateX(0);
     transition-duration: var(--km-motion-sidebar), 0s;
@@ -1719,10 +1718,10 @@ html:not(.km-document--scripted) .km-sidebar:target {
 }
 
 .km-sidebar__title {
+    margin-bottom: var(--km-space-2);
     font-size: var(--km-font-size-up-3);
     font-weight: var(--km-weight-h2);
     --km-tracking: var(--km-tracking-brand);
-    margin-bottom: var(--km-space-2);
     color: hsl(var(--km-color-text-baseline));
 }
 
@@ -1736,8 +1735,8 @@ html:not(.km-document--scripted) .km-sidebar:target {
     position: relative;
     height: 100%;
     overflow-y: auto;
+    padding-inline-start: var(--km-space-2);
     touch-action: pan-y;
-    padding-left: var(--km-space-2);
 }
 
 .km-sidebar__nav {
@@ -1754,8 +1753,8 @@ html:not(.km-document--scripted) .km-sidebar:target {
     font-weight: var(--km-weight-medium);
     --km-tracking: var(--km-tracking-small);
     line-height: 1.25rem;
-    color: hsl(var(--km-color-meta));
     text-transform: uppercase;
+    color: hsl(var(--km-color-meta));
 
     &:first-child {
         padding-top: 0;
@@ -1767,8 +1766,8 @@ html:not(.km-document--scripted) .km-sidebar:target {
     display: grid;
     grid-auto-rows: max-content;
     grid-template-columns: minmax(0, 1fr);
-    line-height: 1.25rem;
     overflow: hidden;
+    line-height: 1.25rem;
     transition-duration: var(--km-motion-sidebar);
     transition-timing-function: var(--km-ease-smooth);
 }
@@ -1780,8 +1779,8 @@ html:not(.km-document--scripted) .km-sidebar:target {
 
 .km-sidebar__list--nested {
     position: relative;
-    margin-left: var(--km-space-3);
-    padding-left: var(--km-space-3);
+    margin-inline-start: var(--km-space-3);
+    padding-inline-start: var(--km-space-3);
 }
 
 .km-sidebar__list:not(.km-sidebar__list--nested) > .km-sidebar__item {
@@ -1808,7 +1807,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 }
 
 .km-sidebar__button > i {
-    margin-right: calc(var(--km-glyph-gap) - 0.25em);
+    margin-inline-end: calc(var(--km-glyph-gap) - 0.25em);
 }
 
 @media (width < 20rem) {
@@ -1829,7 +1828,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 
 @media (width < 768px) {
     .km-sidebar--open,
-    html:not(.km-document--scripted) .km-sidebar:target {
+    :root:not(.km-document--scripted) .km-sidebar:target {
         width: min(100%, 24rem);
         border-left: 1px solid hsl(var(--km-color-border));
     }
@@ -1845,7 +1844,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
 
 @media (width >= 768px) {
     .km-body:not(.km-body--nav-in-header) .km-layout,
-    html:not(.km-document--scripted) .km-layout {
+    :root:not(.km-document--scripted) .km-layout {
         display: grid;
         align-items: start;
         gap: var(--km-space-8);
@@ -1857,17 +1856,17 @@ html:not(.km-document--scripted) .km-sidebar:target {
     }
 
     :where(.km-body:not(.km-body--nav-in-header)) .km-sidebar,
-    html:not(.km-document--scripted) .km-sidebar {
+    :root:not(.km-document--scripted) .km-sidebar {
         position: sticky;
         top: calc(var(--km-header-height) + var(--km-layout-anchor-offset));
         right: auto;
+        gap: var(--km-space-6);
         height:
             calc(100dvh - var(--km-header-height) -
                 var(--km-layout-anchor-offset) - 8rem);
         width: 100%;
         max-width: none;
         padding: 0;
-        gap: var(--km-space-6);
         visibility: visible;
         transform: none;
         background: transparent;
@@ -1875,9 +1874,9 @@ html:not(.km-document--scripted) .km-sidebar:target {
     }
 
     :where(.km-body:not(.km-body--nav-in-header)) .km-sidebar__content,
-    html:not(.km-document--scripted) .km-sidebar__content {
+    :root:not(.km-document--scripted) .km-sidebar__content {
         overflow: visible;
-        padding-right: 0;
+        padding-inline-end: 0;
     }
 
     :where(.km-body:not(.km-body--nav-in-header)) :is(
@@ -1886,7 +1885,7 @@ html:not(.km-document--scripted) .km-sidebar:target {
         .km-sidebar__home,
         .km-sidebar__backdrop
     ),
-    html:not(.km-document--scripted) :is(
+    :root:not(.km-document--scripted) :is(
         .km-header__menu,
         .km-sidebar__close,
         .km-sidebar__home,
@@ -2040,7 +2039,7 @@ selector ends in its tag or class, so a browser finds the rule quickly.
     }
 
     & dd {
-        margin-left: var(--km-space-6);
+        margin-inline-start: var(--km-space-6);
     }
 
     & :where(dd) > p {
@@ -2082,8 +2081,8 @@ selector ends in its tag or class, so a browser finds the rule quickly.
     }
 
     & :where(dt) .classifier::before {
-        margin-right: var(--km-space-2);
         content: ":";
+        margin-inline-end: var(--km-space-2);
     }
 }
 
@@ -2119,8 +2118,8 @@ has the line of the code.
     )
 ) {
     --km-link-line: hsl(var(--km-link-hue, var(--km-color-link)));
-    color: var(--km-link-line);
     text-decoration-line: none;
+    color: var(--km-link-line);
     background-image:
         linear-gradient(var(--km-link-line), var(--km-link-line)),
         linear-gradient(
@@ -2198,9 +2197,9 @@ km-wide, both are as wide as the shell inside its padding from 1024 px.
 
     & figcaption {
         margin-block: var(--km-space-4) var(--km-space-8);
-        color: hsl(var(--km-color-secondary));
         font-size: var(--km-font-size-down-1);
         text-align: center;
+        color: hsl(var(--km-color-secondary));
     }
 
     & .km-image.align-left,
@@ -2251,7 +2250,7 @@ km-wide, both are as wide as the shell inside its padding from 1024 px.
     }
 
     & :is(li, ul p) {
-        margin-left: var(--km-space-2-5);
+        margin-inline-start: var(--km-space-2-5);
     }
 
     & :is(li:not(:first-child), ul:not(:first-child) p) {
@@ -2259,7 +2258,7 @@ km-wide, both are as wide as the shell inside its padding from 1024 px.
     }
 
     & li ul {
-        padding-left: var(--km-space-4);
+        padding-inline-start: var(--km-space-4);
     }
 
     & ul:not(:last-child) {
@@ -2268,8 +2267,8 @@ km-wide, both are as wide as the shell inside its padding from 1024 px.
 
     & li a.reference {
         display: inline-block;
-        color: hsl(var(--km-color-nav-fg));
         text-decoration-line: none;
+        color: hsl(var(--km-color-nav-fg));
 
         @media (hover: hover) {
             &:hover {
@@ -2287,7 +2286,7 @@ table of contents and of a toctree have none.
     :not([class*="km-"], .search, .contents *, .toctree-wrapper *)
 ) {
     margin-top: var(--km-space-6);
-    margin-left: var(--km-space-6);
+    margin-inline-start: var(--km-space-6);
     list-style-type: disc;
 
     &:is(ol) {
@@ -2315,7 +2314,7 @@ table of contents and of a toctree have none.
     }
 
     & > li {
-        margin-left: var(--km-space-2-5);
+        margin-inline-start: var(--km-space-2-5);
     }
 
     & > li + li,
@@ -2343,8 +2342,8 @@ line shows only the day and the page above, else the section.
     font-size: var(--km-font-size-down-2);
     line-height: 1.625;
     --km-tracking: var(--km-tracking-small);
-    color: hsl(var(--km-color-meta));
     white-space: nowrap;
+    color: hsl(var(--km-color-meta));
 }
 
 .km-page__date,
@@ -2426,7 +2425,8 @@ click, and the script cuts each card at the strip.
     display: none;
 }
 
-.km-strip__arrow {
+.km-strip__arrow,
+.km-pager__arrow {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -2452,13 +2452,13 @@ click, and the script cuts each card at the strip.
         opacity: 0.35;
         pointer-events: none;
     }
+}
 
-    @media (pointer: coarse) {
-        &::before {
-            content: "";
-            position: absolute;
-            inset: min(0px, calc((100% - var(--km-space-11)) / 2));
-        }
+@media (pointer: coarse) {
+    .km-strip__arrow::before {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - var(--km-space-11)) / 2));
     }
 }
 
@@ -2546,8 +2546,8 @@ and, after a click on a card, when it leaves, so its edges stay soft.
     font-size: var(--km-font-size-down-2);
     line-height: 1.625;
     --km-tracking: var(--km-tracking-small);
-    color: hsl(var(--km-color-meta));
     white-space: nowrap;
+    color: hsl(var(--km-color-meta));
 
     & > * {
         flex: none;
@@ -2576,11 +2576,11 @@ and, after a click on a card, when it leaves, so its edges stay soft.
 }
 
 .km-pager--pagination {
-    box-sizing: content-box;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--km-glyph-gap);
+    box-sizing: content-box;
     height: var(--km-pager-height);
 }
 
@@ -2590,34 +2590,6 @@ and, after a click on a card, when it leaves, so its edges stay soft.
 
 .km-pager--right {
     justify-content: flex-end;
-}
-
-.km-pager__arrow {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 50%;
-    background-color: hsl(var(--km-color-button-dark-bg));
-    color: hsl(var(--km-color-button-dark-fg));
-    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
-
-    @media (hover: hover) {
-        &:hover {
-            background-color: hsl(var(--km-color-button-dark-bg-hover));
-        }
-    }
-
-    &:active {
-        background-color: hsl(var(--km-color-button-dark-bg-active));
-    }
-}
-
-.km-pager__arrow[aria-disabled="true"] {
-    opacity: 0.35;
-    pointer-events: none;
 }
 
 @media (width < 768px) {
@@ -2644,12 +2616,12 @@ colour moves on its own.
 }
 
 .km-footer__inner {
-    max-width: var(--km-layout-container);
-    margin-inline: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: var(--km-space-4);
+    max-width: var(--km-layout-container);
+    margin-inline: auto;
     min-height: 6rem;
     font-size: var(--km-font-size-down-1);
 }
@@ -2688,8 +2660,8 @@ colour moves on its own.
     width: 1.5rem;
     height: 1.5rem;
     border-radius: var(--km-radius-round);
-    color: hsl(var(--km-color-nav-fg));
     font-size: var(--km-font-size-down-2);
+    color: hsl(var(--km-color-nav-fg));
     cursor: pointer;
     transition:
         color var(--km-motion-press) var(--km-ease-smooth),
@@ -2704,11 +2676,6 @@ colour moves on its own.
     @media (pointer: coarse) {
         width: 2rem;
         height: 2rem;
-    }
-
-    &:focus-visible {
-        outline: 2px solid hsl(var(--km-color-focus));
-        outline-offset: 2px;
     }
 }
 
@@ -2732,8 +2699,8 @@ colour moves on its own.
     .km-footer__content {
         flex-direction: row;
         flex-wrap: wrap;
-        text-align: left;
         gap: 0 var(--km-space-1);
+        text-align: start;
     }
 }
 
@@ -2759,6 +2726,101 @@ goes past the box of the header, so the padding makes room for it.
         outline-color var(--km-motion-recolor) var(--km-ease-smooth),
         fill var(--km-motion-recolor) var(--km-ease-smooth),
         stroke var(--km-motion-recolor) var(--km-ease-smooth) !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .km-document--revealing::view-transition-old(root),
+    .km-document--revealing::view-transition-new(root) {
+        mix-blend-mode: normal;
+        animation: none;
+    }
+
+    .km-document--revealing::view-transition-new(root) {
+        z-index: 0;
+    }
+
+    .km-document--revealing::view-transition-old(root) {
+        z-index: 1;
+    }
+
+    .km-document--revealing::view-transition-old(root),
+    .km-document--revealing::view-transition-old(km-header),
+    .km-document--revealing::view-transition-new(km-header) {
+        opacity: 1;
+        mask-image:
+            linear-gradient(#000, #000),
+            radial-gradient(
+                circle closest-side,
+                #000 calc(100% - var(--km-reveal-feather, 400px) * 1),
+                rgb(0 0 0 / 0.956)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.9),
+                rgb(0 0 0 / 0.835)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.8),
+                rgb(0 0 0 / 0.667)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.7),
+                rgb(0 0 0 / 0.487)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.6),
+                rgb(0 0 0 / 0.325)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.5),
+                rgb(0 0 0 / 0.198)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.4),
+                rgb(0 0 0 / 0.11)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.3),
+                rgb(0 0 0 / 0.056)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.2),
+                rgb(0 0 0 / 0.026)
+                    calc(100% - var(--km-reveal-feather, 400px) * 0.1),
+                transparent 100%
+            );
+        mask-repeat: no-repeat;
+        mask-size: 100% 100%, 0 0;
+        mask-position: 0 0, 0 0;
+        mask-composite: exclude;
+    }
+
+    @supports (-webkit-backdrop-filter: none) {
+        .km-document--revealing .km-header::after {
+            content: "";
+            position: absolute;
+            inset: 0 0 auto;
+            height: var(--km-layout-header-fade);
+            view-transition-name: km-header-blur;
+        }
+
+        .km-document--revealing .km-header__inner {
+            view-transition-name: km-header;
+        }
+
+        .km-document--revealing::view-transition-group(km-header-blur) {
+            z-index: 1;
+            backdrop-filter: blur(8px);
+            mask-image: linear-gradient(#000, #000, transparent);
+            animation: none;
+        }
+
+        .km-document--revealing::view-transition-group(km-header) {
+            z-index: 2;
+            animation: none;
+        }
+
+        .km-document--revealing::view-transition-old(km-header),
+        .km-document--revealing::view-transition-new(km-header) {
+            mix-blend-mode: plus-lighter;
+            animation: none;
+        }
+
+        .km-document--revealing:has(.km-header__section--open) {
+            &::view-transition-old(km-header),
+            &::view-transition-new(km-header) {
+                box-sizing: content-box;
+                padding-bottom: 100vh;
+            }
+        }
+
+        .km-document--revealing::view-transition-new(km-header) {
+            mask-composite: intersect;
+        }
+    }
 }
 
 /*
@@ -2866,31 +2928,31 @@ keeps its own circle.
         }
 
         &::view-transition-old(km-header) {
+            mix-blend-mode: normal;
             animation: km-nav-fade var(--km-leave-close, 0.01ms)
                 var(--km-ease-smooth) var(--km-leave-end, 0s) both;
-            mix-blend-mode: normal;
         }
     }
 
     ::view-transition-old(km-content) {
+        mix-blend-mode: normal;
         animation: km-nav-unfocus var(--km-motion-unfocus)
             var(--km-ease-unfocus) both;
-        mix-blend-mode: normal;
     }
 
     ::view-transition-old(km-dropdown) {
+        mix-blend-mode: normal;
         animation:
             km-nav-fade var(--km-nav-out) var(--km-ease-smooth)
                 var(--km-leave-end, 0s) both,
             km-nav-sink var(--km-nav-out) var(--km-ease-smooth)
                 var(--km-leave-end, 0s) both;
-        mix-blend-mode: normal;
     }
 
     ::view-transition-old(km-sidebar) {
+        mix-blend-mode: normal;
         animation: km-nav-slide var(--km-motion-sidebar) var(--km-ease-smooth)
             var(--km-leave-end, 0s) both;
-        mix-blend-mode: normal;
     }
 
     ::view-transition-group(km-content) {
@@ -2898,8 +2960,8 @@ keeps its own circle.
     }
 
     ::view-transition-old(*.km-cover) {
-        animation: km-nav-fade var(--km-leave-end, 0s) steps(1, end) both;
         mix-blend-mode: normal;
+        animation: km-nav-fade var(--km-leave-end, 0s) steps(1, end) both;
     }
 
     ::view-transition-group(*.km-cover) {
@@ -2907,8 +2969,8 @@ keeps its own circle.
     }
 
     ::view-transition-old(km-backdrop) {
-        animation: none;
         mix-blend-mode: normal;
+        animation: none;
     }
 
     ::view-transition-group(km-backdrop) {
@@ -2921,100 +2983,5 @@ keeps its own circle.
     ::view-transition-group(km-dropdown),
     ::view-transition-group(km-sidebar) {
         z-index: 7;
-    }
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .km-document--revealing::view-transition-old(root),
-    .km-document--revealing::view-transition-new(root) {
-        animation: none;
-        mix-blend-mode: normal;
-    }
-
-    .km-document--revealing::view-transition-new(root) {
-        z-index: 0;
-    }
-
-    .km-document--revealing::view-transition-old(root) {
-        z-index: 1;
-    }
-
-    .km-document--revealing::view-transition-old(root),
-    .km-document--revealing::view-transition-old(km-header),
-    .km-document--revealing::view-transition-new(km-header) {
-        opacity: 1;
-        mask-image:
-            linear-gradient(#000, #000),
-            radial-gradient(
-                circle closest-side,
-                #000 calc(100% - var(--km-reveal-feather, 400px) * 1),
-                rgb(0 0 0 / 0.956)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.9),
-                rgb(0 0 0 / 0.835)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.8),
-                rgb(0 0 0 / 0.667)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.7),
-                rgb(0 0 0 / 0.487)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.6),
-                rgb(0 0 0 / 0.325)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.5),
-                rgb(0 0 0 / 0.198)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.4),
-                rgb(0 0 0 / 0.11)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.3),
-                rgb(0 0 0 / 0.056)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.2),
-                rgb(0 0 0 / 0.026)
-                    calc(100% - var(--km-reveal-feather, 400px) * 0.1),
-                transparent 100%
-            );
-        mask-repeat: no-repeat;
-        mask-size: 100% 100%, 0 0;
-        mask-position: 0 0, 0 0;
-        mask-composite: exclude;
-    }
-
-    @supports (-webkit-backdrop-filter: none) {
-        .km-document--revealing .km-header::after {
-            content: "";
-            position: absolute;
-            inset: 0 0 auto;
-            height: var(--km-layout-header-fade);
-            view-transition-name: km-header-blur;
-        }
-
-        .km-document--revealing .km-header__inner {
-            view-transition-name: km-header;
-        }
-
-        .km-document--revealing::view-transition-group(km-header-blur) {
-            z-index: 1;
-            animation: none;
-            backdrop-filter: blur(8px);
-            mask-image: linear-gradient(#000, #000, transparent);
-        }
-
-        .km-document--revealing::view-transition-group(km-header) {
-            z-index: 2;
-            animation: none;
-        }
-
-        .km-document--revealing::view-transition-old(km-header),
-        .km-document--revealing::view-transition-new(km-header) {
-            animation: none;
-            mix-blend-mode: plus-lighter;
-        }
-
-        .km-document--revealing:has(.km-header__section--open) {
-            &::view-transition-old(km-header),
-            &::view-transition-new(km-header) {
-                box-sizing: content-box;
-                padding-bottom: 100vh;
-            }
-        }
-
-        .km-document--revealing::view-transition-new(km-header) {
-            mask-composite: intersect;
-        }
     }
 }

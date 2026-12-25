@@ -4,7 +4,7 @@ Kamiki Quote
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 23 December 2026
+Last updated on: 24 December 2026
 
 A block quote. Its text stands in the middle, and its source at the right.
 */
@@ -19,11 +19,11 @@ A block quote. Its text stands in the middle, and its source at the right.
     font-style: italic;
 
     & .attribution {
-        text-align: right;
+        margin-top: var(--km-space-6);
+        text-align: end;
         font-size: var(--km-font-size-baseline);
         line-height: 1.25rem;
         font-weight: var(--km-weight-medium);
-        margin-top: var(--km-space-6);
 
         & em {
             font-weight: 400;

@@ -12,9 +12,9 @@ The start of the highlighter, when the text comes into view.
 (() => {
     'use strict';
 
-    const { attempt, onVisible } = window.Kamiki;
+    const { launch, onVisible } = window.Kamiki;
 
-    attempt(() => onVisible(
+    launch(() => onVisible(
         document.querySelectorAll('.km-sharpie'),
         (words) => words.classList.add('km-sharpie--visible'),
         { threshold: 0.1 },

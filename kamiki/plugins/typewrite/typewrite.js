@@ -13,11 +13,10 @@ now and then that is put right.
 (() => {
     'use strict';
 
-    const { attempt, clamp, motion, spoken, takeTurns } = window.Kamiki;
-
     const ROWS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'];
     const SLIP = 0.03;
     const SOLID_MS = 350;
+    const { clamp, launch, motion, span, spoken, takeTurns } = window.Kamiki;
 
     const between = (low, high) => low + Math.random() * (high - low);
 
@@ -103,10 +102,9 @@ now and then that is put right.
     );
 
     function open(field) {
-        const typed = document.createElement('span');
+        const typed = span();
         typed.setAttribute('aria-hidden', 'true');
-        const cursor = document.createElement('span');
-        cursor.className = 'km-typewrite__cursor';
+        const cursor = span('km-typewrite__cursor');
         cursor.setAttribute('aria-hidden', 'true');
         field.replaceChildren(spoken(field.textContent), typed, cursor);
     }
@@ -121,7 +119,7 @@ now and then that is put right.
         if (live()) await type(field, next, live);
     }
 
-    attempt(() => takeTurns('.km-typewrite', {
+    launch(() => takeTurns('.km-typewrite', {
         hold: (field) => motion.time('--km-typewrite-hold', field, 'interval'),
         open,
         begin: type,

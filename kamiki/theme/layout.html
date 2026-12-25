@@ -4,7 +4,7 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 The shell of each page.
 #}
@@ -110,7 +110,7 @@ The shell of each page.
                   type="font/woff2"
                   crossorigin />
         {%- endfor %}
-        {%- for css in css_files %}{{ css_tag(css) }}{%- endfor %}
+        {%- for km_css in css_files %}{{ css_tag(km_css) }}{%- endfor %}
         {%- block km_icons %}
             {%- if km_fa.integrity %}
                 <link rel="stylesheet"
@@ -346,7 +346,7 @@ The shell of each page.
             {%- endblock footer %}
         </div>
         {%- block scripts %}
-            {%- for js in script_files %}{{ js_tag(js) }}{%- endfor %}
+            {%- for km_js in script_files %}{{ js_tag(km_js) }}{%- endfor %}
         {%- endblock scripts %}
     </body>
 </html>

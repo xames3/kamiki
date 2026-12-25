@@ -4,7 +4,7 @@ Kamiki Figure
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 22 December 2026
-Last updated on: 22 December 2026
+Last updated on: 24 December 2026
 
 The colours of a grey picture on a touch screen. A tap shows them, and a tap on
 the same picture or in a different place makes it grey again. A tap on a link
@@ -17,7 +17,7 @@ reads the end of the touch, which a scroll cancels.
 
     const GREY = '.km-figure--greyscale';
     const REVEALED = 'km-figure--revealed';
-    const { attempt } = window.Kamiki;
+    const { launch } = window.Kamiki;
 
     function initReveal() {
         const pictures = document.querySelectorAll(GREY);
@@ -34,5 +34,5 @@ reads the end of the touch, which a scroll cancels.
         });
     }
 
-    attempt(initReveal);
+    launch(initReveal);
 })();

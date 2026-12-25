@@ -13,10 +13,6 @@ last digits come in one by one, each slower than the one before.
 (() => {
     'use strict';
 
-    const { attempt, motion, onVisible, prefersReducedMotion, spoken } = (
-        window.Kamiki
-    );
-
     const DIGITS = '0123456789';
     const TURNS = 2;
     const LAST = 5;
@@ -28,6 +24,15 @@ last digits come in one by one, each slower than the one before.
     const FAST = 36.6;
     const BLUR_EM = 0.12;
     const FRAME_MS = 1000 / 60;
+    const {
+        clamp,
+        launch,
+        motion,
+        onVisible,
+        prefersReducedMotion,
+        span,
+        spoken,
+    } = window.Kamiki;
 
     function curveOf(travel) {
         const last = Math.min(LAST, travel * 0.4);
@@ -51,7 +56,7 @@ last digits come in one by one, each slower than the one before.
         const way = [0];
         places.forEach((x, i) => way.push(way[i] + run(x) * top + rest(x)));
         return (x) => {
-            const at = Math.min(1, Math.max(0, x)) * STEPS;
+            const at = clamp(x, 0, 1) * STEPS;
             const low = Math.min(STEPS - 1, Math.floor(at));
             return (way[low] + (way[low + 1] - way[low]) * (at - low))
                 / way[STEPS];
@@ -86,18 +91,16 @@ last digits come in one by one, each slower than the one before.
     }
 
     function wheelOf(digit, index, turns, empty, width) {
-        const box = document.createElement('span');
-        box.className = 'km-ticker__digit';
+        const box = span('km-ticker__digit');
         box.style.width = width;
-        const reel = document.createElement('span');
-        reel.className = 'km-ticker__reel';
+        const reel = span('km-ticker__reel');
         const around = 10 * Math.min(index, turns);
         const travel = around + (digit || (index && !around ? 10 : 0));
         for (let i = 0; i <= travel; i += 1) {
-            const cell = document.createElement('span');
-            cell.className = 'km-ticker__cell';
-            cell.textContent = empty && !i ? '\u00a0' : String(i % 10);
-            reel.append(cell);
+            reel.append(span(
+                'km-ticker__cell',
+                empty && !i ? '\u00a0' : String(i % 10),
+            ));
         }
         box.append(reel);
         return { box, reel, travel, empty };
@@ -121,8 +124,7 @@ last digits come in one by one, each slower than the one before.
         const turns = turnsIn(duration);
         const least = text.includes('.') ? 2 : 1;
         const width = widthOf(field);
-        const wheels = document.createElement('span');
-        wheels.className = 'km-ticker__wheels';
+        const wheels = span('km-ticker__wheels');
         wheels.setAttribute('aria-hidden', 'true');
         const all = [];
         for (const character of text) {
@@ -138,9 +140,7 @@ last digits come in one by one, each slower than the one before.
                 ));
                 wheels.append(all.at(-1).box);
             } else {
-                const symbol = document.createElement('span');
-                symbol.textContent = character;
-                wheels.append(symbol);
+                wheels.append(span('', character));
             }
         }
         field.replaceChildren(spoken(text), wheels);
@@ -178,7 +178,7 @@ last digits come in one by one, each slower than the one before.
         field.textContent = text;
     }
 
-    attempt(() => {
+    launch(() => {
         if (prefersReducedMotion()) return;
         const fields = document.querySelectorAll('.km-ticker');
         const counts = new Map(

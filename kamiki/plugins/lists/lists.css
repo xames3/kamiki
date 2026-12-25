@@ -4,7 +4,7 @@ Kamiki Lists
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 21 December 2026
+Last updated on: 24 December 2026
 
 A list of the text. The tick of a bullet and the ring of a number stand at the
 left of the first line. The number is the counter of the browser, so it knows
@@ -41,7 +41,7 @@ admonition plugin, the tick takes the colour of the box.
 
 .km-lists__item {
     position: relative;
-    padding-left: 2.25em;
+    padding-inline-start: 2.25em;
 
     & + & {
         margin-top: var(--km-lists-space);
@@ -60,7 +60,7 @@ admonition plugin, the tick takes the colour of the box.
 ol > .km-lists__item::before {
     position: absolute;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     display: grid;
     place-items: center;
     width: 2.1538em;
@@ -92,7 +92,7 @@ ol > .km-lists__item {
         position: absolute;
         top: 1.73em;
         bottom: calc(-1 * var(--km-lists-space));
-        left: calc(0.875em - 0.5px);
+        inset-inline-start: calc(0.875em - 0.5px);
         width: 1px;
         background-color: hsl(var(--km-color-lists-ring) / 0.75);
     }

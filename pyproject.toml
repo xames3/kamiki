@@ -323,7 +323,7 @@ commands = [
 ]
 
 [tool.tox.env.bundles-check]
-description = "Check JS and CSS lines, ASCII and BEM, fix lines on KM_FIX"
+description = "Check JS and CSS lines, ASCII, BEM and order, fix lines on KM_FIX"
 skip_install = true
 pass_env = ["KM_FIX"]
 commands = [
@@ -343,6 +343,19 @@ TOKEN = re.compile(r"/\*|\*/")
 CLASS = re.compile(r"\.(km-[\w-]+)")
 PART = r"[a-z0-9]+(-[a-z0-9]+)*"
 BEM = re.compile("km-%s(__%s)?(--%s)?" % (PART, PART, PART))
+PROPERTY = re.compile(r"\s+([\w-]+):(\s|$)")
+ORDER = (
+    r"--(?!km-tracking$)|content$",
+    r"position|top|right|bottom|left|inset|z-|float|clear|order"
+    r"|grid-(column|row|area)$",
+    r"display|flex|grid|align|justify|place|gap|-webkit-box",
+    r"((min|max)-)?(width|height)|box-sizing|margin|padding|border"
+    r"|overflow(?!-wrap)|overscroll|scroll(-[mps]|bar)|object|contain",
+    r"--|(-webkit-)?(font|line|text)|letter|white|vertical|list|tab"
+    r"|caption|overflow-wrap",
+    r"(?!transition|animation|will-change|view)",
+    r"",
+)
 
 
 def wrap(line, lead, quoted):
@@ -363,9 +376,13 @@ def wrap(line, lead, quoted):
     return out + list((line,))
 
 
+def rank(name):
+    return next(i for i, part in enumerate(ORDER) if re.match(part, name))
+
+
 def run(path):
     lines, problems, fixed = path.read_text().split("\n"), list(), list()
-    css, block = path.suffix == ".css", False
+    css, block, last = path.suffix == ".css", False, ""
     for number, line in enumerate(lines, 1):
         text = line.lstrip()
         indent = line[: len(line) - len(text)]
@@ -387,6 +404,12 @@ def run(path):
             for name in CLASS.findall(re.sub(r"/\*.*?\*/", "", line)):
                 if not BEM.fullmatch(name):
                     problems.append("%s not BEM: %s" % (where, name))
+            if found := PROPERTY.match(line):
+                if last and rank(found[1]) < rank(last):
+                    problems.append("%s %s after %s" % (where, found[1], last))
+                last = found[1]
+            elif "{" in line or "}" in line:
+                last = ""
         if len(line) <= WIDTH or SKIP.search(line):
             fixed.append(line)
             continue

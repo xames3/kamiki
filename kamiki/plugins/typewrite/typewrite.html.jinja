@@ -8,11 +8,12 @@ Last updated on: 24 December 2026
 
 The words as a list. typewrite.js types them one after another.
 -#}
+{%- set km_times = {
+    "data-km-interval": kamiki.role.interval,
+    "data-km-rest": kamiki.role.rest,
+    "data-km-key": kamiki.role.key,
+    "data-km-delete": kamiki.role.delete,
+} -%}
 <span class="{{ [kamiki.role.bem, kamiki.role.classes]|km_classes }}"
       data-km-words="{{ kamiki.role.text|join('|') }}"
-      {%- if kamiki.role.interval is not none %} data-km-interval="{{ kamiki.role.interval }}"{% endif %}
-      {%- if kamiki.role.rest is not none %} data-km-rest="{{ kamiki.role.rest }}"{% endif %}
-      {%- if kamiki.role.key is not none %} data-km-key="{{ kamiki.role.key }}"{% endif %}
-      {%- if kamiki.role.delete is not none %} data-km-delete="{{ kamiki.role.delete }}"{% endif %}>
-    {{- kamiki.role.plain -}}
-</span>
+      {{- km_times|xmlattr }}> {{- kamiki.role.plain -}}</span>

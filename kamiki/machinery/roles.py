@@ -30,6 +30,14 @@ their names, between `<` and `>`, with `;` between them::
     .. role:: warn(underline)
         :color: red
 
+A wrong preset stops the build at its own line, also when no text uses
+the new role. A preset stays on its page, and one in `rst_prolog`
+reaches all pages. A preset can have the name of a Kamiki role only to
+change the values of that role::
+
+    .. role:: roll(roll)
+        :interval: 3s
+
 A backslash before a `;` keeps it in the value. With `inline=True`, one
 value is all the text between `<` and `>`, as the CSS of `:stylise:`.
 With `required=True` too, each use needs it, or a preset. A role shows
@@ -84,6 +92,7 @@ the page metadata or the default.
 
 import contextlib
 import copy
+import functools
 import re
 import typing as t
 
@@ -91,6 +100,8 @@ from docutils import utils
 from docutils.parsers.rst import directives
 from docutils.parsers.rst import languages
 from docutils.parsers.rst import roles
+from docutils.parsers.rst.directives import misc
+from docutils.utils import Reporter
 from sphinx.domains import Domain
 from sphinx.util.docutils import SphinxRole
 from sphinx.util.docutils import new_document
@@ -374,6 +385,98 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         return [node], []
 
 
+class Preset(misc.Role):
+    """The `role` directive, which checks each new role.
+
+    :cvar replaced: What docutils had for each new name of the page.
+    """
+
+    replaced: t.ClassVar[dict[str, t.Any]] = {}
+
+    def run(self) -> Sequence[nodes.Node]:
+        """Make the new role, then check its name and its presets.
+
+        :return: The messages of docutils.
+        :raises KamikiError: For a name that isn't free, or a preset
+            that the role refuses.
+        """
+        name = "".join(self.content[:1]).partition("(")[0].strip().lower()
+        self.replaced.setdefault(name, vars(roles)["_roles"].get(name))
+        messages: Sequence[t.Any] = super().run()
+        if any(each["level"] >= Reporter.ERROR_LEVEL for each in messages):
+            return messages
+        language: t.Any = self.state_machine.language
+        made: t.Any = roles.role(
+            name, language, self.lineno, self.state.reporter
+        )[0]
+        base = made
+        while isinstance(base, roles.CustomRole):
+            base = base.base_role
+        owner = made if made is base else self.replaced[name]
+        if made is base or (
+            isinstance(owner, Role) and type(owner) is not type(base)
+        ):
+            what = (
+                "a role of Kamiki"
+                if isinstance(owner, Role)
+                else templates.described(owner, "role")
+            )
+            raise KamikiError(
+                f"{self.name}: expected a role name that is free, got {name}"
+                f" instead, which is {what}; give the new role another name",
+                *self.place(),
+            )
+        if isinstance(base, Role):
+            self.check(base, made.supplied_options)
+        return messages
+
+    def check(self, base: Role, presets: dict[str, t.Any]) -> None:
+        """Read each preset with the role that takes it.
+
+        :param base: The Kamiki role that the new role uses.
+        :param presets: The text of each option.
+        :raises KamikiError: For an unknown option, or a value that its
+            contract refuses.
+        """
+        role = copy.copy(base)
+        vars(role).update(name=self.name, get_source_info=self.place)
+        if role._after:
+            role.check(role.spec.domain, role._after)
+        for name, text in presets.items():
+            if name not in role.spec.common:
+                place = functools.partial(self.place, name)
+                vars(role)["get_source_info"] = place
+                role.read(name, text)
+
+    def place(self, name: str = "") -> tuple[str, int]:
+        """Return the file and the line of the directive or an option.
+
+        :param name: The name of the option, defaults to `""`, which
+            gives the line of the directive.
+        :return: The file and the line, also in `rst_prolog`.
+        """
+        found = [line.lower().startswith(f":{name}:") for line in self.content]
+        at = found.index(True) if True in found else 0
+        source, line = self.state_machine.get_source_and_line(self.lineno + at)
+        return source or "", line or 0
+
+
+@events.on("source-read", priority=100)
+def forget_presets(_app: Sphinx, _name: str, _source: list[str]) -> None:
+    """Put back the roles that the presets of the last page replaced.
+
+    :param _app: The Sphinx application.
+    :param _name: The name of the page that Sphinx reads now.
+    :param _source: The text of the page.
+    """
+    known = vars(roles)["_roles"]
+    for name, role in Preset.replaced.items():
+        known.pop(name, None)
+        if role:
+            known[name] = role
+    Preset.replaced.clear()
+
+
 class Names(Domain):
     """The domain of a role with a `domain=True` value.
 
@@ -407,6 +510,8 @@ def add_roles(app: Sphinx, _config: SphinxConfig) -> None:
         extension or another active role has, also as a domain.
     """
     templates.registered["role"].clear()
+    Preset.replaced.clear()
+    app.add_directive("role", Preset, override=True)
     domains = app.registry.domains
     for cls in groups.values():
         if issubclass(cls, Role):

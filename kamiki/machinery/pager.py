@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The way from a page to other pages, after its content. It's a group of
 the machinery, so it's always on. A site picks its kind::
@@ -55,8 +55,6 @@ if t.TYPE_CHECKING:
 
     from kamiki.machinery.errors import Form
 
-ORDER: t.Final[str] = "kamiki_order"
-SKIPPED: t.Final[str] = "kamiki_skipped"
 MOST_PAGES: t.Final[int] = 7
 CARDS_ONLY: t.Final[tuple[str, ...]] = (
     "title",
@@ -299,6 +297,7 @@ class Pager(Config):
         )
 
 
+@functools.lru_cache(maxsize=1)
 def skipped_of(app: Sphinx) -> frozenset[str]:
     """Return the pages that no card shows.
 
@@ -308,18 +307,15 @@ def skipped_of(app: Sphinx) -> frozenset[str]:
     :return: The pages of `kamiki.conf.pager.skip`, and each page with
         `:km-pager-skip:`.
     """
-    found = vars(app.builder).get(SKIPPED)
-    if found is None:
-        field = Pager.spec.fields["skip"]
-        found = frozenset(Pager.current.skip) | {
-            name
-            for name, metadata in app.env.metadata.items()
-            if metadata.get(field)
-        }
-        vars(app.builder)[SKIPPED] = found
-    return t.cast("frozenset[str]", found)
+    field = Pager.spec.fields["skip"]
+    return frozenset(Pager.current.skip) | {
+        name
+        for name, metadata in app.env.metadata.items()
+        if metadata.get(field)
+    }
 
 
+@functools.lru_cache(maxsize=1)
 def order_of(app: Sphinx) -> list[str]:
     """Return the pages in the order of the toctrees, from the root.
 
@@ -328,15 +324,12 @@ def order_of(app: Sphinx) -> list[str]:
     :param app: The Sphinx application.
     :return: The root page, then each page that its `next` gives.
     """
-    found = vars(app.builder).get(ORDER)
-    if found is None:
-        relations = app.env.collect_relations()
-        name: str | None = app.config.root_doc
-        found = []
-        seen: set[str] = set()
-        while name and name in relations and name not in seen:
-            found.append(name)
-            seen.add(name)
-            name = relations[name][2]
-        vars(app.builder)[ORDER] = found
-    return t.cast("list[str]", found)
+    relations = app.env.collect_relations()
+    name: str | None = app.config.root_doc
+    found: list[str] = []
+    seen: set[str] = set()
+    while name and name in relations and name not in seen:
+        found.append(name)
+        seen.add(name)
+        name = relations[name][2]
+    return found

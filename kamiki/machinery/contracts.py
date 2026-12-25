@@ -730,6 +730,12 @@ class Text(Contract):
     :param min: The smallest number of characters, defaults to `1`.
     :param max: The largest number of characters, defaults to
         `TEXT_LENGTH`.
+    :param lower: Whether the text becomes lower case, defaults to
+        `False`.
+    :param pattern: The pattern of all the text, defaults to `None`.
+        It needs `noun` and `example` for its message.
+    :param noun: What the text is, for example `a handle`.
+    :param example: A correct text, for example `@xames3`.
     :param keywords: The rules of all contracts.
     """
 
@@ -740,12 +746,20 @@ class Text(Contract):
         *,
         min: int = 1,
         max: int = TEXT_LENGTH,
+        lower: bool = False,
+        pattern: re.Pattern[str] | None = None,
+        noun: str = "",
+        example: str = "",
         **keywords: t.Any,
     ) -> None:
-        """Keep the word and the lengths of the text."""
+        """Keep the word, the lengths and the pattern of the text."""
         self.word = word
         self.min = min
         self.max = max
+        self.lower = lower
+        self.pattern = pattern
+        self.noun = noun
+        self.example = example
         super().__init__(**keywords)
 
     def verify(self) -> None:
@@ -795,6 +809,13 @@ class Text(Contract):
         ):
             raise ValueError(
                 "expected text without control characters, got"
+                f" {form(value)} instead"
+            )
+        if self.lower:
+            text = text.lower()
+        if self.pattern and not self.pattern.fullmatch(text):
+            raise ValueError(
+                f"expected {self.noun} such as {form(self.example)}, got"
                 f" {form(value)} instead"
             )
         return text
@@ -1000,7 +1021,7 @@ class Mapping(Contract):
     doesn't set gets its default::
 
         class Colors(Config):
-            names = Mapping(Name(), Color(), default={})
+            names = Mapping(Text(), Color(), default={})
 
         class Site(Config):
             license = Mapping(name=Text(), url=Url())

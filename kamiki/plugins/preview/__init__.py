@@ -4,7 +4,7 @@ Kamiki Preview
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -40,9 +40,6 @@ from kamiki.machinery.dates import Dates
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.site import Site
 
-if t.TYPE_CHECKING:
-    from kamiki.machinery.errors import Form
-
 TYPES: t.Final[tuple[str, ...]] = (
     "website",
     "article",
@@ -60,34 +57,6 @@ TYPES: t.Final[tuple[str, ...]] = (
 CARDS: t.Final[tuple[str, ...]] = ("summary", "summary_large_image")
 HANDLE: t.Final[re.Pattern[str]] = re.compile(r"@[A-Za-z0-9_]{1,15}")
 LOCALE: t.Final[re.Pattern[str]] = re.compile(r"[a-z]{2,3}_[A-Z]{2}")
-
-
-class Twitter(Text):
-    """A handle on X: an `@` and 1 to 15 letters, digits or `_`."""
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the handle."""
-        handle = super().check(value, form)
-        if not HANDLE.fullmatch(handle):
-            raise ValueError(
-                f"expected a handle such as {form('@xames3')}, got"
-                f" {form(value)} instead"
-            )
-        return handle
-
-
-class Locale(Text):
-    """A locale of Open Graph: a language, `_` and a region."""
-
-    def check(self, value: t.Any, form: Form = repr) -> str:
-        """Read the locale."""
-        locale = super().check(value, form)
-        if not LOCALE.fullmatch(locale):
-            raise ValueError(
-                f"expected a locale such as {form('en_GB')}, got"
-                f" {form(value)} instead"
-            )
-        return locale
 
 
 class Preview(Config):
@@ -112,9 +81,11 @@ class Preview(Config):
     alt = Text(metadata=True)
     type = Choice(*TYPES, default="website", metadata=True)
     card = Choice(*CARDS, default="summary_large_image", metadata=True)
-    locale = Locale(metadata=True)
+    locale = Text(
+        pattern=LOCALE, noun="a locale", example="en_GB", metadata=True
+    )
     site = Text()
-    twitter = Twitter()
+    twitter = Text(pattern=HANDLE, noun="a handle", example="@xames3")
 
     @rule("image")
     def based(self) -> str | None:

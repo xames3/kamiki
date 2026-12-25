@@ -68,12 +68,41 @@ rule is a line of its class::
         allowed_in = "tabs"
         disallows = "tabs"
 
-`disallow` declares a rule that depends on a value of the use. The
-machinery checks the names when the build starts, and it checks each
-page one time, when Sphinx reads it. It reads the nodes that the `run`
-of the base gives.
+`disallows` also goes on a Config with the name of a docutils node, as
+a note is no directive of Kamiki::
+
+    class Admonition(Config):
+        disallows = "columns"
+
+`disallow` declares a rule that depends on a value of the use, and
+`rule` a rule between its options. A value with `argument=True` is the
+argument of the directive. `host` is the directive around the use, so
+a column reads the number of the columns that hold it::
+
+    class Columns(Directive):
+        has_content = True
+        allows = "column"
+        number = Number(int, min=1, max=6, argument=True)
+
+    class Column(Directive):
+        has_content = True
+        allowed_in = "columns"
+        span = Number(int, min=1, max=6, default=1) | Text("auto")
+
+        @rule("span")
+        def fits(self):
+            if self.span != "auto" and self.span > self.host.number:
+                return (
+                    f"expected {self.host.number} or less, got"
+                    f" {self.span} instead"
+                )
+
+The machinery checks the names when the build starts, and it checks
+each page one time, when Sphinx reads it. It reads the nodes that the
+`run` of the base gives.
 """
 
+import functools
 import types
 import typing as t
 
@@ -87,6 +116,7 @@ from sphinx.util.docutils import new_document
 
 from kamiki.machinery import config
 from kamiki.machinery import events
+from kamiki.machinery import plugins
 from kamiki.machinery import templates
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Spec
@@ -95,13 +125,15 @@ from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import methods_of
 from kamiki.machinery.config import parent_of
-from kamiki.machinery.contracts import List
+from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import either
 from kamiki.machinery.errors import listed
+from kamiki.machinery.errors import option
+from kamiki.machinery.errors import option_line
 from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
@@ -110,8 +142,6 @@ if t.TYPE_CHECKING:
 
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
-
-    from kamiki.machinery.errors import Form
 
 FACTS: t.Final[tuple[str, ...]] = ("clickable", "wide")
 PLACES: t.Final[dict[str, tuple[type[nodes.Element], ...]]] = {
@@ -132,6 +162,7 @@ class Refusal(t.NamedTuple):
 
 
 refusals: t.Final[dict[Callable[..., t.Any], Refusal]] = {}
+containers: t.Final[dict[type, tuple[str, ...]]] = {}
 
 
 def disallow[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
@@ -181,28 +212,15 @@ def disallow[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     return declare
 
 
-class Names(List):
-    """One name, or a list of names, for a class attribute."""
-
-    def check(self, value: t.Any, form: Form = repr) -> tuple[t.Any, ...]:
-        """Read one name as a list of one name."""
-        if isinstance(value, str):
-            value = (value,)
-        elif not isinstance(value, list | tuple):
-            raise TypeError(
-                f"expected a name or a list of names, got {form(value)}"
-                " instead"
-            )
-        return super().check(value, form)
-
-
 class Directive(templates.Markup, SphinxDirective, abstract=True):
     """The base of each Kamiki directive.
 
     :cvar directive: The name in rST, when it isn't the name of the
         class. A class that sets it gets its own group.
-    :cvar has_content: Whether the directive takes content.
-    :cvar required_arguments: The number of arguments that it needs.
+    :cvar has_content: Whether the directive takes content. Each use
+        then needs some.
+    :cvar required_arguments: The number of arguments that it needs. A
+        value with `argument=True` sets it.
     :cvar optional_arguments: The number of arguments that it can
         take after them.
     :cvar final_argument_whitespace: Whether the last argument can
@@ -215,8 +233,6 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         `section` for a section, or the directives that can hold it.
     :cvar allows: The only things that it holds directly: directives,
         or names of docutils such as `figure`.
-    :cvar disallows: What it refuses at each depth: directives, or
-        `clickable` and `wide` for each directive with that switch.
     """
 
     directive = Attribute(Text(), own_group=True)
@@ -229,16 +245,18 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     once = Attribute(Switch(default=False))
     allowed_in = Attribute(Names(Text(), default=()))
     allows = Attribute(Names(Text(), default=()))
-    disallows = Attribute(Names(Text(), default=()))
     _kind: t.ClassVar[str] = "directive"
+    _rules: t.ClassVar[bool] = True
+    _arguments: t.ClassVar[bool] = True
+    _node: templates.km_directive
     _common: t.ClassVar[tuple[str, ...]] = ("class", "name")
 
     def __init_subclass__(cls, **keywords: t.Any) -> None:
         """Give docutils the options, and add the rules to the spec.
 
         :param keywords: What the parent class takes.
-        :raises KamikiError: For an `option_spec` in the class body, or
-            rules that aren't correct together.
+        :raises KamikiError: For an `option_spec` in the class body, a
+            second argument or rules that aren't correct together.
         """
         own = vars(cls).get("option_spec")
         super().__init_subclass__(**keywords)
@@ -254,11 +272,16 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             {"class": templates.classes, "name": directives.unchanged},
             **dict.fromkeys(cls.spec.options, directives.unchanged),
         )
+        argument = argument_of(cls)
+        if argument:
+            cls.required_arguments = 1  # type: ignore[assignment]
         spec = cls.spec
         facts = (each for each in FACTS if getattr(spec, each))
         cls.spec = Spec(
             **{
                 **vars(spec),
+                "argument": argument,
+                "required_arguments": cls.required_arguments,
                 "marks": frozenset((spec.name, *facts)),
                 "refusals": methods_of(
                     cls, parent_of(cls), "refusals", refusals
@@ -284,15 +307,41 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         """Read one use of the directive.
 
         :param parts: What docutils gives each directive.
-        :raises KamikiError: For an unknown option, or an option value
-            that its contract refuses.
+        :raises KamikiError: For an unknown option, or an argument or
+            an option value that its contract refuses.
         """
         SphinxDirective.__init__(self, *parts)
         vars(self).update(vars(instances[self.spec.group]))
-        for option, text in self.options.items():
-            if option not in self.spec.common:
-                value = self.read(option, text)
-                setattr(self, self.spec.options[option], value)
+        if name := self.spec.argument:
+            try:
+                value = self.spec.values[name].parse(self.arguments[0])
+            except (TypeError, ValueError) as error:
+                self.fail(str(error))
+            setattr(self, name, value)
+        for name, text in self.options.items():
+            if name not in self.spec.common:
+                value = self.read(name, text)
+                setattr(self, self.spec.options[name], value)
+
+    @functools.cached_property
+    def host(self) -> t.Any:
+        """Return the directive around the use, or `None`.
+
+        It has its own values, as `self.host.number` in a column. A
+        rule, a `@disallow` method and a property can read it.
+
+        :raises KamikiError: For a read in `run`, when the page isn't
+            complete.
+        """
+        if "_node" not in vars(self):
+            self.fail(
+                "expected a read of host when the page is complete, got one"
+                " in run instead"
+            )
+        for node in hosts(self._node):
+            if isinstance(node, templates.km_directive):
+                return templates.use_of(node, self.pagename, self.doctree)
+        return None
 
     def run(self) -> list[nodes.Node]:
         """Give the node of the use, which the template renders later.
@@ -301,14 +350,13 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             takes content.
         """
         options = self.spec.options
+        names = [options[each] for each in self.options if each in options]
+        if self.spec.argument:
+            names.append(self.spec.argument)
         node = templates.km_directive(
             km_name=self.spec.name,
             km_parts={"arguments": tuple(self.arguments)},
-            km_values={
-                options[option]: getattr(self, options[option])
-                for option in self.options
-                if option in options
-            },
+            km_values={name: getattr(self, name) for name in names},
             classes=self.options.get("class", []),
         )
         self.set_source_info(node)
@@ -316,6 +364,36 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         if self.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
         return [node]
+
+
+def argument_of(cls: type[Directive]) -> str:
+    """Return the value that is the argument of a directive.
+
+    :param cls: The class.
+    :return: The name of the value, or nothing when there is none.
+    :raises KamikiError: For two of them, or one next to
+        `required_arguments` or `optional_arguments`.
+    """
+    spec = cls.spec
+    names = [name for name, value in spec.values.items() if value.argument]
+    if not names:
+        return ""
+    if len(names) > 1:
+        raise KamikiError(
+            f"{cls.__name__}: expected argument=True on one value, got it on"
+            f" {names[0]} and {names[1]} instead",
+            *spec.values[names[1]].place,
+        )
+    parent = parent_of(cls)
+    known = 1 if parent and vars(parent.spec).get("argument") else 0
+    if spec.required_arguments > known or spec.optional_arguments:
+        raise KamikiError(
+            f"{cls.__name__}: expected no required_arguments or"
+            f" optional_arguments with the argument {names[0]}, got one"
+            " instead",
+            *spec.place,
+        )
+    return names[0]
 
 
 @events.on("config-inited", priority=200)
@@ -360,16 +438,22 @@ def check_rules() -> None:
     turn off each plugin. The rule then has nothing to refuse.
 
     :raises KamikiError: For an unknown name, a directive that no
-        active place can hold or a `@disallow` on a class that isn't a
-        Directive.
+        active place can hold, a `@disallow` on a class that isn't a
+        Directive, `disallows` on a class with no node or a `@rule` on
+        a directive with its own `run`.
     """
     active = templates.registered["directive"]
     known = {*active, *off_directives()}
     places = {*known, *PLACES}
     things = {*known, *nodes.node_class_names}
     refusable = {*known, *FACTS}
+    containers.clear()
     for cls in groups.values():
         if not issubclass(cls, Directive):
+            if names := cls.spec.disallows:
+                where = f"{cls.__name__}: disallows"
+                check_names(where, names, refusable, cls.spec.place)
+                containers[node_of(cls)] = names
             for function in vars(cls).values():
                 if (
                     isinstance(function, types.FunctionType)
@@ -390,6 +474,13 @@ def check_rules() -> None:
         for method, (function, names) in spec.refusals.items():
             place = events.place_of(function)
             check_names(f"{name}.{method}: @disallow", names, refusable, place)
+        for each in spec.rules.values():
+            if cls.run is not Directive.run:
+                raise KamikiError(
+                    f"{name}: expected @rule on a directive with the run of"
+                    " the base, got one with its own run instead",
+                    *events.place_of(each.function),
+                )
         if spec.allowed_in and not {*active, *PLACES} & {*spec.allowed_in}:
             raise KamikiError(
                 f"{name}: allowed_in: expected a directive of an active"
@@ -411,6 +502,27 @@ def check_rules() -> None:
                     f" {other.__name__} refuses",
                     *spec.place,
                 )
+
+
+def node_of(cls: type[config.Config]) -> type:
+    """Return the docutils node that a Config stands for.
+
+    :param cls: The class, for example `Admonition`. A subclass stands
+        for the node of its first parent.
+    :return: The node with its name, or the group of nodes. The group
+        `Admonition` has each kind of box, such as a note or a tip.
+    :raises KamikiError: For a name that no docutils node has.
+    """
+    name = plugins.chain(cls)[0].__name__
+    for each in (name, name.lower()):
+        found = getattr(nodes, each, None)
+        if isinstance(found, type) and found.__module__ == nodes.__name__:
+            return found
+    raise KamikiError(
+        f"{cls.__name__}: expected disallows on a Directive or on a class"
+        f" with the name of a docutils node, got {name} instead",
+        *cls.spec.place,
+    )
 
 
 def off_directives() -> set[str]:
@@ -460,14 +572,15 @@ def check_names(
 def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
     """Check the rules of each directive on a page.
 
-    This runs after `read_fields`, so a `@disallow` method can read a
-    value of the page metadata.
+    This runs after `read_fields`, so a `@disallow` or a `@rule` method
+    can read a value of the page metadata.
 
     :param app: The Sphinx application.
     :param doctree: The page, just read.
     :raises KamikiError: For the first directive in a place that a rule
-        refuses, the first wrong thing in a directive or the second use
-        of a directive that goes once on a page.
+        refuses, with wrong options, with a wrong thing or nothing in
+        it, or for the second use of a directive that goes once on a
+        page.
     """
     seen: set[str] = set()
     for node in doctree.findall(templates.km_directive):
@@ -492,6 +605,14 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
                     node,
                     f"expected no {found} around it, got one instead",
                 )
+        check_values(spec, node, app.env.docname, doctree)
+        if spec.has_content and next(contents(node), None) is None:
+            expected = spec.allows or ("content",)
+            stop(
+                spec,
+                node,
+                f"expected {listed(expected, str)} in it, got none instead",
+            )
         if not spec.allows:
             continue
         for child in contents(node):
@@ -504,17 +625,54 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
                 )
 
 
-def stop(spec: Spec, node: nodes.Node, message: str) -> t.NoReturn:
-    """Stop the build at the line of a node.
+def check_values(
+    spec: Spec,
+    node: templates.km_directive,
+    pagename: str,
+    doctree: nodes.document,
+) -> None:
+    """Run each `@rule` of a directive on one use.
+
+    :param spec: The spec of the directive.
+    :param node: The node of the use.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
+    :param doctree: The page.
+    :raises KamikiError: For the first rule that gives a message. The
+        error points to the first named option that the use gives.
+    """
+    if not spec.rules:
+        return
+    use = templates.use_of(node, pagename, doctree)
+    for method, each in spec.rules.items():
+        if message := getattr(use, method)():
+            names = {value: name for name, value in spec.options.items()}
+            given = (
+                names[value]
+                for value in each.names
+                if value in names and value in node["km_values"]
+            )
+            stop(spec, node, message, next(given, ""))
+
+
+def stop(
+    spec: Spec, node: nodes.Node, message: str, at: str = ""
+) -> t.NoReturn:
+    """Stop the build at the line of a node, or of its option.
 
     :param spec: The spec of the directive that has the rule.
     :param node: What is wrong. A node without a line has the line of
         the node around it.
     :param message: The message, without the name of the directive.
+    :param at: The option that is wrong, if there is one, defaults to
+        `""`.
     :raises KamikiError: Always.
     """
     source, line = get_source_line(node)
-    raise KamikiError(f"{spec.name}: {message}", source or "", line or 0)
+    source, line = source or "", line or 0
+    if at:
+        message = f"{option(at)} {message}"
+        line = option_line(source, line, at) if source else line
+    raise KamikiError(f"{spec.name}: {message}", source, line)
 
 
 def spec_of(node: nodes.Element) -> Spec:
@@ -586,6 +744,9 @@ def refuser(
 ) -> str:
     """Return the words for a node that refuses a directive.
 
+    Sphinx makes `.. versionadded::` from the class of the boxes, but
+    it's no box, so it refuses nothing.
+
     :param host: A node around the directive.
     :param spec: The spec of the directive.
     :param pagename: The page, for example `docs/slowtorch/tensor`.
@@ -596,6 +757,13 @@ def refuser(
     if isinstance(host, nodes.entry):
         return words(name_of(host)) if spec.wide else ""
     if not isinstance(host, templates.km_directive):
+        for kind, names in containers.items():
+            if (
+                isinstance(host, kind)
+                and not isinstance(host, addnodes.versionmodified)
+                and refused(spec, names)
+            ):
+                return words(name_of(host))
         return ""
     own = spec_of(host)
     if refused(spec, own.disallows):

@@ -1,0 +1,18 @@
+{#
+Kamiki Columns
+==============
+
+Author: Akshay Mestry
+Created on: 25 December 2026
+Last updated on: 25 December 2026
+
+The columns next to each other. A second id stands before them, as an
+empty item in the row makes a gap.
+-#}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+<div class="{{ [kamiki.directive.bem(*kamiki.directive.modifiers), kamiki.directive.classes]|km_classes }}"
+     {{- {"id": kamiki.directive.ids|first, "style": kamiki.directive.style or none}|xmlattr }}>
+    {{- kamiki.directive.content -}}
+</div>

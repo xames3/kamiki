@@ -1,0 +1,180 @@
+/*
+Kamiki Columns
+==============
+
+Author: Akshay Mestry
+Created on: 25 December 2026
+Last updated on: 25 December 2026
+
+Columns next to each other. Each row holds as many columns as the count, and
+columns.js lowers the count when code doesn't fit. On a phone, each column has
+the full width, but one with span auto keeps its own.
+*/
+
+.km-columns {
+    --km-columns-count: 1;
+    --km-columns-gap-x: var(--km-space-1-5);
+    --km-columns-gap-y: var(--km-space-2);
+    --km-columns-padding-x: var(--km-space-4);
+    --km-columns-padding-y: var(--km-space-4);
+    --km-columns-margin-top: var(--km-space-8);
+    --km-columns-margin-bottom: var(--km-space-8);
+    --km-columns-width:
+        calc(
+            (100% - (var(--km-columns-count) - 1) * var(--km-columns-gap-x)) /
+                var(--km-columns-count)
+        );
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--km-columns-gap-y) var(--km-columns-gap-x);
+    width: 100%;
+    margin: var(--km-columns-margin-top) 0 var(--km-columns-margin-bottom);
+
+    @media (width < 768px) {
+        justify-content: center;
+    }
+}
+
+.km-columns--count-2 {
+    --km-columns-count: 2;
+}
+
+.km-columns--count-3 {
+    --km-columns-count: 3;
+}
+
+.km-columns--count-4 {
+    --km-columns-count: 4;
+}
+
+.km-columns--count-5 {
+    --km-columns-count: 5;
+}
+
+.km-columns--count-6 {
+    --km-columns-count: 6;
+}
+
+.km-columns--gap-medium {
+    --km-columns-gap-x: var(--km-space-4);
+    --km-columns-gap-y: var(--km-space-4);
+}
+
+.km-columns--gap-large {
+    --km-columns-gap-x: var(--km-space-8);
+    --km-columns-gap-y: var(--km-space-8);
+}
+
+.km-columns--valign-top {
+    align-items: flex-start;
+}
+
+.km-columns--valign-bottom {
+    align-items: flex-end;
+}
+
+.km-columns--padding-small {
+    --km-columns-padding-x: var(--km-space-2);
+    --km-columns-padding-y: var(--km-space-2);
+}
+
+.km-columns--padding-large {
+    --km-columns-padding-x: var(--km-space-6);
+    --km-columns-padding-y: var(--km-space-6);
+}
+
+.km-columns--margin-small {
+    --km-columns-margin-top: var(--km-space-4);
+    --km-columns-margin-bottom: var(--km-space-4);
+}
+
+.km-columns--margin-large {
+    --km-columns-margin-top: var(--km-space-12);
+    --km-columns-margin-bottom: var(--km-space-12);
+}
+
+.km-column {
+    --km-column-span: 1;
+    display: flex;
+    flex: 0 0 auto;
+    flex-direction: column;
+    min-width: 0;
+    max-width: 100%;
+    width:
+        calc(
+            var(--km-columns-width) * var(--km-column-span) +
+                var(--km-columns-gap-x) * (var(--km-column-span) - 1)
+        );
+
+    & > :is(.admonition, figure) {
+        width: 100%;
+    }
+
+    & > :has(+ .notranslate > .highlight, + .literal-block-wrapper) {
+        margin-bottom: 0;
+    }
+
+    & > [class*="highlight-"] > .highlight > pre {
+        margin-top: 0;
+    }
+
+    & > :is([class*="highlight-"], .literal-block-wrapper):not(:first-child) {
+        margin-top: var(--km-space-6);
+    }
+
+    & figcaption {
+        margin-bottom: 0;
+    }
+
+    @media (width < 768px) {
+        width: 100%;
+
+        .km-columns--stack-center > & {
+            text-align: center;
+        }
+    }
+}
+
+.km-column--span-2 {
+    --km-column-span: 2;
+}
+
+.km-column--span-3 {
+    --km-column-span: 3;
+}
+
+.km-column--span-4 {
+    --km-column-span: 4;
+}
+
+.km-column--span-5 {
+    --km-column-span: 5;
+}
+
+.km-column--span-6 {
+    --km-column-span: 6;
+}
+
+.km-column--span-auto {
+    width: auto;
+}
+
+.km-columns--flush > .km-column {
+    & > :is(:first-child, :empty[id]:first-child + *) {
+        margin-top: 0;
+    }
+
+    & > :last-child {
+        margin-bottom: 0;
+    }
+}
+
+.km-columns--padded > .km-column {
+    padding: var(--km-columns-padding-y) var(--km-columns-padding-x);
+}
+
+.km-columns--background > .km-column {
+    border-radius: var(--km-radius-normal);
+    background-color: hsl(var(--km-color-code-bg));
+}

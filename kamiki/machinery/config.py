@@ -48,6 +48,7 @@ from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import ItemError
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
+from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Path
 from kamiki.machinery.contracts import Switch
@@ -162,6 +163,7 @@ class Spec(types.SimpleNamespace):
     free: types.MappingProxyType[str, str]
     head_order: int | None
     files: tuple[str, ...]
+    disallows: tuple[str, ...]
 
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
@@ -187,8 +189,9 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     """Declare the method below as a rule between values of its class.
 
     The machinery runs each rule of an active group one time, after
-    each value passed its contract. A rule returns a message when the
-    values are wrong::
+    each value passed its contract. The rule of a directive runs for
+    each use, when the page is complete. A rule returns a message when
+    the values are wrong::
 
         class Icons(Config):
             style = Choice(*STYLES, default="regular")
@@ -203,7 +206,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
                     )
 
     The error points to the line of the first named value that the
-    site set. A rule about one key of a dict raises
+    site or the use set. A rule about one key of a dict raises
     `ItemError(key, message)`, so the error points to the line of the
     key.
 
@@ -212,10 +215,11 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     :raises KamikiError: For no names, or a function that isn't a
         method.
     """
+    given: tuple[t.Any, ...] = names
 
     def declare(function: F) -> F:
         """Record the function as a rule, and give it back."""
-        if not names:
+        if not given or function in given:
             raise KamikiError(
                 "expected @rule with the names of the values that the rule"
                 " reads, got none instead",
@@ -223,13 +227,15 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
             )
         if not events.is_method(function):
             raise KamikiError(
-                "expected @rule on a method of a Config class, got the"
-                f" function {function.__name__} instead",
+                "expected @rule on a method of a Config or a Directive"
+                f" class, got the function {function.__name__} instead",
                 *events.place_of(function),
             )
         rules[function] = Rule(function, names)
         return function
 
+    if given and callable(given[0]):
+        declare(given[0])
     return declare
 
 
@@ -262,6 +268,10 @@ class Config:
     :cvar files: The files that the plugin writes in the output folder,
         for example `sitemap.xml`. When the plugin is off, the next
         build removes each one that has the mark of Kamiki.
+    :cvar disallows: What a directive refuses at each depth:
+        directives, or `clickable` and `wide` for each directive with
+        that switch. A Config with the name of a docutils node, such as
+        `Admonition`, can have it too.
     :cvar current: The active instance of the group, which other code
         reads, for example `Icons.current.draw(icon)`.
     :cvar given: Each value of the group that conf.py, `-D` or the
@@ -278,6 +288,7 @@ class Config:
     strings = Attribute(Mapping(Text(), Text(), default={}))
     head_order = Attribute(Number(int, min=0, max=99))
     files = Attribute(List(Text(), default=()))
+    disallows = Attribute(Names(Text(), default=()))
     current = Current()
     given: types.MappingProxyType[str, str] = types.MappingProxyType({})
     pagename: str
@@ -289,6 +300,7 @@ class Config:
     }
     _inline: t.ClassVar[bool] = False
     _rules: t.ClassVar[bool] = True
+    _arguments: t.ClassVar[bool] = False
 
     def __init_subclass__(
         cls,
@@ -615,6 +627,12 @@ def values_of(
                     " got one on another class instead",
                     *value.place,
                 )
+            if value.argument and not cls._arguments:
+                raise KamikiError(
+                    f"{name}: expected argument=True only on a Directive,"
+                    " got it on another class instead",
+                    *value.place,
+                )
             if value.option and not conventions["option"]:
                 raise KamikiError(
                     f"{name}: expected no rST option on a Config, got"
@@ -625,7 +643,11 @@ def values_of(
                 if getattr(value, key) is None:
                     setattr(value, key, default)
             if not (
-                value.config or value.option or value.metadata or value.domain
+                value.config
+                or value.option
+                or value.metadata
+                or value.domain
+                or value.argument
             ):
                 raise KamikiError(
                     f"{name}: expected config, option or metadata, got none"
@@ -681,15 +703,16 @@ def rules_of(
     :param parent: The class that it extends, if there is one.
     :param values: The contracts of the class by name.
     :return: The rules by the name of their method.
-    :raises KamikiError: For a rule on a Directive or a Role, or a rule
-        that names an unknown value or a value that conf.py can't set.
+    :raises KamikiError: For a rule on a Role, a rule that names an
+        unknown value or a rule of a Config that names a value that
+        conf.py can't set.
     """
     found = methods_of(cls, parent, "rules", rules)
     for each in found.values():
         if not cls._rules:
             raise KamikiError(
-                f"{cls.__name__}: expected @rule only on a Config, got"
-                " @rule on a Directive or a Role instead",
+                f"{cls.__name__}: expected @rule only on a Config or a"
+                " Directive, got @rule on a Role instead",
                 *events.place_of(each.function),
             )
         for name in each.names:
@@ -698,7 +721,7 @@ def rules_of(
                     f"@rule: {unknown('a valid value', name, values)}",
                     *events.place_of(each.function),
                 )
-            if not values[name].config:
+            if cls._conventions["config"] and not values[name].config:
                 raise KamikiError(
                     "@rule: expected a value that conf.py sets, got"
                     f" {name!r} instead, which only the page can set",
@@ -1175,7 +1198,7 @@ class Source(t.NamedTuple):
 
 
 def run_rules(sources: dict[tuple[str, str], Source]) -> None:
-    """Run each rule of the active groups.
+    """Run each rule of the active groups with values from conf.py.
 
     :param sources: Where the site set each value, by group and name.
     :raises KamikiError: For the first rule that gives a message. The
@@ -1183,6 +1206,8 @@ def run_rules(sources: dict[tuple[str, str], Source]) -> None:
         the line of the key of an `ItemError`.
     """
     for group, cls in groups.items():
+        if not cls._conventions["config"]:
+            continue
         instance = instances[group]
         for name, each in cls.spec.rules.items():
             key = None
@@ -1369,6 +1394,7 @@ def check_name(group: str, name: str, setting: Setting) -> None:
         found = [
             place
             for place, given in (
+                ("the argument of the directive", value.argument),
                 ("an rST option", value.option),
                 ("the page metadata", value.metadata),
             )

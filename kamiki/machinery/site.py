@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -135,7 +135,7 @@ class Links(Config):
             max=HOST_LENGTH,
             lower=True,
             pattern=HOST,
-            noun="a host name",
+            what="a host name",
             example="mes3.dev",
         ),
         default=(),
@@ -385,7 +385,7 @@ class Buttons(Config, abstract=True):
             icon=Icon(),
             extras=Text(
                 pattern=ATTRIBUTES,
-                noun="data- or aria- attributes",
+                what="data- or aria- attributes",
                 example='data-cal-link="you/30min"',
             ),
         ),

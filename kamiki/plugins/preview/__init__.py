@@ -4,7 +4,7 @@ Kamiki Preview
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -82,10 +82,10 @@ class Preview(Config):
     type = Choice(*TYPES, default="website", metadata=True)
     card = Choice(*CARDS, default="summary_large_image", metadata=True)
     locale = Text(
-        pattern=LOCALE, noun="a locale", example="en_GB", metadata=True
+        pattern=LOCALE, what="a locale", example="en_GB", metadata=True
     )
     site = Text()
-    twitter = Text(pattern=HANDLE, noun="a handle", example="@xames3")
+    twitter = Text(pattern=HANDLE, what="a handle", example="@xames3")
 
     @rule("image")
     def based(self) -> str | None:

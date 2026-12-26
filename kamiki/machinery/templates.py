@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -1241,9 +1241,10 @@ def restated(
     for pattern, expected in COUNTS:
         if found := pattern.fullmatch(why):
             count, got = found.groups()
-            noun = "argument" if count == "1" else "arguments"
+            param = "argument" if count == "1" else "arguments"
             return (
-                f"{name}: expected {expected}{count} {noun}, got {got} instead"
+                f"{name}: expected {expected}{count} {param}, got {got}"
+                " instead"
             ), line
     return f"{name}: {lowered(why)}", line
 

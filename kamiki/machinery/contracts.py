@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -29,6 +29,7 @@ instance. A contract gives its default only when the instance has no
 value, so a read of a value is a plain attribute lookup.
 """
 
+import annotationlib
 import datetime as dt
 import math
 import os.path as p
@@ -284,7 +285,16 @@ class Contract:
         as in `.. columns:: 3`, defaults to `False`. Each use must give
         it.
     :raises KamikiError: For a declaration that isn't correct.
+    :cvar switches: Each keyword that is True or False, and whether it
+        can be `None`. Kamiki reads them from the annotations.
     """
+
+    switches: t.ClassVar[dict[str, bool]] = {}
+
+    def __init_subclass__(cls, **keywords: t.Any) -> None:
+        """Find the switches of a new contract."""
+        super().__init_subclass__(**keywords)
+        cls.switches = switches_of(cls)
 
     def __init__(
         self,
@@ -317,9 +327,22 @@ class Contract:
         self.environ = environ
         self.argument = argument
         try:
+            self.verify_switches()
             self.verify()
         except (TypeError, ValueError) as error:
             raise KamikiError(str(error), *self.place) from None
+
+    def verify_switches(self) -> None:
+        """Check that each switch of the declaration is True or False.
+
+        :raises TypeError: For a switch with a different value.
+        """
+        for name, optional in self.switches.items():
+            value = vars(self).get(name, False)
+            if type(value) is not bool and not (optional and value is None):
+                raise TypeError(
+                    f"expected True or False for {name}, got {value!r} instead"
+                )
 
     def verify(self) -> None:
         """Check the declaration. A subclass adds its own rules.
@@ -431,6 +454,46 @@ class Contract:
         return self.parse(text)
 
 
+def switches_of(cls: type) -> dict[str, bool]:
+    """Return the switches that a contract takes as keywords.
+
+    A keyword is a switch when its annotation is `bool`. Kamiki checks
+    it when the contract keeps it in an attribute with the same name.
+
+    :param cls: The class of the contract.
+    :return: The name of each switch, and whether it can be `None`, for
+        example `{"required": False, "config": True}`.
+    """
+    kinds = {"bool": False, "bool | None": True}
+    return {
+        name: kinds[kind]
+        for each in cls.__mro__
+        if "__init__" in vars(each)
+        for name, kind in annotationlib.get_annotations(
+            vars(each)["__init__"], format=annotationlib.Format.STRING
+        ).items()
+        if kind in kinds
+    }
+
+
+def verify_bounds(kind: type[float] = float, /, **bounds: t.Any) -> None:
+    """Check that the bounds of a contract are finite numbers.
+
+    :param kind: `int` for a contract of whole numbers, which can be
+        larger than a float, defaults to `float`.
+    :param bounds: Each bound by its keyword, for example `max=6`.
+    :raises TypeError: For a bound that isn't a finite number.
+    """
+    for name, bound in bounds.items():
+        whole = issubclass(kind, int) and type(bound) is int
+        if not whole and (
+            type(bound) not in (int, float) or not finite(bound)
+        ):
+            raise TypeError(
+                f"expected a finite number for {name}, got {bound!r} instead"
+            )
+
+
 class Switch(Contract):
     """True or False.
 
@@ -513,11 +576,10 @@ class Number(Contract):
             raise TypeError(
                 f"expected int or float, got {self.kind!r} instead"
             )
-        for name, each in (("min", self.min), ("max", self.max)):
-            if each is not None and type(each) not in (int, float):
-                raise TypeError(
-                    f"expected a number for {name}, got {each!r} instead"
-                )
+        if self.min is not None:
+            verify_bounds(self.kind, min=self.min)
+        if self.max is not None:
+            verify_bounds(self.kind, max=self.max)
         if (
             self.min is not None
             and self.max is not None
@@ -580,13 +642,13 @@ class Number(Contract):
             example
             `expected a whole number such as 16 or 64, got x instead`.
         """
-        noun = "a whole number" if self.kind is int else "a number"
+        this = "a whole number" if self.kind is int else "a number"
         found = [each for each in (self.min, self.max) if each is not None]
         for each in (1, 10) if self.kind is int else (0.5, 2):
             if len(found) < 2 and each not in found and self.fits(each):
                 found.append(each)
         return (
-            f"expected {noun} such as {listed(found, form)}, got {got} instead"
+            f"expected {this} such as {listed(found, form)}, got {got} instead"
         )
 
 
@@ -625,6 +687,7 @@ class Duration(Contract):
 
     def verify(self) -> None:
         """Check the range."""
+        verify_bounds(min=self.min, max=self.max)
         if not 0 <= self.min <= self.max:
             raise ValueError(
                 f"expected min from 0 to max, got min={self.min}"
@@ -676,7 +739,8 @@ class Space(Contract):
 
     def verify(self) -> None:
         """Check the largest length."""
-        if type(self.max) not in (int, float) or not self.max > 0:
+        verify_bounds(max=self.max)
+        if self.max <= 0:
             raise ValueError(
                 f"expected max of more than 0, got {self.max!r} instead"
             )
@@ -751,8 +815,8 @@ class Text(Contract):
     :param lower: Whether the text becomes lower case, defaults to
         `False`.
     :param pattern: The pattern of all the text, defaults to `None`.
-        It needs `noun` and `example` for its message.
-    :param noun: What the text is, for example `a handle`.
+        It needs `what` and `example` for its message.
+    :param what: What the text is, for example `a handle`.
     :param example: A correct text, for example `@xames3`.
     :param keywords: The rules of all contracts.
     """
@@ -766,7 +830,7 @@ class Text(Contract):
         max: int = TEXT_LENGTH,
         lower: bool = False,
         pattern: re.Pattern[str] | None = None,
-        noun: str = "",
+        what: str = "",
         example: str = "",
         **keywords: t.Any,
     ) -> None:
@@ -776,7 +840,7 @@ class Text(Contract):
         self.max = max
         self.lower = lower
         self.pattern = pattern
-        self.noun = noun
+        self.what = what
         self.example = example
         super().__init__(**keywords)
 
@@ -795,17 +859,30 @@ class Text(Contract):
             raise ValueError(
                 f"expected max of {self.min} or more, got {self.max!r} instead"
             )
-        if self.pattern is not None:
-            if not isinstance(self.pattern, re.Pattern):
+        for name in ("what", "example"):
+            value = getattr(self, name)
+            if not isinstance(value, str):
                 raise TypeError(
-                    f"expected a compiled pattern, got {self.pattern!r}"
-                    " instead"
+                    f"{name}: expected text, got {value!r} instead"
                 )
-            for name in ("noun", "example"):
-                if not getattr(self, name):
-                    raise ValueError(
-                        f"expected {name} with pattern, got none instead"
-                    )
+            if self.pattern is not None and not value:
+                raise ValueError(
+                    f"{name}: expected text with pattern, got none instead"
+                )
+        if self.pattern is not None:
+            if not isinstance(self.pattern, re.Pattern) or not isinstance(
+                self.pattern.pattern, str
+            ):
+                raise TypeError(
+                    "expected a compiled pattern of text, got"
+                    f" {self.pattern!r} instead"
+                )
+            example = self.example.lower() if self.lower else self.example
+            if not self.pattern.fullmatch(example):
+                raise ValueError(
+                    "expected an example that matches the pattern, got"
+                    f" {self.example!r} instead"
+                )
         super().verify()
 
     @property
@@ -844,7 +921,7 @@ class Text(Contract):
             text = text.lower()
         if self.pattern and not self.pattern.fullmatch(text):
             raise ValueError(
-                f"expected {self.noun} such as {form(self.example)}, got"
+                f"expected {self.what} such as {form(self.example)}, got"
                 f" {form(value)} instead"
             )
         return text
@@ -1217,12 +1294,18 @@ class Url(Contract):
         super().__init__(**keywords)
 
     def verify(self) -> None:
-        """Check that the schemes are words."""
-        if not self.schemes or not all(
-            isinstance(each, str) and each.isalpha() for each in self.schemes
+        """Check that the schemes are a tuple of words."""
+        if (
+            not isinstance(self.schemes, tuple)
+            or not self.schemes
+            or not all(
+                isinstance(each, str) and each.isalpha()
+                for each in self.schemes
+            )
         ):
             raise ValueError(
-                f"expected schemes as words, got {self.schemes!r} instead"
+                "expected schemes as a tuple of words, got"
+                f" {self.schemes!r} instead"
             )
         super().verify()
 

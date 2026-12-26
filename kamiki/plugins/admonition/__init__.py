@@ -60,8 +60,5 @@ class AdmonitionIcons(Translator):
             of `.. admonition::`, defaults to `""`.
         """
         super().visit_admonition(node, name)
-        if icon := vars(Admonition.current.icons).get(name):
-            self.body.append(
-                f'<i class="{icon} {Admonition.current.bem.icon}"'
-                ' aria-hidden="true"></i>'
-            )
+        icon = vars(Admonition.current.icons).get(name, "")
+        self.body.append(self.km_icon(icon, str(Admonition.current.bem.icon)))

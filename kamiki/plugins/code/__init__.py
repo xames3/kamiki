@@ -88,10 +88,7 @@ class CodeParts(Translator):
         icon = Icons.current.language(
             block.get("language", ""), node.astext().strip()
         )
-        self.body.append(
-            f'<i class="{icon} {Code.current.bem.icon}"'
-            ' aria-hidden="true"></i>'
-        )
+        self.body.append(self.km_icon(icon, str(Code.current.bem.icon)))
 
     def km_button(self) -> str:
         """Return the copy button, with an icon for each state.
@@ -99,14 +96,11 @@ class CodeParts(Translator):
         :return: The markup of the button.
         """
         bem = Code.current.bem
-        drawn = vars(Code.current.icons)
-        icons = "".join(
-            f'<i class="{drawn[state]} {bem.mark(state)}"'
-            ' aria-hidden="true"></i>'
-            for state in ("copy", "copied")
-        )
+        icons = Code.current.icons
+        copy = self.km_icon(icons["copy"], bem.mark("copy"))
+        copied = self.km_icon(icons["copied"], bem.mark("copied"))
         label = html.escape(_("Copy the code"))
         return (
             f'<button type="button" class="{bem.copy}"'
-            f' aria-label="{label}">{icons}</button>'
+            f' aria-label="{label}">{copy}{copied}</button>'
         )

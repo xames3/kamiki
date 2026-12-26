@@ -103,8 +103,9 @@ class Translator(base):
         :param joined: Whether the machinery makes the class from the
             parts, defaults to `False`. It gets no checks.
         :param keywords: What the parent class takes.
-        :raises KamikiError: For a visitor with no `super()`, or a new
-            name that doesn't start with `km_`.
+        :raises KamikiError: For a visitor with no `super()`, a new
+            name that doesn't start with `km_` or a name that this
+            class has.
         """
         super().__init_subclass__(**keywords)
         if joined:
@@ -116,6 +117,24 @@ class Translator(base):
             del parts[old]
         parts[cls] = read(cls, origin())
 
+    def km_icon(self, icon: str, name: str) -> str:
+        """Return the markup of an icon, hidden from screen readers.
+
+        A part adds it to the body, as the plugin `lists` does::
+
+            icon = Lists.current.icons["tick"]
+            self.body.append(self.km_icon(icon, str(bem.tick)))
+
+        :param icon: The classes of the drawn icon, for example
+            `fa-solid fa-check`, or `""` for no icon.
+        :param name: The BEM class of the icon, for example
+            `km-lists__tick`.
+        :return: The `<i>` element, or `""` for no icon.
+        """
+        if not icon:
+            return ""
+        return f'<i class="{icon} {name}" aria-hidden="true"></i>'
+
 
 def read(cls: type, place: tuple[str, int]) -> Part:
     """Return the options object of a part from its class body.
@@ -123,8 +142,9 @@ def read(cls: type, place: tuple[str, int]) -> Part:
     :param cls: The part.
     :param place: The file and the line of its class statement.
     :return: Its options object.
-    :raises KamikiError: For a visitor of Sphinx with no `super()`, or
-        a new name that doesn't start with `km_`.
+    :raises KamikiError: For a visitor of Sphinx with no `super()`, a
+        new name that doesn't start with `km_` or a name that
+        `Translator` has.
     """
     own: list[str] = []
     replaces: list[str] = []
@@ -132,6 +152,12 @@ def read(cls: type, place: tuple[str, int]) -> Part:
     for name, value in vars(cls).items():
         if name.startswith("__"):
             continue
+        if name in vars(Translator):
+            raise KamikiError(
+                f"{cls.__name__}.{name}: expected a name that Translator"
+                f" doesn't have, got {name} instead. Rename the method",
+                *events.place_of(value),
+            )
         visitor = name.startswith(VISITS)
         if visitor:
             visits.append(name)

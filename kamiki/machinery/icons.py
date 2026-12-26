@@ -22,7 +22,7 @@ Free doesn't have uses its fallback, else the build stops::
 
 A plugin declares the icon of each of its parts, and the Free icon of
 each Pro name in them. The machinery draws each one time, and the
-plugin reads `self.icons.dark` and its template
+plugin reads `self.icons["dark"]` and its template
 `kamiki.appearance.icons.dark`::
 
     class Appearance(Config):
@@ -958,7 +958,7 @@ class Icons(Config):
         """Draw the icons of each active class one time.
 
         The site instance of the class keeps them, so a plugin reads
-        `self.icons.next` and a template
+        `self.icons["next"]` and a template
         `kamiki.breadcrumbs.icons.next`.
         Without a kit, a default icon takes its form in
         `kamiki.conf.icons.fallbacks`, else in `free`, also when Free

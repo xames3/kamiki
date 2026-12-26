@@ -326,6 +326,14 @@ class Values(types.SimpleNamespace):
             f"{self._path}: {unknown('a valid value', name, names, str)}"
         )
 
+    def __getitem__(self, name: str) -> t.Any:
+        """Return a value by its name, for example `icons["tick"]`.
+
+        :raises KamikiError: For an unknown name, with the closest
+            name.
+        """
+        return getattr(self, name)
+
     def __setattr__(self, name: str, value: object) -> t.NoReturn:
         """Refuse each change."""
         raise AttributeError(f"{self._path} can't change")

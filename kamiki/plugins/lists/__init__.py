@@ -61,10 +61,8 @@ class ListTicks(Translator):
             node["classes"].append(str(bem.item))
         super().visit_list_item(node)
         if marked and isinstance(node.parent, nodes.bullet_list):
-            icon = vars(Lists.current.icons)["tick"]
-            self.body.append(
-                f'<i class="{icon} {bem.tick}" aria-hidden="true"></i>'
-            )
+            icon = Lists.current.icons["tick"]
+            self.body.append(self.km_icon(icon, str(bem.tick)))
 
     def km_mark(self, node: nodes.Element) -> None:
         """Give a list its class, if it's a list of the text.

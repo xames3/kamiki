@@ -4,7 +4,7 @@ Kamiki Email
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 A link that opens an email. The address comes after the text, or it's
 the text. The subject comes after the text too::
@@ -44,7 +44,7 @@ class Email(Role):
     """
 
     address = Text(
-        pattern=EMAIL, noun="an email address", example="xa@mes3.dev"
+        pattern=EMAIL, what="an email address", example="xa@mes3.dev"
     )
     subject = Text(max=SUBJECT_LENGTH)
 

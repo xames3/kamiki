@@ -4,7 +4,7 @@ Kamiki Glyph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 23 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 A Font Awesome icon in the text. The name of the role gives a style, a
 family or a family and one of its styles. Sizes, animations and tones
@@ -38,15 +38,14 @@ from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.icons import Icons
+from kamiki.machinery.icons import km_glyph
 
 if t.TYPE_CHECKING:
     from docutils.nodes import document
     from sphinx.application import Sphinx
-    from sphinx.config import Config as SphinxConfig
 
     from kamiki.machinery.errors import Form
 
-BLOCK: t.Final[str] = "km-glyph"
 WORD: t.Final[re.Pattern[str]] = re.compile(r"\w")
 STYLES: t.Final[tuple[str, ...]] = (
     *CLASSIC,
@@ -57,10 +56,6 @@ STYLES: t.Final[tuple[str, ...]] = (
         for name in (family, *(f"{family}:{style}" for style in styles))
     ),
 )
-
-
-class km_glyph(nodes.inline):
-    """An icon, which the stylesheet draws in an empty span."""
 
 
 class IconStyle(Choice):
@@ -84,6 +79,7 @@ class Glyph(Role):
     """
 
     role = "fa-icon"
+    block = "glyph"
     style = IconStyle(*STYLES, domain=True)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
@@ -101,18 +97,13 @@ class Glyph(Role):
         except ValueError as error:
             self.fail(str(error))
         more = self.options.get("classes", [])
-        node = km_glyph(self.rawtext, classes=[*drawn.split(), BLOCK, *more])
+        node = km_glyph(
+            self.rawtext,
+            km_bem=self.bem,
+            classes=[*drawn.split(), str(self.bem), *more],
+        )
         self.set_source_info(node)
         return [node], []
-
-    @on("config-inited")
-    def name_node(self, app: Sphinx, _config: SphinxConfig) -> None:
-        """Name the node to Sphinx, so a title can have an icon.
-
-        :param app: The Sphinx application.
-        :param _config: The Sphinx configuration.
-        """
-        app.add_node(km_glyph)
 
     @on("doctree-read", priority=400)
     def space(self, _app: Sphinx, doctree: document) -> None:
@@ -179,7 +170,7 @@ def mark_edges(line: nodes.Element) -> None:
         edge, beside, trim = "suffix", at - 1, str.rstrip
         if at < words[0]:
             edge, beside, trim = "prefix", at + 1, str.lstrip
-        glyph["classes"].append(f"{BLOCK}--{edge}")
+        glyph["classes"].append(f"{glyph['km_bem']}--{edge}")
         if isinstance(text := order[beside], nodes.Text):
             order[beside] = trimmed = nodes.Text(trim(text))
             siblings = text.parent.children

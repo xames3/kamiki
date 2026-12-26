@@ -4,7 +4,7 @@ Kamiki Heading
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The texts around a section title. A small text stands above the title
 and a grey text below it. The directive comes directly after the title,
@@ -69,7 +69,9 @@ class Heading(Directive):
         """
         if got := self.found():
             self.fail(f"expected a section title directly above, got {got}")
-        node = km_heading(classes=self.options.get("class", []))
+        node = km_heading(
+            km_bem=self.bem, classes=self.options.get("class", [])
+        )
         self.set_source_info(node)
         messages: list[nodes.Node] = []
         for name in self.spec.options:
@@ -127,7 +129,7 @@ class HeadingTexts(Translator):
         """
         if texts := self.km_texts(node):
             self.body.append(
-                self.starttag(texts, "hgroup", CLASS=str(Heading.spec.bem))
+                self.starttag(texts, "hgroup", CLASS=str(texts["km_bem"]))
             )
             self.km_write_text(texts, "above")
         super().visit_title(node)
@@ -148,7 +150,7 @@ class HeadingTexts(Translator):
         :param texts: The texts of the title.
         :param name: `above` or `below`.
         """
-        element = str(getattr(Heading.spec.bem, name))
+        element = str(getattr(texts["km_bem"], name))
         for text in texts.findall(nodes.paragraph):
             if element in text["classes"]:
                 text.walkabout(self)

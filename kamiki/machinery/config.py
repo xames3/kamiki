@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -41,6 +41,8 @@ import types
 import typing as t
 
 from kamiki.machinery import events
+from kamiki.machinery.bem import BEM
+from kamiki.machinery.bem import NAMES
 from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import RESERVED_ON_ROLES
 from kamiki.machinery.contracts import Contract
@@ -142,21 +144,25 @@ class Current:
 class Spec(types.SimpleNamespace):
     """The options object of a class. It can't change.
 
-    It has the group, the values (the contracts by name), the fields
-    of the page (by the name of their value), the handlers and the
+    It has the group, the BEM block, the values (the contracts by
+    name), the fields of the page (by the name of their value), the
+    needs (what each value with `when` needs), the handlers and the
     rules (by the name of their method), the public properties, the
     place of the class statement and each class attribute.
     """
 
     group: str
+    bem: BEM
     values: types.MappingProxyType[str, Contract]
     fields: types.MappingProxyType[str, str]
+    needs: types.MappingProxyType[str, tuple[str, t.Any]]
     handlers: types.MappingProxyType[str, events.Handler]
     rules: types.MappingProxyType[str, Rule]
     properties: tuple[str, ...]
     place: tuple[str, int]
     load: bool
     parallel_safe: bool
+    block: str | None
     icons: types.MappingProxyType[str, str]
     blank: tuple[str, ...]
     free: types.MappingProxyType[str, str]
@@ -252,6 +258,9 @@ class Config:
         on or off.
     :cvar parallel_safe: Whether Sphinx can read and write the pages in
         parallel with the feature.
+    :cvar block: The word of the BEM block of the class, for example
+        `glyph` for `km-glyph`. Without it, a class has the block of
+        its parent, else the name of its group, directive or role.
     :cvar icons: The icon of each part of the feature, by the key of
         the part. A site changes one in `kamiki.conf.icons.names`.
     :cvar blank: The keys of the parts that a site can give no icon.
@@ -281,6 +290,13 @@ class Config:
 
     load = Attribute(Switch(default=True))
     parallel_safe = Attribute(Switch(default=True))
+    block = Attribute(
+        Text(
+            pattern=NAMES,
+            what="lowercase words between hyphens",
+            example="glyph",
+        )
+    )
     icons = Attribute(Mapping(Text(), Icon(), default={}))
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
@@ -356,8 +372,10 @@ class Config:
                     *values[name].place,
                 )
         try:
+            attributes = attributes_of(cls)
             cls.spec = Spec(
                 group=group,
+                bem=bem_of(attributes["block"], parent, group),
                 values=values,
                 fields=types.MappingProxyType(
                     {
@@ -366,11 +384,12 @@ class Config:
                         if value.metadata
                     }
                 ),
+                needs=needs_of(cls, values),
                 handlers=methods_of(cls, parent, "handlers", events.handlers),
                 rules=rules_of(cls, parent, values),
                 properties=properties_of(cls, place),
                 place=place,
-                **attributes_of(cls),
+                **attributes,
             )
             check_parts(cls.spec)
         except ValueError as error:
@@ -386,6 +405,11 @@ class Config:
     def __init__(self, app: Sphinx) -> None:
         """Keep the Sphinx application, which has the pages."""
         self._app = app
+
+    @property
+    def bem(self) -> BEM:
+        """Return the BEM block, for example `km-lists`."""
+        return self.spec.bem
 
     def page(self, pagename: str) -> types.SimpleNamespace:
         """Return the values of the group for one page.
@@ -442,6 +466,22 @@ def group_of(cls: type) -> str:
     return SNAKE.sub("_", cls.__name__).lower()
 
 
+def bem_of(block: str | None, parent: type[Config] | None, name: str) -> BEM:
+    """Return the BEM block of a class.
+
+    :param block: The class attribute `block`, if the class or one of
+        its parents sets it.
+    :param parent: The class that it extends, if there is one. Its
+        block has priority over the name.
+    :param name: The name of the group, the directive or the role, for
+        example `nav.tagline`.
+    :return: The block, for example `km-nav-tagline`.
+    """
+    if block:
+        return BEM(block)
+    return parent.spec.bem if parent else BEM(name.translate(HYPHENS))
+
+
 def nested(
     cls: type,
     parent: type[Config] | None,
@@ -482,7 +522,7 @@ def nested(
             " instead",
             *place,
         )
-    if group in spec.values:
+    if group in {*spec.values, "bem"}:
         raise KamikiError(
             f"{cls.__name__}: expected a group name other than a value of"
             f" {spec.group}, got {group} instead",
@@ -664,6 +704,52 @@ def values_of(
                     )
             values[name] = value
     return types.MappingProxyType(values)
+
+
+def needs_of(
+    cls: type[Config], values: types.MappingProxyType[str, Contract]
+) -> types.MappingProxyType[str, tuple[str, t.Any]]:
+    """Return the setting that each value with `when` needs.
+
+    :param cls: The class.
+    :param values: The contracts of the class by name.
+    :return: The name of the other value and its checked setting, by
+        the name of the value, for example
+        `{"before": ("kind", "cards")}`.
+    :raises KamikiError: For `when` on a class that isn't a Config, or
+        a `when` that names an unknown value, a value that a page can
+        set or a setting that isn't correct.
+    """
+    needs: dict[str, tuple[str, t.Any]] = {}
+    for name, value in values.items():
+        if value.when is None:
+            continue
+        if not cls._conventions["config"]:
+            raise KamikiError(
+                f"{name}: expected when only on a Config, got it on another"
+                " class instead",
+                *value.place,
+            )
+        other, setting = value.when
+        if other == name or other not in values:
+            others = [each for each in values if each != name]
+            raise KamikiError(
+                f"{name}: when: {unknown('a valid value', other, others)}",
+                *value.place,
+            )
+        if values[other].metadata:
+            raise KamikiError(
+                f"{name}: when: expected a value that a page can't set, got"
+                f" {other!r} instead",
+                *value.place,
+            )
+        try:
+            needs[name] = other, values[other].check(setting)
+        except (TypeError, ValueError) as error:
+            raise KamikiError(
+                f"{name}: when: {other}: {error}", *value.place
+            ) from None
+    return types.MappingProxyType(needs)
 
 
 def methods_of[M](
@@ -1160,6 +1246,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                     )
                     written[name] = found
         vars(instance)["given"] = types.MappingProxyType(written)
+    refuse_unmet(sources)
     run_rules(sources)
 
 
@@ -1196,6 +1283,37 @@ class Source(t.NamedTuple):
     where: str
     place: tuple[str, int] | tuple[()]
     keys: dict[t.Any, int]
+
+
+def refuse_unmet(sources: dict[tuple[str, str], Source]) -> None:
+    """Refuse each value that the site set and whose `when` isn't met.
+
+    :param sources: Where the site set each value, by group and name.
+    :raises KamikiError: For the first one, also when it's the same as
+        the default. The error points to the line of the value.
+    """
+    for (group, name), source in sources.items():
+        if message := unmet(groups[group], name):
+            raise KamikiError(f"{source.where}: {message}", *source.place)
+
+
+def unmet(cls: type[Config], name: str) -> str | None:
+    """Return the message for a value whose `when` isn't met.
+
+    :param cls: The class of an active group.
+    :param name: The name of the value, for example `before`.
+    :return: For example
+        `expected kind 'cards' for before, got 'pagination' instead`,
+        or nothing for a value that has an effect.
+    """
+    if name not in cls.spec.needs:
+        return None
+    other, setting = cls.spec.needs[name]
+    found = getattr(instances[cls.spec.group], other)
+    if found == setting:
+        return None
+    got = "none" if found is None else repr(found)
+    return f"expected {other} {setting!r} for {name}, got {got} instead"
 
 
 def run_rules(sources: dict[tuple[str, str], Source]) -> None:

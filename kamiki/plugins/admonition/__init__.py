@@ -4,7 +4,7 @@ Kamiki Admonition
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The box of a note, a tip or a warning. Each of the ten kinds of Sphinx
 has its colour and its icon, and the icon gives the title to the eye.
@@ -60,8 +60,5 @@ class AdmonitionIcons(Translator):
             of `.. admonition::`, defaults to `""`.
         """
         super().visit_admonition(node, name)
-        if icon := vars(Admonition.current.icons).get(name):
-            self.body.append(
-                f'<i class="{icon} km-admonition__icon"'
-                ' aria-hidden="true"></i>'
-            )
+        icon = vars(Admonition.current.icons).get(name, "")
+        self.body.append(self.km_icon(icon, str(Admonition.current.bem.icon)))

@@ -4,7 +4,7 @@ Kamiki Colors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The colours of the site. A role takes a hex colour, hsl numbers or the
 name of a colour. `red`, `yellow`, `green` and `blue` are always there,
@@ -127,7 +127,7 @@ class Colors(Config):
             max=NAME_LENGTH,
             lower=True,
             pattern=COLOR_NAME,
-            noun="a name of letters, digits, - and _",
+            what="a name of letters, digits, - and _",
             example="brand",
         ),
         Color(),

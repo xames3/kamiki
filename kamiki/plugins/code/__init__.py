@@ -4,7 +4,7 @@ Kamiki Code
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The copy button of a code block and the language icon of its caption. A
 site turns each one off, or changes the icon of a language::
@@ -30,7 +30,7 @@ from kamiki.machinery import Config
 from kamiki.machinery import Translator
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.icons import Icons
-from kamiki.plugins.glyph import km_glyph
+from kamiki.machinery.icons import km_glyph
 
 END: t.Final[str] = "</div>\n</div>\n"
 
@@ -88,23 +88,19 @@ class CodeParts(Translator):
         icon = Icons.current.language(
             block.get("language", ""), node.astext().strip()
         )
-        self.body.append(
-            f'<i class="{icon} km-code__icon" aria-hidden="true"></i>'
-        )
+        self.body.append(self.km_icon(icon, str(Code.current.bem.icon)))
 
     def km_button(self) -> str:
         """Return the copy button, with an icon for each state.
 
         :return: The markup of the button.
         """
-        drawn = vars(Code.current.icons)
-        icons = "".join(
-            f'<i class="{drawn[state]} km-code__mark km-code__mark--{state}"'
-            ' aria-hidden="true"></i>'
-            for state in ("copy", "copied")
-        )
+        bem = Code.current.bem
+        icons = Code.current.icons
+        copy = self.km_icon(icons["copy"], bem.mark("copy"))
+        copied = self.km_icon(icons["copied"], bem.mark("copied"))
         label = html.escape(_("Copy the code"))
         return (
-            '<button type="button" class="km-code__copy"'
-            f' aria-label="{label}">{icons}</button>'
+            f'<button type="button" class="{bem.copy}"'
+            f' aria-label="{label}">{copy}{copied}</button>'
         )

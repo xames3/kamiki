@@ -4,7 +4,7 @@ Kamiki Figure
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 22 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The effects of a picture. A grey picture shows its colours on hover,
 with the focus of the keyboard and on a tap. A picture with a zoom
@@ -31,9 +31,8 @@ from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option_line
 from kamiki.machinery.prose import SIZED
 
-BLOCK: t.Final[str] = "km-figure"
-ZOOM: t.Final[str] = f"{BLOCK}--zoom"
-EFFECTS: t.Final[tuple[str, ...]] = (f"{BLOCK}--greyscale", ZOOM)
+ZOOM: t.Final[str] = "zoom"
+EFFECTS: t.Final[tuple[str, ...]] = ("greyscale", ZOOM)
 
 
 class Figure(Config):
@@ -62,8 +61,10 @@ class FigureEffects(Translator):
             outer = outer.parent
         framed = isinstance(outer, nodes.figure)
         self.km_check(node, "figure" if framed else "image", "class")
-        if ZOOM not in node["classes"] and not (
-            framed and ZOOM in outer["classes"]
+        bem = Figure.current.bem
+        zoom = f"{bem}--{ZOOM}"
+        if zoom not in node["classes"] and not (
+            framed and zoom in outer["classes"]
         ):
             super().visit_image(node)
             return
@@ -72,12 +73,12 @@ class FigureEffects(Translator):
             given.append(f"align-{side}")
         start = len(self.body)
         super().visit_image(node)
-        names = [f"{BLOCK}__clip", *node["classes"], *given]
+        names = [str(bem.clip), *node["classes"], *given]
         if SIZED in names:
-            names.append(f"{BLOCK}__clip--sized")
+            names.append(f"{bem.clip}--sized")
         self.body.insert(
             start,
-            f'<span class="{" ".join(names)}"><span class="{BLOCK}__scale">',
+            f'<span class="{" ".join(names)}"><span class="{bem.scale}">',
         )
         self.body.append("</span></span>")
 
@@ -89,11 +90,13 @@ class FigureEffects(Translator):
         :param option: The option that has the classes.
         :raises KamikiError: For a name that isn't an effect.
         """
+        block = str(Figure.current.bem)
+        effects = [f"{block}--{each}" for each in EFFECTS]
         for name in node["classes"]:
-            if name.startswith(BLOCK) and name not in EFFECTS:
+            if name.startswith(block) and name not in effects:
                 file, line = node.source or "", node.line or 0
                 raise KamikiError(
-                    f"{kind}: {one_of(EFFECTS, name, str)}",
+                    f"{kind}: {one_of(effects, name, str)}",
                     file,
                     option_line(file, line, option),
                 )

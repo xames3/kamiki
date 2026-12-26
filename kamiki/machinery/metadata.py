@@ -4,7 +4,7 @@ Kamiki Metadata
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
@@ -59,6 +59,21 @@ def add_fields() -> None:
             fields[field] = cls, name
 
 
+def read(field: str, text: str) -> t.Any:
+    """Read the text of a field with the contract of its value.
+
+    :param field: The field, for example `km-pager-title`.
+    :param text: The text of the field.
+    :return: The checked value.
+    :raises ValueError: For a value whose `when` isn't met on the site.
+    """
+    cls, name = fields[field]
+    value = cls.spec.values[name].parse(text)
+    if message := config.unmet(cls, name):
+        raise ValueError(message)
+    return value
+
+
 @events.on("doctree-read", priority=300)
 def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     """Check each `km-` field of a page and keep its value.
@@ -82,8 +97,9 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     :param app: The Sphinx application.
     :param doctree: The page, just read.
     :raises KamikiError: For a field below the title, a field given
-        two times, an unknown field, a field of a plugin that is off
-        or a value that its contract refuses.
+        two times, an unknown field, a field of a plugin that is off,
+        a value that its contract refuses or a value that has no effect
+        on the site.
     """
     found = app.env.metadata[app.env.docname]
     places: dict[str, tuple[str, int]] = {}
@@ -121,9 +137,8 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
                 ),
                 *place,
             )
-        cls, value = fields[name]
         try:
-            found[name] = cls.spec.values[value].parse(field[1].astext())
+            found[name] = read(name, field[1].astext())
         except (TypeError, ValueError) as error:
             raise KamikiError(f":{name}: {error}", *place) from None
         field.parent.remove(field)
@@ -137,9 +152,8 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
                 *places[ROBOTS],
             )
         source = doctree["source"]
-        cls, value = fields[ROBOTS]
         try:
-            found[ROBOTS] = cls.spec.values[value].parse(meta["content"])
+            found[ROBOTS] = read(ROBOTS, meta["content"])
         except (TypeError, ValueError) as error:
             raise KamikiError(
                 f"meta: :robots: {error}", source, line_of(source, ":robots")

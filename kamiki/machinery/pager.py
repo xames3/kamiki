@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The way from a page to other pages, after its content. It's a group of
 the machinery, so it's always on. A site picks its kind::
@@ -38,7 +38,6 @@ from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import flat_name
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import line_of
-from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Number
@@ -49,20 +48,12 @@ from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.events import on
 
 if t.TYPE_CHECKING:
-    from docutils import nodes
     from sphinx.application import Sphinx
     from sphinx.environment import BuildEnvironment
 
     from kamiki.machinery.errors import Form
 
 MOST_PAGES: t.Final[int] = 7
-CARDS_ONLY: t.Final[tuple[str, ...]] = (
-    "title",
-    "before",
-    "after",
-    "arrows",
-    "skip",
-)
 UPDATED: t.Final[str] = "updated"
 
 
@@ -135,56 +126,20 @@ class Pager(Config):
     """
 
     kind = Choice("cards", "pagination", default="cards")
-    title = Text(max=120, metadata=True)
-    before = Number(int, min=0, max=6, default=2)
-    after = Number(int, min=0, max=6, default=4)
-    arrows = Switch(default=False)
-    skip = Skip(Text(), default=(), metadata=True)
-    pages = Pages(Text(), config=False, metadata=True)
-    align = Choice("left", "center", "right", default="center")
+    title = Text(max=120, metadata=True, when=("kind", "cards"))
+    before = Number(int, min=0, max=6, default=2, when=("kind", "cards"))
+    after = Number(int, min=0, max=6, default=4, when=("kind", "cards"))
+    arrows = Switch(default=False, when=("kind", "cards"))
+    skip = Skip(Text(), default=(), metadata=True, when=("kind", "cards"))
+    pages = Pages(Text(), config=False, metadata=True, when=("kind", "cards"))
+    align = Choice(
+        "left",
+        "center",
+        "right",
+        default="center",
+        when=("kind", "pagination"),
+    )
     icons = {"previous": "chevron-left", "next": "chevron-right"}
-
-    @rule(*CARDS_ONLY)
-    def cards_only(self) -> str | None:
-        """Refuse a value of the cards on a site with pagination."""
-        if self.kind != "pagination":
-            return None
-        for name in CARDS_ONLY:
-            if getattr(self, name) != self.spec.values[name].default:
-                return (
-                    f"expected kind 'cards' for {name}, got 'pagination'"
-                    " instead"
-                )
-        return None
-
-    @rule("align")
-    def pagination_only(self) -> str | None:
-        """Refuse a place of the arrows on a site with cards."""
-        if self.kind == "cards" and self.align != "center":
-            return "expected kind 'pagination' for align, got 'cards' instead"
-        return None
-
-    @on("doctree-read", priority=340)
-    def refuse_fields(self, app: Sphinx, _doctree: nodes.document) -> None:
-        """Refuse a field of the cards on a site with pagination.
-
-        :param app: The Sphinx application.
-        :param _doctree: The page, just read.
-        :raises KamikiError: For a field of this group, with kind
-            `pagination`.
-        """
-        if self.kind != "pagination":
-            return
-        found = app.env.metadata[app.env.docname]
-        for field in self.spec.fields.values():
-            if field in found:
-                source = str(app.env.doc2path(app.env.docname))
-                raise KamikiError(
-                    f":{field}: expected kind 'cards', got 'pagination'"
-                    " instead",
-                    source,
-                    line_of(source, f":{field}"),
-                )
 
     @on("env-check-consistency")
     def check_pages(self, app: Sphinx, env: BuildEnvironment) -> None:

@@ -209,6 +209,7 @@ NOT_ARGUMENTS: t.Final[tuple[str, ...]] = (
     "inline",
     "domain",
     "environ",
+    "when",
 )
 
 
@@ -258,6 +259,16 @@ def located(where: str, error: object) -> str:
 class Contract:
     r"""The rules of one value.
 
+    Some values have an effect only with one setting of another value
+    of their group. `when` names the two, so the build stops when the
+    site sets the value with a different setting::
+
+        class Pager(Config):
+            kind = Choice("cards", "pagination", default="cards")
+            before = Number(
+                int, min=0, max=6, default=2, when=("kind", "cards")
+            )
+
     :param default: The value when nothing sets one, defaults to
         `None`. `None` means that there is no value.
     :param required: Whether a site must set the value, defaults to
@@ -284,6 +295,9 @@ class Contract:
     :param argument: Whether the value is the argument of a directive,
         as in `.. columns:: 3`, defaults to `False`. Each use must give
         it.
+    :param when: The name of another value of the group and the setting
+        that it must have, for example `("kind", "cards")`, defaults to
+        `None`. It's only for a Config.
     :raises KamikiError: For a declaration that isn't correct.
     :cvar switches: Each keyword that is True or False, and whether it
         can be `None`. Kamiki reads them from the annotations.
@@ -308,6 +322,7 @@ class Contract:
         domain: bool = False,
         environ: bool = False,
         argument: bool = False,
+        when: tuple[str, t.Any] | None = None,
     ) -> None:
         """Keep the rules and check the declaration."""
         frame = sys._getframe()
@@ -326,6 +341,7 @@ class Contract:
         self.domain = domain
         self.environ = environ
         self.argument = argument
+        self.when = when
         try:
             self.verify_switches()
             self.verify()
@@ -348,9 +364,22 @@ class Contract:
         """Check the declaration. A subclass adds its own rules.
 
         :raises TypeError: For a rule that needs a text form, on a
-            contract without one.
+            contract without one, or a `when` that isn't a name and a
+            setting.
         :raises ValueError: For rules that aren't correct together.
         """
+        if self.when is not None:
+            if (
+                not isinstance(self.when, tuple)
+                or len(self.when) != 2
+                or not isinstance(self.when[0], str)
+            ):
+                raise TypeError(
+                    "expected when as a name and a setting such as"
+                    f" ('kind', 'cards'), got {self.when!r} instead"
+                )
+            if self.required:
+                raise ValueError("expected required or when, got both instead")
         if self.required and self.default is not None:
             raise ValueError(
                 "expected a default or required=True, got both instead"

@@ -4,7 +4,7 @@ Kamiki Code
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The copy button of a code block and the language icon of its caption. A
 site turns each one off, or changes the icon of a language::
@@ -89,7 +89,8 @@ class CodeParts(Translator):
             block.get("language", ""), node.astext().strip()
         )
         self.body.append(
-            f'<i class="{icon} km-code__icon" aria-hidden="true"></i>'
+            f'<i class="{icon} {Code.current.bem.icon}"'
+            ' aria-hidden="true"></i>'
         )
 
     def km_button(self) -> str:
@@ -97,14 +98,15 @@ class CodeParts(Translator):
 
         :return: The markup of the button.
         """
+        bem = Code.current.bem
         drawn = vars(Code.current.icons)
         icons = "".join(
-            f'<i class="{drawn[state]} km-code__mark km-code__mark--{state}"'
+            f'<i class="{drawn[state]} {bem.mark(state)}"'
             ' aria-hidden="true"></i>'
             for state in ("copy", "copied")
         )
         label = html.escape(_("Copy the code"))
         return (
-            '<button type="button" class="km-code__copy"'
+            f'<button type="button" class="{bem.copy}"'
             f' aria-label="{label}">{icons}</button>'
         )

@@ -4,7 +4,7 @@ Kamiki Glyph
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 23 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 A Font Awesome icon in the text. The name of the role gives a style, a
 family or a family and one of its styles. Sizes, animations and tones
@@ -46,7 +46,6 @@ if t.TYPE_CHECKING:
 
     from kamiki.machinery.errors import Form
 
-BLOCK: t.Final[str] = "km-glyph"
 WORD: t.Final[re.Pattern[str]] = re.compile(r"\w")
 STYLES: t.Final[tuple[str, ...]] = (
     *CLASSIC,
@@ -84,6 +83,7 @@ class Glyph(Role):
     """
 
     role = "fa-icon"
+    block = "glyph"
     style = IconStyle(*STYLES, domain=True)
 
     def run(self) -> tuple[list[nodes.Node], list[nodes.system_message]]:
@@ -101,7 +101,11 @@ class Glyph(Role):
         except ValueError as error:
             self.fail(str(error))
         more = self.options.get("classes", [])
-        node = km_glyph(self.rawtext, classes=[*drawn.split(), BLOCK, *more])
+        node = km_glyph(
+            self.rawtext,
+            km_bem=self.bem,
+            classes=[*drawn.split(), str(self.bem), *more],
+        )
         self.set_source_info(node)
         return [node], []
 
@@ -179,7 +183,7 @@ def mark_edges(line: nodes.Element) -> None:
         edge, beside, trim = "suffix", at - 1, str.rstrip
         if at < words[0]:
             edge, beside, trim = "prefix", at + 1, str.lstrip
-        glyph["classes"].append(f"{BLOCK}--{edge}")
+        glyph["classes"].append(f"{glyph['km_bem']}--{edge}")
         if isinstance(text := order[beside], nodes.Text):
             order[beside] = trimmed = nodes.Text(trim(text))
             siblings = text.parent.children

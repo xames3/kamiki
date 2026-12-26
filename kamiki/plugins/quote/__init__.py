@@ -4,7 +4,7 @@ Kamiki Quote
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The marks of a block quote. The paragraphs of a quote stand between
 quotation marks, also in an epigraph::
@@ -35,7 +35,7 @@ class QuoteMarks(Translator):
 
         :param node: The quote.
         """
-        node["classes"].append("km-quote")
+        node["classes"].append(str(Quote.current.bem))
         super().visit_block_quote(node)
 
     def visit_paragraph(self, node: nodes.paragraph) -> None:

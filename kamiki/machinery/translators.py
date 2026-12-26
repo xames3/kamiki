@@ -4,7 +4,7 @@ Kamiki Translators
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 `Translator` is the base of each part that a plugin adds to the HTML
 writer. A part declares the methods of the Sphinx translator that it
@@ -17,13 +17,13 @@ parts below it and Sphinx still write their HTML::
             super().visit_bullet_list(node)
 
         def km_mark(self, node):
-            node["classes"].append("km-lists")
+            node["classes"].append(str(Lists.current.bem))
 
-A part reads the values of its plugin from its Config class, for
-example `Lists.current.icons`. Each new name of a part starts with
-`km_`, so a later Sphinx can't take it. One part can replace a method
-of Sphinx other than a visitor with no `super()`, for example
-`add_permalink_ref`.
+A part reads the values and the BEM block of its plugin from its
+Config class, for example `Lists.current.icons`. Each new name of a
+part starts with `km_`, so a later Sphinx can't take it. One part can
+replace a method of Sphinx other than a visitor with no `super()`, for
+example `add_permalink_ref`.
 
 When the builder starts, the machinery makes one translator from the
 parts of the site, then the parts of the active plugins by plugin name,

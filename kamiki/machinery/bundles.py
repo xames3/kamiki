@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -17,8 +17,8 @@ next to its module, with the name of the plugin::
     kamiki_github/github.js
 
 The CSS of a plugin styles only its own blocks: `km-<plugin>` and the
-block of each of its directives and roles. It can also read a state of
-the page, which the theme sets on `<html>`::
+block of each of its classes. It can also read a state of the page,
+which the theme sets on `<html>`::
 
     :root:not(.km-document--icons-loaded) .km-search__submit > i {
         opacity: 0;
@@ -310,13 +310,14 @@ def blocks_of(plugin: str) -> set[str]:
 
     :param plugin: The name of the plugin, for example `glyph`.
     :return: The block of the plugin name and the block of each of its
-        directives and roles, for example `glyph` and `fa-icon`.
+        classes, for example `columns` and `column`. When a site gives
+        a subclass its own block, the block of the parent stays.
     """
     return {plugin.replace("_", "-")} | {
-        cls.spec.bem.block
+        each.spec.bem.block
         for group, cls in config.groups.items()
         if plugins.plugin_names.get(group) == plugin
-        and hasattr(cls.spec, "bem")
+        for each in plugins.chain(cls)
     }
 
 

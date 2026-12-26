@@ -41,6 +41,8 @@ import types
 import typing as t
 
 from kamiki.machinery import events
+from kamiki.machinery.bem import BEM
+from kamiki.machinery.bem import NAMES
 from kamiki.machinery.contracts import RESERVED
 from kamiki.machinery.contracts import RESERVED_ON_ROLES
 from kamiki.machinery.contracts import Contract
@@ -142,14 +144,15 @@ class Current:
 class Spec(types.SimpleNamespace):
     """The options object of a class. It can't change.
 
-    It has the group, the values (the contracts by name), the fields
-    of the page (by the name of their value), the needs (what each
-    value with `when` needs), the handlers and the rules (by the name
-    of their method), the public properties, the place of the class
-    statement and each class attribute.
+    It has the group, the BEM block, the values (the contracts by
+    name), the fields of the page (by the name of their value), the
+    needs (what each value with `when` needs), the handlers and the
+    rules (by the name of their method), the public properties, the
+    place of the class statement and each class attribute.
     """
 
     group: str
+    bem: BEM
     values: types.MappingProxyType[str, Contract]
     fields: types.MappingProxyType[str, str]
     needs: types.MappingProxyType[str, tuple[str, t.Any]]
@@ -159,6 +162,7 @@ class Spec(types.SimpleNamespace):
     place: tuple[str, int]
     load: bool
     parallel_safe: bool
+    block: str | None
     icons: types.MappingProxyType[str, str]
     blank: tuple[str, ...]
     free: types.MappingProxyType[str, str]
@@ -254,6 +258,9 @@ class Config:
         on or off.
     :cvar parallel_safe: Whether Sphinx can read and write the pages in
         parallel with the feature.
+    :cvar block: The word of the BEM block of the class, for example
+        `glyph` for `km-glyph`. Without it, a class has the block of
+        its parent, else the name of its group, directive or role.
     :cvar icons: The icon of each part of the feature, by the key of
         the part. A site changes one in `kamiki.conf.icons.names`.
     :cvar blank: The keys of the parts that a site can give no icon.
@@ -283,6 +290,13 @@ class Config:
 
     load = Attribute(Switch(default=True))
     parallel_safe = Attribute(Switch(default=True))
+    block = Attribute(
+        Text(
+            pattern=NAMES,
+            what="lowercase words between hyphens",
+            example="glyph",
+        )
+    )
     icons = Attribute(Mapping(Text(), Icon(), default={}))
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
@@ -358,8 +372,10 @@ class Config:
                     *values[name].place,
                 )
         try:
+            attributes = attributes_of(cls)
             cls.spec = Spec(
                 group=group,
+                bem=bem_of(attributes["block"], parent, group),
                 values=values,
                 fields=types.MappingProxyType(
                     {
@@ -373,7 +389,7 @@ class Config:
                 rules=rules_of(cls, parent, values),
                 properties=properties_of(cls, place),
                 place=place,
-                **attributes_of(cls),
+                **attributes,
             )
             check_parts(cls.spec)
         except ValueError as error:
@@ -389,6 +405,11 @@ class Config:
     def __init__(self, app: Sphinx) -> None:
         """Keep the Sphinx application, which has the pages."""
         self._app = app
+
+    @property
+    def bem(self) -> BEM:
+        """Return the BEM block, for example `km-lists`."""
+        return self.spec.bem
 
     def page(self, pagename: str) -> types.SimpleNamespace:
         """Return the values of the group for one page.
@@ -445,6 +466,22 @@ def group_of(cls: type) -> str:
     return SNAKE.sub("_", cls.__name__).lower()
 
 
+def bem_of(block: str | None, parent: type[Config] | None, name: str) -> BEM:
+    """Return the BEM block of a class.
+
+    :param block: The class attribute `block`, if the class or one of
+        its parents sets it.
+    :param parent: The class that it extends, if there is one. Its
+        block has priority over the name.
+    :param name: The name of the group, the directive or the role, for
+        example `nav.tagline`.
+    :return: The block, for example `km-nav-tagline`.
+    """
+    if block:
+        return BEM(block)
+    return parent.spec.bem if parent else BEM(name.translate(HYPHENS))
+
+
 def nested(
     cls: type,
     parent: type[Config] | None,
@@ -485,7 +522,7 @@ def nested(
             " instead",
             *place,
         )
-    if group in spec.values:
+    if group in {*spec.values, "bem"}:
         raise KamikiError(
             f"{cls.__name__}: expected a group name other than a value of"
             f" {spec.group}, got {group} instead",

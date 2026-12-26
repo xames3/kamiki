@@ -4,7 +4,7 @@ Kamiki Lists
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The marks of lists. A bullet is a tick, and a number stands in a ring
 with a line to the next one. A site changes the icon of the tick::
@@ -22,7 +22,6 @@ from docutils import nodes
 from kamiki.machinery import Config
 from kamiki.machinery import Translator
 
-BLOCK: t.Final[str] = "km-lists"
 PLAIN: t.Final[frozenset[str]] = frozenset(("contents", "toctree-wrapper"))
 
 
@@ -56,14 +55,15 @@ class ListTicks(Translator):
 
         :param node: The item.
         """
-        marked = BLOCK in node.parent["classes"]
+        bem = Lists.current.bem
+        marked = str(bem) in node.parent["classes"]
         if marked:
-            node["classes"].append(f"{BLOCK}__item")
+            node["classes"].append(str(bem.item))
         super().visit_list_item(node)
         if marked and isinstance(node.parent, nodes.bullet_list):
             icon = vars(Lists.current.icons)["tick"]
             self.body.append(
-                f'<i class="{icon} {BLOCK}__tick" aria-hidden="true"></i>'
+                f'<i class="{icon} {bem.tick}" aria-hidden="true"></i>'
             )
 
     def km_mark(self, node: nodes.Element) -> None:
@@ -79,4 +79,4 @@ class ListTicks(Translator):
             if PLAIN.intersection(parent["classes"]):
                 return
             parent = parent.parent
-        node["classes"].append(BLOCK)
+        node["classes"].append(str(Lists.current.bem))

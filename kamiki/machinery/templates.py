@@ -22,10 +22,12 @@ templates of Sphinx keep their own rules.
 Each template reads the values of Kamiki through one object, `kamiki`.
 `kamiki.<group>.<name>` is the value of the page, else the value of
 the site, else the default, and each public property of a Config
-class is a value too::
+class is a value too. `kamiki.<group>.bem` gives the names of its CSS
+classes::
 
     {{ kamiki.pager.align }}
     {{ kamiki.reading.minutes }}
+    {{ kamiki.nav.tagline.bem }}
 
 The template of a directive also reads `kamiki.directive.<name>`. The
 object can't change, and an unknown name stops the build with the
@@ -101,9 +103,12 @@ from sphinx.locale import get_translator
 from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import plugins
+from kamiki.machinery.bem import BEM_NAME
+from kamiki.machinery.bem import NAMES
 from kamiki.machinery.config import NEAR
 from kamiki.machinery.config import Attribute
 from kamiki.machinery.config import Config
+from kamiki.machinery.config import bem_of
 from kamiki.machinery.config import children
 from kamiki.machinery.config import conf_path
 from kamiki.machinery.config import disabled_fix
@@ -145,12 +150,7 @@ CACHE: t.Final[str] = "kamiki-jinja"
 PACKAGE: t.Final[str] = p.dirname(p.dirname(__file__))
 THEME: t.Final[str] = p.join(PACKAGE, "theme")
 LOCALE: t.Final[str] = p.join(PACKAGE, "locale")
-WORDS: t.Final[str] = r"[a-z0-9]+(?:-[a-z0-9]+)*"
-BEM_NAME: t.Final[re.Pattern[str]] = re.compile(
-    rf"km-{WORDS}(?:__{WORDS})?(?:--{WORDS})?"
-)
 DOCUTILS_CLASSES: t.Final = directives.class_option
-NAMES: t.Final[re.Pattern[str]] = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
 UNKNOWN: t.Final[re.Pattern[str]] = re.compile(
     r"Unknown (?P<kind>directive|interpreted text role)(?: type)?"
     r' "(?P<name>.+)"\.'
@@ -299,75 +299,6 @@ def replace(options: object) -> None:
                 options[name] = classes
 
 
-class BEM:
-    """A class name of Kamiki in the BEM form.
-
-    The machinery gives each directive and each role its block, so a
-    template doesn't write the name::
-
-        <span class="{{ kamiki.role.bem }}">
-
-    For the button directive, `bem` is `km-button`, `bem("green")` is
-    `km-button km-button--green` and `bem.icon` is `km-button__icon`.
-    An underscore becomes a hyphen, so `bem.reading_time` of the byline
-    is `km-byline__reading-time`. Python code reads the same names, as
-    the heading directive reads `self.bem.above`.
-
-    Jinja reads `unsafe_callable`, `alters_data` and `jinja_pass_arg`
-    on each object that a template calls, so these names are class
-    attributes with the values of a plain callable, not elements.
-
-    :param block: The block without `km-`, for example `byline`.
-    :param element: The element, if this is an element of the block,
-        defaults to `""`.
-    """
-
-    __slots__ = ("_elements", "block", "element")
-    unsafe_callable: t.Final[bool] = False
-    alters_data: t.Final[bool] = False
-    jinja_pass_arg: t.Final[None] = None
-
-    def __init__(self, block: str, element: str = "") -> None:
-        """Keep the block and the element."""
-        self.block = block
-        self.element = element
-        self._elements: dict[str, BEM] = {}
-
-    def __getattr__(self, name: str) -> BEM:
-        """Return an element of the block, for example `bem.above`.
-
-        :raises KamikiError: For an element of an element, which BEM
-            doesn't permit.
-        """
-        if name.startswith("_"):
-            raise AttributeError(name)
-        if self.element:
-            raise KamikiError(
-                f"{self}.{name}: expected an element of a block, got an"
-                " element of an element instead"
-            )
-        if (found := self._elements.get(name)) is None:
-            found = self._elements[name] = BEM(
-                self.block, name.replace("_", "-")
-            )
-        return found
-
-    def __call__(self, *modifiers: str) -> str:
-        """Return the name and the name with each modifier.
-
-        An empty modifier adds nothing, so `bem(self.scheme)` is
-        `km-button` when `scheme` is empty.
-        """
-        return " ".join(
-            (str(self), *(f"{self}--{each}" for each in modifiers if each))
-        )
-
-    def __str__(self) -> str:
-        """Return the name, for example `km-heading__above`."""
-        element = f"__{self.element}" if self.element else ""
-        return f"km-{self.block}{element}"
-
-
 class Values(types.SimpleNamespace):
     """The values of one group of `kamiki`. They can't change.
 
@@ -465,12 +396,12 @@ class Namespace:
 
         :param group: The group, for example `nav`.
         :param cls: The class of the group.
-        :return: The values, the public properties, the drawn icons and
-            the values of each active group inside it, for example
-            `kamiki.nav.tagline`.
+        :return: The values, the BEM block, the public properties, the
+            drawn icons and the values of each active group inside it,
+            for example `kamiki.nav.tagline`.
         """
         found = page_of(cls, self._pagename, self._doctree)
-        names = [*cls.spec.values]
+        names = [*cls.spec.values, "bem"]
         if not hasattr(cls.spec, "directive"):
             names += cls.spec.properties
         if cls.spec.icons:
@@ -808,14 +739,9 @@ class Markup(Config, abstract=True):
                     if contract.option
                 }
             ),
-            bem=parent.spec.bem if parent else BEM(name),
+            bem=bem_of(spec.block, parent, name),
         )
         documented(cls)
-
-    @property
-    def bem(self) -> BEM:
-        """Return the BEM block, for example `km-byline`."""
-        return t.cast("BEM", self.spec.bem)
 
     @property
     def env(self) -> BuildEnvironment:

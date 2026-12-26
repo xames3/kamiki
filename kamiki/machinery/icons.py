@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -58,6 +58,7 @@ import types
 import typing as t
 from urllib.parse import urlsplit
 
+from docutils import nodes
 from pygments.lexers import find_lexer_class_by_name
 from pygments.lexers import find_lexer_class_for_filename
 from pygments.util import ClassNotFound
@@ -770,6 +771,10 @@ FREE: t.Final[types.MappingProxyType[str, frozenset[str]]] = (
         }
     )
 )
+
+
+class km_glyph(nodes.inline):
+    """An icon in the text, which the stylesheet draws in its span."""
 
 
 class Kit(Url):

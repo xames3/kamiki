@@ -38,11 +38,11 @@ from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.icons import Icons
+from kamiki.machinery.icons import km_glyph
 
 if t.TYPE_CHECKING:
     from docutils.nodes import document
     from sphinx.application import Sphinx
-    from sphinx.config import Config as SphinxConfig
 
     from kamiki.machinery.errors import Form
 
@@ -56,10 +56,6 @@ STYLES: t.Final[tuple[str, ...]] = (
         for name in (family, *(f"{family}:{style}" for style in styles))
     ),
 )
-
-
-class km_glyph(nodes.inline):
-    """An icon, which the stylesheet draws in an empty span."""
 
 
 class IconStyle(Choice):
@@ -108,15 +104,6 @@ class Glyph(Role):
         )
         self.set_source_info(node)
         return [node], []
-
-    @on("config-inited")
-    def name_node(self, app: Sphinx, _config: SphinxConfig) -> None:
-        """Name the node to Sphinx, so a title can have an icon.
-
-        :param app: The Sphinx application.
-        :param _config: The Sphinx configuration.
-        """
-        app.add_node(km_glyph)
 
     @on("doctree-read", priority=400)
     def space(self, _app: Sphinx, doctree: document) -> None:

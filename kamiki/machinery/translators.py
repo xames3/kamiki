@@ -25,6 +25,13 @@ part starts with `km_`, so a later Sphinx can't take it. One part can
 replace a method of Sphinx other than a visitor with no `super()`, for
 example `add_permalink_ref`.
 
+A `visit_km_<name>` method declares the node `km_<name>`. The machinery
+registers the node with Sphinx, so the title of a page can have it::
+
+    class Glyphs(Translator):
+        def visit_km_glyph(self, node):
+            self.body.append(self.starttag(node, "span", ""))
+
 When the builder starts, the machinery makes one translator from the
 parts of the site, then the parts of the active plugins by plugin name,
 then the parts of the theme, then the translator of the builder. A
@@ -48,8 +55,10 @@ from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
     import importlib.metadata
+    from collections.abc import Iterator
 
     from sphinx.application import Sphinx
+    from sphinx.config import Config as SphinxConfig
 
     base = HTML5Translator
 else:
@@ -61,6 +70,7 @@ VISITORS: t.Final[tuple[str, ...]] = tuple(
     sorted(name for name in SPHINX if name.startswith(VISITS))
 )
 PREFIX: t.Final[str] = "km_"
+DECLARES: t.Final[str] = f"visit_{PREFIX}"
 
 
 class Part(t.NamedTuple):
@@ -157,6 +167,33 @@ def calls_super(value: object) -> bool:
     )
 
 
+@events.on("config-inited", priority=200)
+def add_nodes(app: Sphinx, _config: SphinxConfig) -> None:
+    """Register the node of each `visit_km_<name>` method with Sphinx.
+
+    Sphinx copies the title of a page for the navigation, and docutils
+    must know each node in it. A subclass of a part keeps the nodes of
+    its parent.
+
+    :param app: The Sphinx application.
+    :param _config: The Sphinx configuration.
+    :raises KamikiError: For a visitor of a node that doesn't exist.
+    """
+    known = node_classes()
+    for cls, part in declared(active()):
+        for name in part.visits:
+            node = name.partition("_")[2]
+            if name not in SPHINX and node not in known:
+                raise KamikiError(
+                    f"{cls.__name__}.{name}: expected a visitor of a node"
+                    f" class, got {name} instead"
+                    + suggestion(name, VISITORS, str, NEAR),
+                    *part.place,
+                )
+            if name.startswith(DECLARES):
+                app.add_node(known[node], override=True)
+
+
 @events.on("builder-inited", html=True)
 def join(app: Sphinx) -> None:
     """Put the active parts above the translator of the builder.
@@ -234,53 +271,56 @@ def part_owner(
     return None
 
 
+def declared(
+    found: list[type[Translator]],
+) -> Iterator[tuple[type[Translator], Part]]:
+    """Give each part that joins and its parents.
+
+    :param found: The parts that join.
+    :return: Each part with its options object, a subclass before its
+        parent.
+    """
+    for cls in found:
+        for each in cls.__mro__:
+            if each in parts:
+                yield each, parts[each]
+
+
 def check(app: Sphinx, found: list[type[Translator]]) -> None:
     """Check the parts that join, together and with the builder.
 
     :param app: The Sphinx application.
     :param found: The parts that join.
-    :raises KamikiError: For a visitor that `app.add_node` hides, a
-        visitor of a node that doesn't exist, two parts with one new
-        name or two parts that replace one method of Sphinx.
+    :raises KamikiError: For a visitor that `app.add_node` hides, two
+        parts with one new name or two parts that replace one method of
+        Sphinx.
     """
     registry = app.registry.translation_handlers
     handlers = registry.get(app.builder.name)
     if handlers is None:
         handlers = registry.get(app.builder.format, {})
-    names = node_names()
     own: dict[str, type] = {}
     replaced: dict[str, type] = {}
-    for cls in found:
-        for each in cls.__mro__:
-            if each not in parts:
-                continue
-            part = parts[each]
-            for name in part.visits:
-                node = name.partition("_")[2]
-                if node in handlers:
-                    raise KamikiError(
-                        f"{each.__name__}.{name}: expected a node with no"
-                        f" visitor of app.add_node, got {node} instead; that"
-                        " visitor hides this method",
-                        *part.place,
-                    )
-                if name not in SPHINX and node not in names:
-                    raise KamikiError(
-                        f"{each.__name__}.{name}: expected a visitor of a node"
-                        f" class, got {name} instead"
-                        + suggestion(name, VISITORS, str, NEAR),
-                        *part.place,
-                    )
-            for name in part.own:
-                once(own, name, each, "one part with this name", part.place)
-            for name in part.replaces:
-                once(
-                    replaced,
-                    name,
-                    each,
-                    "one part that replaces it with no super()",
-                    part.place,
+    for cls, part in declared(found):
+        for name in part.visits:
+            node = name.partition("_")[2]
+            if node in handlers:
+                raise KamikiError(
+                    f"{cls.__name__}.{name}: expected a node with no"
+                    f" visitor of app.add_node, got {node} instead; that"
+                    " visitor hides this method",
+                    *part.place,
                 )
+        for name in part.own:
+            once(own, name, cls, "one part with this name", part.place)
+        for name in part.replaces:
+            once(
+                replaced,
+                name,
+                cls,
+                "one part that replaces it with no super()",
+                part.place,
+            )
 
 
 def once(
@@ -308,15 +348,15 @@ def once(
         )
 
 
-def node_names() -> frozenset[str]:
-    """Return the name of each node class that is imported.
+def node_classes() -> dict[str, type[t.Any]]:
+    """Return each node class that is imported, by its name.
 
-    :return: The names, for example `literal_block`.
+    :return: The classes, for example `literal_block`.
     """
-    found: set[str] = set()
-    todo: list[type] = [nodes.Node]
+    found: dict[str, type[t.Any]] = {}
+    todo: list[type[t.Any]] = [nodes.Node]
     while todo:
         cls = todo.pop()
-        found.add(cls.__name__)
+        found[cls.__name__] = cls
         todo.extend(cls.__subclasses__())
-    return frozenset(found)
+    return found

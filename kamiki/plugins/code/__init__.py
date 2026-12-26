@@ -30,7 +30,7 @@ from kamiki.machinery import Config
 from kamiki.machinery import Translator
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.icons import Icons
-from kamiki.plugins.glyph import km_glyph
+from kamiki.machinery.icons import km_glyph
 
 END: t.Final[str] = "</div>\n</div>\n"
 

@@ -513,6 +513,11 @@ class Number(Contract):
             raise TypeError(
                 f"expected int or float, got {self.kind!r} instead"
             )
+        for name, each in (("min", self.min), ("max", self.max)):
+            if each is not None and type(each) not in (int, float):
+                raise TypeError(
+                    f"expected a number for {name}, got {each!r} instead"
+                )
         if (
             self.min is not None
             and self.max is not None
@@ -530,7 +535,7 @@ class Number(Contract):
             self.kind is int or type(value) is not float
         ):
             raise TypeError(self.refusal(form(value), form))
-        if not math.isfinite(value):
+        if self.kind is float and not finite(value):
             raise ValueError(
                 f"expected a finite number, got {form(value)} instead"
             )
@@ -583,6 +588,19 @@ class Number(Contract):
         return (
             f"expected {noun} such as {listed(found, form)}, got {got} instead"
         )
+
+
+def finite(number: float) -> bool:
+    """Return whether a number is finite as a float.
+
+    :param number: The number.
+    :return: `False` for `inf`, `nan` and a number that a float can't
+        hold, for example `10**400`.
+    """
+    try:
+        return math.isfinite(number)
+    except OverflowError:
+        return False
 
 
 class Duration(Contract):
@@ -763,7 +781,7 @@ class Text(Contract):
         super().__init__(**keywords)
 
     def verify(self) -> None:
-        """Check the word and the lengths."""
+        """Check the word, the lengths and the pattern."""
         if self.word is not None and (
             not isinstance(self.word, str)
             or self.word.split(maxsplit=1) != [self.word]
@@ -777,6 +795,17 @@ class Text(Contract):
             raise ValueError(
                 f"expected max of {self.min} or more, got {self.max!r} instead"
             )
+        if self.pattern is not None:
+            if not isinstance(self.pattern, re.Pattern):
+                raise TypeError(
+                    f"expected a compiled pattern, got {self.pattern!r}"
+                    " instead"
+                )
+            for name in ("noun", "example"):
+                if not getattr(self, name):
+                    raise ValueError(
+                        f"expected {name} with pattern, got none instead"
+                    )
         super().verify()
 
     @property

@@ -4,7 +4,7 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 24 December 2026
+Last updated on: 25 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
@@ -17,6 +17,9 @@ build.
 import functools
 import typing as t
 
+from kamiki.machinery.contracts import Contract
+from kamiki.machinery.contracts import Number
+from kamiki.machinery.contracts import Switch
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import unknown
@@ -29,6 +32,10 @@ if t.TYPE_CHECKING:
 PAGES: t.Final[tuple[str, ...]] = ("html", "dirhtml")
 BUILDERS: t.Final[tuple[str, ...]] = (*PAGES, "linkcheck")
 MACHINERY: t.Final[str] = "kamiki.machinery"
+KEYWORDS: t.Final[dict[str, Contract]] = {
+    "priority": Number(int, min=0),
+    "html": Switch(),
+}
 
 
 class Handler(t.NamedTuple):
@@ -85,12 +92,20 @@ def on[F: Callable[..., t.Any]](
     :param html: Whether it runs for the html and dirhtml builders
         only, defaults to `False`.
     :return: The decorator, which gives back the same function.
-    :raises KamikiError: For `html` on `config-inited`, and for a
-        function outside `kamiki.machinery` that isn't a method.
+    :raises KamikiError: For a `priority` or an `html` that isn't
+        correct, for `html` on `config-inited` and for a function
+        outside `kamiki.machinery` that isn't a method.
     """
 
     def declare(function: F) -> F:
         """Record the function as a handler, and give it back."""
+        for name, value in (("priority", priority), ("html", html)):
+            try:
+                KEYWORDS[name].check(value)
+            except (TypeError, ValueError) as error:
+                raise KamikiError(
+                    f"@on: {name}: {error}", *place_of(function)
+                ) from None
         if html and event == "config-inited":
             raise KamikiError(
                 "expected html=True on an event after 'config-inited', got"

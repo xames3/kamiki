@@ -150,17 +150,20 @@ class Pager(Config):
         :raises KamikiError: For a page in `skip` or `:km-pager-pages:`
             that the site doesn't have.
         """
+        group = self.spec.group
+        flat = flat_name(group, "skip")
+        where = f"kamiki.conf.{group}.skip"
         for name in self.skip:
             if name in env.found_docs:
                 continue
             message = f"expected a page of the site, got {name} instead"
-            if (flat := flat_name("pager", "skip")) in app.config.overrides:
+            if flat in app.config.overrides:
                 raise KamikiError(f"-D {flat}: {message}")
             conf_py = conf_path(app)
             raise KamikiError(
-                f"kamiki.conf.pager.skip: {message}",
+                f"{where}: {message}",
                 conf_py,
-                line_of(conf_py, "kamiki.conf.pager.skip"),
+                line_of(conf_py, where),
             )
         field = self.spec.fields["pages"]
         for page in sorted(env.found_docs):

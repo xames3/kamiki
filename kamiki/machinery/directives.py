@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, its docstring lists each option, and each
@@ -358,7 +358,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         )
         self.set_source_info(node)
         self.add_name(node)
-        if self.has_content:
+        if self.spec.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
         return [node]
 

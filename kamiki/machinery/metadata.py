@@ -29,12 +29,12 @@ from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import unknown
+from kamiki.machinery.site import Page
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 PREFIX: t.Final[str] = "km-"
-ROBOTS: t.Final[str] = "km-page-robots"
 
 fields: t.Final[dict[str, tuple[type[config.Config], str]]] = {}
 off_fields: t.Final[dict[str, str]] = {}
@@ -142,18 +142,19 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
         except (TypeError, ValueError) as error:
             raise KamikiError(f":{name}: {error}", *place) from None
         field.parent.remove(field)
+    robots = Page.spec.fields["robots"]
     for meta in doctree.findall(nodes.meta):
         if meta.get("name") != "robots":
             continue
-        if ROBOTS in places:
+        if robots in places:
             raise KamikiError(
-                f":{ROBOTS}: expected once, got twice instead; remove it or"
+                f":{robots}: expected once, got twice instead; remove it or"
                 " the robots of .. meta::",
-                *places[ROBOTS],
+                *places[robots],
             )
         source = doctree["source"]
         try:
-            found[ROBOTS] = read(ROBOTS, meta["content"])
+            found[robots] = read(robots, meta["content"])
         except (TypeError, ValueError) as error:
             raise KamikiError(
                 f"meta: :robots: {error}", source, line_of(source, ":robots")

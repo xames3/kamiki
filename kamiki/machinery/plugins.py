@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -131,8 +131,11 @@ def env_version(version: str) -> int:
     return major * 1_000_000 + minor * 1_000 + patch
 
 
+@functools.cache
 def entry_points() -> dict[str, importlib.metadata.EntryPoint]:
     """Return the entry points of the installed plugins by name.
+
+    The first call reads them, and each other call gives the same dict.
 
     :return: The entry points of the group `kamiki.plugins`.
     """

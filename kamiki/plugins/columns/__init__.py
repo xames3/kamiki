@@ -4,7 +4,7 @@ Kamiki Columns
 
 Author: Akshay Mestry
 Created on: 25 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 Content side by side, in 1 to 6 columns. When a row is full, the next
 one starts. On a phone, the columns go one below the other::
@@ -42,13 +42,6 @@ from kamiki.machinery.errors import option
 from kamiki.machinery.templates import Classes
 
 SIZES: t.Final[tuple[str, ...]] = ("small", "medium", "large")
-WORDS: t.Final[tuple[str, ...]] = (
-    "gap",
-    "valign",
-    "padding",
-    "margin",
-    "stack",
-)
 BOXES: t.Final[tuple[str, ...]] = ("padding", "background")
 SIDES: t.Final[dict[str, tuple[str, str]]] = {
     "gap": ("y", "x"),
@@ -112,11 +105,9 @@ class Columns(Directive):
     def modifiers(self) -> list[str]:
         """Return the modifiers of the block."""
         found = [f"count-{self.number}"]
-        for name in WORDS:
+        for name, contract in self.spec.values.items():
             value = getattr(self, name)
-            if value in self.spec.values[name].fixed and (
-                value != self.spec.values[name].default
-            ):
+            if value in contract.fixed and value != contract.default:
                 found.append(f"{name}-{value}")
         if self.background:
             found.append("background")

@@ -4,7 +4,7 @@ Kamiki Search Page
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The page that shows the results of a search. The search of Sphinx writes them
 into #search-results. Search engines don't list it.
@@ -27,11 +27,11 @@ into #search-results. Search engines don't list it.
 {%- block km_main %}
     <div class="km-layout__content">
         <main id="km-content"
-              class="km-search__page"
+              class="{{ kamiki.search.bem.page }}"
               role="main">
             <h1>{{ _("Search results") }}</h1>
             <div id="search-results"
-                 class="km-search__results"></div>
+                 class="{{ kamiki.search.bem.results }}"></div>
         </main>
     </div>
 {%- endblock km_main %}

@@ -27,13 +27,11 @@ from urllib.parse import quote
 from sphinx.locale import get_translator
 
 from kamiki.machinery import Config
-from kamiki.machinery.config import conf_path
-from kamiki.machinery.config import line_of
+from kamiki.machinery.contracts import SCHEMES
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
-from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.icons import Icons
 from kamiki.machinery.site import Links
 
@@ -57,7 +55,7 @@ class Feedback(Config):
         with `:km-feedback-hide:`.
     """
 
-    url = Url(schemes=("https", "http", "mailto"), metadata=True)
+    url = Url(schemes=SCHEMES, metadata=True)
     subject = Text(max=120, metadata=True)
     title = Text(max=120, metadata=True)
     description = Text(metadata=True)
@@ -106,13 +104,4 @@ class Feedback(Config):
         try:
             return Icons.current.draw(self.icon)
         except ValueError as error:
-            field = self.spec.fields["icon"]
-            if field in self._app.env.metadata.get(self.pagename, {}):
-                where = f":{field}:"
-                source = str(self._app.env.doc2path(self.pagename))
-            else:
-                where = "kamiki.conf.feedback.icon:"
-                source = conf_path(self._app)
-            raise KamikiError(
-                f"{where} {error}", source, line_of(source, where.rstrip(":"))
-            ) from None
+            self.fail(str(error), "icon")

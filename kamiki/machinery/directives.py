@@ -125,6 +125,7 @@ from kamiki.machinery.config import disabled_fix
 from kamiki.machinery.config import groups
 from kamiki.machinery.config import instances
 from kamiki.machinery.config import methods_of
+from kamiki.machinery.config import named
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
@@ -189,28 +190,13 @@ def disallow[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     :raises KamikiError: For no names, or a function that isn't a
         method.
     """
-    given: tuple[t.Any, ...] = names
-
-    def declare(function: F) -> F:
-        """Record the function as a rule, and give it back."""
-        if not given or function in given:
-            raise KamikiError(
-                "expected @disallow with the names that the directive"
-                " refuses, got none instead",
-                *events.place_of(function),
-            )
-        if not events.is_method(function):
-            raise KamikiError(
-                "expected @disallow on a method of a Directive class, got"
-                f" the function {function.__name__} instead",
-                *events.place_of(function),
-            )
-        refusals[function] = Refusal(function, names)
-        return function
-
-    if given and callable(given[0]):
-        declare(given[0])
-    return declare
+    return named(
+        names,
+        refusals,
+        Refusal,
+        expected="@disallow with the names that the directive refuses",
+        method="@disallow on a method of a Directive class",
+    )
 
 
 class Directive(templates.Markup, SphinxDirective, abstract=True):

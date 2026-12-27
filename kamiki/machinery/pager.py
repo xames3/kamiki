@@ -34,17 +34,14 @@ from sphinx.util.osutil import relative_uri
 
 from kamiki.machinery import toctree
 from kamiki.machinery.config import Config
-from kamiki.machinery.config import conf_path
-from kamiki.machinery.config import flat_name
 from kamiki.machinery.config import groups
-from kamiki.machinery.config import line_of
+from kamiki.machinery.config import page_of
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.dates import Dates
-from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.events import on
 
 if t.TYPE_CHECKING:
@@ -142,40 +139,21 @@ class Pager(Config):
     icons = {"previous": "chevron-left", "next": "chevron-right"}
 
     @on("env-check-consistency")
-    def check_pages(self, app: Sphinx, env: BuildEnvironment) -> None:
+    def check_pages(self, _app: Sphinx, env: BuildEnvironment) -> None:
         """Check that each named page exists.
 
-        :param app: The Sphinx application.
+        :param _app: The Sphinx application.
         :param env: The build environment, after Sphinx read all pages.
         :raises KamikiError: For a page in `skip` or `:km-pager-pages:`
             that the site doesn't have.
         """
-        group = self.spec.group
-        flat = flat_name(group, "skip")
-        where = f"kamiki.conf.{group}.skip"
-        for name in self.skip:
-            if name in env.found_docs:
-                continue
-            message = f"expected a page of the site, got {name} instead"
-            if flat in app.config.overrides:
-                raise KamikiError(f"-D {flat}: {message}")
-            conf_py = conf_path(app)
-            raise KamikiError(
-                f"{where}: {message}",
-                conf_py,
-                line_of(conf_py, where),
-            )
+        if message := absent(self.skip, env):
+            self.fail(message, "skip")
         field = self.spec.fields["pages"]
         for page in sorted(env.found_docs):
-            for name in env.metadata.get(page, {}).get(field, ()):
-                if name not in env.found_docs:
-                    source = str(env.doc2path(page))
-                    raise KamikiError(
-                        f":{field}: expected a page of the site, got"
-                        f" {name} instead",
-                        source,
-                        line_of(source, f":{field}"),
-                    )
+            names = env.metadata.get(page, {}).get(field, ())
+            if message := absent(names, env):
+                page_of(type(self), page, None).fail(message, "pages")
 
     @property
     def cards(self) -> tuple[Card, ...]:
@@ -253,6 +231,19 @@ class Pager(Config):
             updated,
             iso,
         )
+
+
+def absent(names: tuple[str, ...], env: BuildEnvironment) -> str:
+    """Return the message for the first name that isn't a page.
+
+    :param names: The names, for example `docs/slowtorch/tensor`.
+    :param env: The build environment, after Sphinx read all pages.
+    :return: The message, or nothing when the site has each page.
+    """
+    for name in names:
+        if name not in env.found_docs:
+            return f"expected a page of the site, got {name} instead"
+    return ""
 
 
 @functools.lru_cache(maxsize=1)

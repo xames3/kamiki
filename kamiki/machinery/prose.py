@@ -4,7 +4,7 @@ Kamiki Prose
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The text of each page, as the HTML writer writes it. A table goes in a
 box of its own, so a wide table scrolls and the page doesn't. A long
@@ -99,9 +99,7 @@ class ProseParts(Translator):
             container. `:loading: link` loads it with the page.
         :raises KamikiError: For an image with no `alt`.
         """
-        outer = node.parent
-        if isinstance(outer, nodes.reference):
-            outer = outer.parent
+        outer = around(node)
         if "alt" not in node:
             kind = "figure" if isinstance(outer, nodes.figure) else "image"
             raise KamikiError(
@@ -210,3 +208,15 @@ class ProseParts(Translator):
     def km_div(self) -> None:
         """Change the last tag from `aside` to `div`."""
         self.body[-1] = ASIDE.sub(r"\1div", self.body[-1])
+
+
+def around(node: nodes.image) -> nodes.Element:
+    """Return what holds an image, for example its figure.
+
+    :param node: The image.
+    :return: The node around the image, or around its link.
+    """
+    outer: nodes.Element = node.parent
+    if isinstance(outer, nodes.reference):
+        outer = outer.parent
+    return outer

@@ -62,6 +62,7 @@ from kamiki.machinery.bundles import TRANSITIONS
 from kamiki.machinery.bundles import inline
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import rule
+from kamiki.machinery.contracts import SCHEMES
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Date
 from kamiki.machinery.contracts import Icon
@@ -379,9 +380,7 @@ class Buttons(Config, abstract=True):
     buttons = Mapping(
         Text(),
         Mapping(
-            url=Url(
-                schemes=("https", "http", "mailto"), paths=True, required=True
-            ),
+            url=Url(schemes=SCHEMES, paths=True, required=True),
             icon=Icon(),
             extras=Text(
                 pattern=ATTRIBUTES,

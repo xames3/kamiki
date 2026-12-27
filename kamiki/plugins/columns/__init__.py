@@ -2,7 +2,7 @@
 Kamiki Columns
 ==============
 
-Author: Akshay Mestry
+Author: Akshay Mestry <xa@mes3.dev>
 Created on: 25 December 2026
 Last updated on: 26 December 2026
 

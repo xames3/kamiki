@@ -7,7 +7,7 @@ Created on: 09 December 2026
 Last updated on: 26 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
-its options as contracts, its docstring lists each option, and each
+its options as contracts, and its docstring lists each option. Each
 public property is a value of its template::
 
     class Github(Directive):
@@ -41,13 +41,13 @@ name gives a new directive with its own group, and its parent stays.
 The attribute `hide_stars` gives the option `:hide-stars:`. A value
 comes from an rST option, unless its contract says otherwise.
 
-Each use of the directive is one instance. `run` checks the options
-and gives one node, which keeps the given options, the arguments and
-the parsed content. When Sphinx writes the page, the machinery makes
-the instance again with each value in this order: the rST option, the
-page metadata, conf.py and the default. It reads the properties and
-renders the template, `github/github.html.jinja`, where each value is
-`kamiki.directive.<name>`::
+Each use of the directive is one instance. `run` checks the options and
+gives one node, which keeps the given options, the arguments and the
+parsed content. When Sphinx writes the page, the machinery makes the
+instance again with each value. The order is the rST option, the page
+metadata, conf.py and the default. The machinery then reads the
+properties and renders the template, `github/github.html.jinja`, where
+each value is `kamiki.directive.<name>`::
 
     <a class="{{ kamiki.directive.bem }}"
        href="{{ kamiki.directive.url }}">
@@ -231,7 +231,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         table cell refuses it.
     :cvar once: Whether it goes only once on a page.
     :cvar allowed_in: Where it must be: `page` for the page itself,
-        `section` for a section, or the directives that can hold it.
+        `section` for a section or the directives that can hold it.
     :cvar allows: The only things that it holds directly: directives,
         or names of docutils such as `figure`.
     """
@@ -399,7 +399,7 @@ def add_directives(app: Sphinx, _config: SphinxConfig) -> None:
 
     :param app: The Sphinx application. Each extension has its
         directives at `config-inited`, so the machinery can find each
-        name that is taken.
+        name that a directive already has.
     :param _config: The Sphinx configuration.
     :raises KamikiError: For a name that docutils, Sphinx, another
         extension or another active directive has, or a rule that isn't
@@ -434,10 +434,10 @@ def check_rules() -> None:
     A rule can name a directive of a plugin that is off, as a site can
     turn off each plugin. The rule then has nothing to refuse.
 
-    :raises KamikiError: For an unknown name, a directive that no
-        active place can hold, a `@disallow` on a class that isn't a
-        Directive, `disallows` on a class with no node or a `@rule` on
-        a directive with its own `run`.
+    :raises KamikiError: For an unknown name, or a directive that no
+        active place can hold. Also for a `@disallow` on a class that
+        isn't a Directive, or `disallows` on a class with no node. Also
+        for a `@rule` on a directive with its own `run`.
     """
     active = templates.registered["directive"]
     known = {*active, *off_directives()}
@@ -543,7 +543,7 @@ def check_names(
     known: set[str],
     place: tuple[str, int] | tuple[()],
 ) -> None:
-    """Check that each name of a rule is known.
+    """Check that a rule has no unknown name.
 
     :param where: The rule, for example `Tabs: allows`.
     :param names: The names of the rule.
@@ -573,11 +573,11 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
     can read a value of the page metadata.
 
     :param app: The Sphinx application.
-    :param doctree: The page, just read.
+    :param doctree: The page that Sphinx just read.
     :raises KamikiError: For the first directive in a place that a rule
-        refuses, with wrong options, with a wrong thing or nothing in
-        it, or for the second use of a directive that goes once on a
-        page.
+        refuses, or with wrong options. Also for a directive with a
+        wrong thing or nothing in it, or the second use of one that
+        goes once on a page.
     """
     seen: set[str] = set()
     for node in doctree.findall(templates.km_directive):
@@ -810,8 +810,9 @@ def place_name(name: str) -> str:
     """Return a name with its article.
 
     :param name: The name of a directive, a node or a place.
-    :return: For example `an accordion`. `page` gives `the page
-        itself`, and `tabs` stays, as it's the plural of a directive.
+    :return: For example `an accordion`. The name `page` gives
+        `the page itself`, and `tabs` stays, as it's the plural of a
+        directive.
     """
     if name == "page":
         return "the page itself"

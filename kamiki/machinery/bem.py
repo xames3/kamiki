@@ -51,7 +51,7 @@ class BEM:
     is `km-byline__reading-time`.
 
     Jinja reads `unsafe_callable`, `alters_data` and `jinja_pass_arg`
-    on each object that a template calls, so these names are class
+    on each object that a template calls. Thus these names are class
     attributes with the values of a plain callable, not elements.
 
     :param block: The block without `km-`, for example `byline`.

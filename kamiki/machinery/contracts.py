@@ -12,11 +12,11 @@ declaration of the value::
     class Reading(Config):
         speed = Number(int, min=100, max=350, default=238)
 
-Each contract is a descriptor. It checks its own declaration when it's
-made, so a wrong declaration stops the build at class creation, with
-the file and the line of the declaration. `check` reads a value from
-Python (conf.py). `parse` reads a value from text (an rST option, the
-page metadata or a `-D`). Both give the value in one immutable form, or
+Each contract is a descriptor. It checks its own declaration when
+Python makes it. A wrong declaration thus stops the build at class
+creation, with its file and its line. `check` reads a value from Python
+(conf.py). `parse` reads a value from text (an rST option, the page
+metadata or a `-D`). Both give the value in one immutable form, or
 raise `TypeError` or `ValueError` with the reason.
 
 A contract reads one type. `|` joins two contracts for a value that
@@ -462,6 +462,8 @@ class Contract:
         :param form: How a value shows in a message: `repr` for Python,
             `str` for text, defaults to `repr`.
         :return: The value in its immutable form.
+        :raises TypeError: For a value of another type.
+        :raises ValueError: For a value that isn't correct.
         """
         raise NotImplementedError
 
@@ -560,7 +562,7 @@ class Switch(Contract):
 
 
 class Number(Contract):
-    """A number, from `min` to `max` when they are given.
+    """A number, from `min` to `max` if the contract has them.
 
     `Number(int)` takes a whole number. `Number()` also takes a number
     with a point::
@@ -656,7 +658,8 @@ class Number(Contract):
         """Return whether a number is in the range.
 
         :param value: The number.
-        :return: Whether it's from `min` to `max`, when they are given.
+        :return: Whether it's from `min` to `max`, if the contract has
+            them.
         """
         return (self.min is None or value >= self.min) and (
             self.max is None or value <= self.max
@@ -1012,7 +1015,7 @@ class Choice(Contract):
 
         kamiki.conf.button.icon_position = "after"
 
-    :param choices: The words, as they must be written.
+    :param choices: The words, as a site writes them.
     :param keywords: The rules of all contracts.
     """
 
@@ -1254,9 +1257,9 @@ class Mapping(Contract):
     def read_fields(
         self, value: AbstractMapping[t.Any, t.Any], form: Form = repr
     ) -> dict[str, t.Any]:
-        """Read each field. A field that isn't set gets its default.
+        """Read each field. A field with no value gets its default.
 
-        A required field must be set when the dict has a field, so an
+        A dict with a field must also have each required field. An
         empty dict is correct and gives each default.
 
         :param value: The dict from the site.
@@ -1264,7 +1267,7 @@ class Mapping(Contract):
             `repr`.
         :return: The value of each field.
         :raises ValueError: For an unknown field, a value that isn't
-            correct or a required field that isn't set.
+            correct or a required field with no value.
         """
         for name in value:
             if name not in self.fields:
@@ -1595,8 +1598,8 @@ class Icon(Contract):
         kamiki.conf.feedback.icon = "fa-solid fa-arrow-right"
         :km-feedback-icon: fa-sharp fa-regular fa-heart fa-beat
 
-    The contract checks only how the icon is written. Whether Font
-    Awesome has the name depends on the kit of the site.
+    The contract checks only the form of the icon. Whether Font Awesome
+    has the name depends on the kit of the site.
     """
 
     def check(self, value: t.Any, form: Form = repr) -> str:

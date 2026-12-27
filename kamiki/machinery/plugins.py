@@ -15,13 +15,13 @@ A plugin is a package of Kamiki classes that names itself in the
 Each installed plugin loads, unless the site turns it off with
 `kamiki.conf.plugins.disabled`. A plugin whose classes declare
 `load = False` starts off, and `kamiki.conf.plugins.enabled` turns it
-on. A disabled plugin from outside Kamiki doesn't import, so a site
-can turn off a plugin that fails at import. Each other plugin imports,
+on. A disabled plugin from outside Kamiki doesn't import, so a site can
+turn off a plugin that fails at import. Each other plugin imports,
 because `load` is on its classes. A disabled built-in plugin imports
 too, so an error for one of its names says that it's off. Only an
 active plugin loads: its classes get their config values, their
-instances and their handlers, and Sphinx gets it as an extension with
-a `setup` that the machinery makes.
+instances and their handlers. Sphinx gets it as an extension with a
+`setup` that the machinery makes.
 
 A class that isn't in a plugin, for example a class in conf.py or in a
 module that conf.py imports, is part of the site. It always loads.
@@ -505,8 +505,8 @@ def start(app: Sphinx, classes: list[type[Config]]) -> None:
     :param app: The Sphinx application.
     :param classes: The classes that load. `read_conf` gives each
         instance its values later, at `config-inited`. The instance of
-        a directive is the instance of the site, so it's made without
-        the parts of a use.
+        a directive is the instance of the site, so it has no parts of
+        a use.
     """
     for cls in classes:
         instance = config.instances[cls.spec.group] = cls.__new__(cls)

@@ -25,7 +25,7 @@ from kamiki.machinery.dates import Dates
 class Updated(Config):
     """The day of the last change of each page.
 
-    :cvar hide: Whether the day is hidden on each page, or on one page
+    :cvar hide: Whether to hide the day on each page, or on one page
         with `:km-updated-hide:`.
     """
 

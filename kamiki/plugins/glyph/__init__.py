@@ -113,7 +113,7 @@ class Glyph(Role):
         the sidebar get the marks too.
 
         :param _app: The Sphinx application.
-        :param doctree: The page, just read.
+        :param doctree: The page that Sphinx just read.
         """
         lines: dict[int, nodes.Element] = {}
         for glyph in doctree.findall(km_glyph):

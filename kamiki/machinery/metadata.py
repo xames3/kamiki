@@ -14,7 +14,7 @@ name of the field::
         url = Url(schemes=("https", "http", "mailto"), metadata=True)
 
 gives `:km-feedback-url:`. When Sphinx reads a page, the machinery
-checks each `km-` field with the contract of its value and keeps the
+checks each `km-` field with the contract of its value. It keeps the
 checked value in `env.metadata`, where `Config.page` reads it.
 """
 
@@ -65,7 +65,8 @@ def read(field: str, text: str) -> t.Any:
     :param field: The field, for example `km-pager-title`.
     :param text: The text of the field.
     :return: The checked value.
-    :raises ValueError: For a value whose `when` isn't met on the site.
+    :raises ValueError: For a value that its contract refuses or that
+        has no effect on the site.
     """
     cls, name = fields[field]
     value = cls.spec.values[name].parse(text)
@@ -95,11 +96,11 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     gives them in one place only.
 
     :param app: The Sphinx application.
-    :param doctree: The page, just read.
-    :raises KamikiError: For a field below the title, a field given
-        two times, an unknown field, a field of a plugin that is off,
-        a value that its contract refuses or a value that has no effect
-        on the site.
+    :param doctree: The page that Sphinx just read.
+    :raises KamikiError: For a field below the title, or a field that
+        the page gives two times. Also for an unknown field, or a field
+        of a plugin that is off. Also for a value that its contract
+        refuses or that has no effect on the site.
     """
     found = app.env.metadata[app.env.docname]
     places: dict[str, tuple[str, int]] = {}

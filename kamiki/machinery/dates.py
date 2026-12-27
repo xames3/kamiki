@@ -4,7 +4,7 @@ Kamiki Dates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The day of the last change of each page. It's the field of the page,
 else the day of its last commit in git, else `SOURCE_DATE_EPOCH`, else
@@ -100,7 +100,7 @@ class Dates(Config):
         :param app: The Sphinx application.
         :param config: The Sphinx configuration.
         :raises KamikiError: For `html_last_updated_fmt` without a day,
-            a month and a year when `dates.format` isn't set.
+            a month and a year when `dates.format` has no value.
         """
         final = self.format or config[FALLBACK] or DATE_FORMAT
         if not self.format and config[FALLBACK]:
@@ -138,7 +138,7 @@ class Dates(Config):
         """Keep the day of the last change of a page.
 
         :param app: The Sphinx application.
-        :param _doctree: The page, just read.
+        :param _doctree: The page that Sphinx just read.
         """
         name = app.env.docname
         found = app.env.metadata[name]
@@ -186,9 +186,9 @@ class Dates(Config):
 def build_day() -> dt.date:
     """Return the day of the build.
 
-    :return: The day of `SOURCE_DATE_EPOCH` in UTC when it's set, as in
-        Sphinx, so a new build gives the same day. Else today. Sphinx
-        stops for a `SOURCE_DATE_EPOCH` that isn't a number.
+    :return: The day of `SOURCE_DATE_EPOCH` in UTC when it has a value,
+        as in Sphinx, so a new build gives the same day. Else today.
+        Sphinx stops for a `SOURCE_DATE_EPOCH` that isn't a number.
     """
     if (epoch := os.environ.get(EPOCH)) is None:
         return dt.datetime.now().astimezone().date()

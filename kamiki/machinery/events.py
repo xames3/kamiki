@@ -4,7 +4,7 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
@@ -125,7 +125,7 @@ def on[F: Callable[..., t.Any]](
 
 
 def place_of(function: t.Any) -> tuple[str, int] | tuple[()]:
-    """Return the file and the first line of a function, if known.
+    """Return the file and the first line of a function, or nothing.
 
     :param function: The function or the method.
     :return: The file and the line, or nothing for an object with no

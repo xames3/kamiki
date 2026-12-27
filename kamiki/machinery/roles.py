@@ -4,7 +4,7 @@ Kamiki Roles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 `Role` is the base of each Kamiki role. A role declares its values as
 contracts, and its docstring lists each option. A use gives them by
@@ -50,9 +50,9 @@ metadata, else conf.py, else the default. The template of the role,
 `kamiki.role.text` and each value as `kamiki.role.<name>`.
 
 The text can have a contract too. The template then reads the checked
-value, and `kamiki.role.plain` is what a link, the search and a page
-with no script show: the text, or the first of its words. A role that
-shows other words gives its own `plain`::
+value. A link, the search and a page with no script show
+`kamiki.role.plain`, which is the text or the first of its words. A
+role that shows other words gives its own `plain`::
 
     class Roll(Role):
         '''The roll role.
@@ -210,7 +210,7 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         The role that Sphinx keeps is the instance of the site. Each
         use is a new instance with the values of the site.
 
-        :param name: The name of the role, as written.
+        :param name: The name of the role, as the page has it.
         :param rawtext: The role with its markup.
         :param text: The text of the role, with its escapes.
         :param lineno: The line of the role.
@@ -293,9 +293,9 @@ class Role(templates.Markup, SphinxRole, abstract=True):
 
         :param text: The text between `<` and `>`, with its escapes.
         :return: The checked value of each name.
-        :raises KamikiError: For no settings, a value without its name,
-            a name without its value, an unknown name or a name given
-            two times.
+        :raises KamikiError: For no settings, a value without its name
+            or a name without its value. Also for an unknown name, or a
+            name that the use gives two times.
         """
         inline, known = self.spec.inline, self.spec.options
         if not (inline or known):

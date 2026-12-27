@@ -4,12 +4,12 @@ Kamiki Permalink
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-The link of each heading. A click on the text of a heading clicks its link.
-With permalink.copy, the click copies the address of the part, shows
-"Copied" above the text at the place of the click and tells a screen reader;
-the page stays where it is. Else the link glides to the part.
+The link of each heading. A click on the text of a heading clicks its link. With
+permalink.copy, the click copies the address of the part. It shows "Copied"
+above the text at the place of the click and tells a screen reader. The page
+stays where it is. Without permalink.copy, the link glides to the part.
 */
 
 (() => {

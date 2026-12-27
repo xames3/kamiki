@@ -4,11 +4,11 @@ Kamiki Roll
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 Each letter of a word rolls into the letter of the next word, one after another
 from the left. A letter is a whole mark, so an accent and an emoji roll in one
-piece, and a script with joined letters rolls as a word.
+piece. A script with joined letters rolls as a word.
 */
 
 (() => {

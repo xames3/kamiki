@@ -1,10 +1,10 @@
 """\
 Kamiki Sweep
-=================
+============
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 Phrases that take the place of each other behind a band of light::
 

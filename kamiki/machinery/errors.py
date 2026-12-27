@@ -4,7 +4,7 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
@@ -51,7 +51,7 @@ def place(file: str, line: int) -> str:
     """Return the place of a value as a Python traceback shows it.
 
     :param file: The file that has the value.
-    :param line: The line of the value, or 0 if it isn't known.
+    :param line: The line of the value, or 0 for an unknown line.
     :return: The place, for example `File "conf.py", line 12`.
     """
     return f'File "{file}"' + (f", line {line}" if line else "")
@@ -71,8 +71,9 @@ def below(file: str, line: int) -> Iterator[tuple[int, str]]:
 
     :param file: The file of the directive.
     :param line: The line of the directive.
-    :return: The number and the text of each line below it, up to the
-        first blank line or a line that isn't indented more.
+    :return: The number and the text of each line below it, up to a
+        blank line or a line with no more indentation than the
+        directive.
     """
     head = linecache.getline(file, line)
     indent = len(head) - len(head.lstrip())
@@ -91,7 +92,7 @@ def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
     :param line: The line of the directive.
     :param name: The option, for example `width`.
     :param last: Whether to find the last line of the option, for an
-        option that is given twice, defaults to `False`.
+        option that the use gives twice, defaults to `False`.
     :return: The line of the option, else `line`.
     """
     found = line
@@ -112,10 +113,10 @@ def listed(
     of the others, for example `a, b, c, d and 6 more`.
 
     :param names: The names, in the order of the list.
-    :param form: How each name is written: `repr` for conf.py, `str`
-        for rST and `option` for the options of a directive, defaults
-        to `repr`.
-    :param got: The name that was given, defaults to `None`. A long
+    :param form: The form of each name: `repr` for conf.py, `str` for
+        rST and `option` for the options of a directive, defaults to
+        `repr`.
+    :param got: The name that the site gave, defaults to `None`. A long
         list then shows the names that are closest to it.
     :return: The names on one line.
     """
@@ -138,7 +139,7 @@ def either(names: list[t.Any], form: Form = repr) -> str:
 
     :param names: The names that are correct, in the order of the
         list.
-    :param form: How each name is written, as in `listed`, defaults to
+    :param form: The form of each name, as in `listed`, defaults to
         `repr`.
     :return: For example `either 'a', 'b' or 'c'`, or `'a'` alone.
     """
@@ -151,8 +152,8 @@ def one_of(names: Iterable[str], got: object, form: Form = repr) -> str:
 
     :param names: The values that are correct, in the order of the
         list.
-    :param got: The value that was given.
-    :param form: How each value is written, as in `listed`, defaults to
+    :param got: The value that the site gave.
+    :param form: The form of each value, as in `listed`, defaults to
         `repr`.
     :return: The message, as `unknown` gives it, with the values in
         their order, for example
@@ -162,7 +163,12 @@ def one_of(names: Iterable[str], got: object, form: Form = repr) -> str:
 
 
 def inactive(what: str, plugin: str) -> str:
-    """Return the message for a part of a plugin that is off."""
+    """Return the message for a part of a plugin that is off.
+
+    :param what: The kind of the part, for example `a directive`.
+    :param plugin: The name of the plugin.
+    :return: The message, with the name of the plugin.
+    """
     return (
         f"expected {what} of an active plugin, got one of plugin {plugin!r}"
         " instead, which is off"
@@ -187,17 +193,17 @@ def unknown(
 
     :param kind: What the container takes, for example
         `a valid value`.
-    :param got: The name that was given.
+    :param got: The name that the site gave.
     :param names: The names of the container.
-    :param form: How each name is written, as in `listed`, defaults to
+    :param form: The form of each name, as in `listed`, defaults to
         `repr`.
     :param fix: What follows the message, also after a near name,
         defaults to `None`. `None` lists the names of one container
         when no name is near.
     :param cutoff: How near a name must be for a suggestion, as in
         `suggestion`, defaults to `CUTOFF`.
-    :param sort: Whether the names are sorted, defaults to `True`. A
-        list of choices keeps the order of its declaration.
+    :param sort: Whether to sort the names, defaults to `True`. A list
+        of choices keeps the order of its declaration.
     :return: For example `expected a valid value, got algn instead`,
         and after it the closest name, for example
         `; did you mean align?`.
@@ -219,9 +225,9 @@ def suggestion(
 ) -> str:
     """Return the closest name as a question, or nothing.
 
-    :param got: The name that was given.
+    :param got: The name that the site gave.
     :param names: The names that are correct.
-    :param form: How the name is written, as in `listed`, defaults to
+    :param form: The form of the name, as in `listed`, defaults to
         `repr`.
     :param cutoff: How near a name must be, from 0 to 1, as `difflib`
         measures it, defaults to `CUTOFF`.
@@ -238,10 +244,10 @@ class KamikiError(SphinxError):
     """A value from a site is wrong, so the build stops.
 
     :param message: What is wrong and what is correct.
-    :param file: The file that has the wrong value, if known, defaults
-        to `""`.
-    :param line: The line of the wrong value in `file`, if known,
-        defaults to `0`.
+    :param file: The file that has the wrong value, if there is one,
+        defaults to `""`.
+    :param line: The line of the wrong value in `file`, or 0 for an
+        unknown line, defaults to `0`.
     """
 
     __module__ = "kamiki"

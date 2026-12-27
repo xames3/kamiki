@@ -9,37 +9,37 @@ Last updated on: 26 December 2026
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
 nav, sidebar, colour modes, strip, table and code. The core also has the
-entrance: at a load the title comes in part by part, then the blocks in view,
-and each block below comes in when it comes into view, but not before the block
+entrance. At a load, the title comes in part by part, then the blocks in view.
+Each block below comes in when it comes into view, but not before the block
 above it. After a quick scroll it waits only a short time for the blocks that
 the reader passed. Until then its entrance waits paused, so no animation runs
 while the page is still. Near the end of the page the entrance gets quicker and
-the blocks start earlier, so a reader at the bottom doesn't wait for the last
+the blocks start earlier. Thus a reader at the bottom doesn't wait for the last
 blocks. The first page of a visit waits for the text fonts for a short time, but
 not for the icons. An image that still loads holds its block and the blocks
-below it for a short time, so the page comes in from top to bottom. In the
-pager, the head comes in first, then each card in the strip from left to right;
-a card outside the strip shows at once. A card is cut at the strip before its
-blur, so the cut goes soft with the card. The entrance looks into each Fold of a
-plugin, so the title and the blocks of folded content come in one by one. When a
-Fold opens, each block that waits in the window shows at once, so the text that
-the fold uncovers is sharp. A glide finishes the entrance first, so the browser
-keeps its frames for the glide. A link to a part of the page glides there, puts
-the part below the fade of the header and gives it the focus. When a link opens
-another page of the site, the page leaves with a view transition: each part in
-view goes out of focus in turn, from the bottom to the top, then an open
-dropdown or the sidebar closes. After a click on the logo, the parts only fade.
-After a click on a pager card, the parts leave from the top and the card goes
-last. The core also changes the words of a motion role in turn, while they're in
-view. The core helpers are shared on window.Kamiki, so a plugin reads them in
-its own script::
+below it for a short time. Thus the page comes in from top to bottom. In the
+pager, the head comes in first, then each card in the strip from left to right.
+A card outside the strip shows at once. The script cuts a card at the strip
+before its blur, so the cut goes soft with the card. The entrance looks into
+each Fold of a plugin, so the title and the blocks of folded content come in one
+by one. When a Fold opens, each block that waits in the window shows at once, so
+the text that the fold uncovers is sharp. A glide finishes the entrance first,
+so the browser keeps its frames for the glide. A link to a part of the page
+glides there, puts the part below the fade of the header and gives it the focus.
+When a link opens another page of the site, the page leaves with a view
+transition. Each part in view goes out of focus in turn, from the bottom to the
+top. Then an open dropdown or the sidebar closes. After a click on the logo, the
+parts only fade. After a click on a pager card, the parts leave from the top and
+the card goes last. The core also changes the words of a motion role in turn,
+while they're in view. The core shares its helpers on window.Kamiki, so a plugin
+reads them in its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
 
-A plugin reads its translated text with say, copies text with copyText and
-shows a short note above a control with flashTooltip, which also tells a
-screen reader::
+A plugin reads its translated text with say and copies text with copyText. It
+shows a short note above a control with flashTooltip, which also tells a screen
+reader::
 
     copyText(url).then((copied) => flashTooltip(
         link, say(copied ? 'permalink.copied' : 'permalink.failed'),
@@ -55,8 +55,8 @@ also waits for the entrance of the part::
 
     onVisible([field], () => count(duration), { rootMargin: '0px' });
 
-A plugin whose motion is in its CSS uses markVisible, which gives each part of
-a block the class km-sharpie--visible when the part comes into view::
+A plugin whose motion is in its CSS uses markVisible. This gives each part of a
+block the class km-sharpie--visible when the part comes into view::
 
     markVisible('km-sharpie');
 

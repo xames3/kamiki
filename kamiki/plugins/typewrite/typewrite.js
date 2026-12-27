@@ -4,10 +4,10 @@ Kamiki Typewrite
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-The keys of a person: an uneven rhythm, a wait after a space and a wrong letter
-now and then that is put right.
+The keys of a person: an uneven rhythm, a wait after a space and, now and then,
+a wrong letter with its correction.
 */
 
 (() => {

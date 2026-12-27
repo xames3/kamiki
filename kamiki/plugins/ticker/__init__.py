@@ -1,10 +1,10 @@
 """\
 Kamiki Ticker
-==================
+=============
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 A number that counts up from zero when it comes into view. The settings
 come after the number::
@@ -34,8 +34,8 @@ class Ticker(Role):
 
     Options::
 
-        - `format`: How the number is written: `full`, or `short` with
-          k, m or b.
+        - `format`: The form of the number: `full`, or `short` with k,
+          m or b.
         - `duration`: How long the count takes, from 0.1s to 5s.
         - `class`: More classes for the number.
     """

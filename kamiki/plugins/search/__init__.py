@@ -4,7 +4,7 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The search box in the header and in the sidebar, Cmd/Ctrl+K and the
 search page. The box sends its words to the search page, where the
@@ -58,7 +58,7 @@ class Search(Config):
         """Write the search page with the template of this plugin.
 
         :param _app: The Sphinx application.
-        :param pagename: The page that is written.
+        :param pagename: The page that Sphinx writes.
         :param _templatename: The template that Sphinx picked.
         :param _context: The values of the page.
         :param _doctree: The page, or nothing for the search page.

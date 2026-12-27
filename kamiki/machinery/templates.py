@@ -20,10 +20,9 @@ A template whose name ends in `.jinja` escapes each value. The
 templates of Sphinx keep their own rules.
 
 Each template reads the values of Kamiki through one object, `kamiki`.
-`kamiki.<group>.<name>` is the value of the page, else the value of
-the site, else the default, and each public property of a Config
-class is a value too. `kamiki.<group>.bem` gives the names of its CSS
-classes::
+`kamiki.<group>.<name>` is the value of the page, else the value of the
+site, else the default. Each public property of a Config class is a
+value too. `kamiki.<group>.bem` gives the names of its CSS classes::
 
     {{ kamiki.pager.align }}
     {{ kamiki.reading.minutes }}
@@ -40,7 +39,7 @@ of the preview plugin with `_templates/preview/head.html.jinja`.
 
 docutils changes each class name in rST into the form of an id, so
 `km-heading__above` becomes `km-heading-above`. The machinery keeps
-each Kamiki BEM name as it's written, in each `:class:` option, in
+each Kamiki BEM name as the page has it, in each `:class:` option, in
 `.. rst-class::` and in `.. role::`::
 
     .. container:: km-text--lead
@@ -50,8 +49,8 @@ All other names keep the form of docutils.
 docutils writes a mistake in rST as a message in the page and
 continues. The machinery stops the build at the first error.
 
-A plugin gives its script text in the class attribute `strings`, each
-text marked with `N_` for the catalogue. The machinery translates it
+A plugin gives its script text in the class attribute `strings`, with
+`N_` around each text for the catalogue. The machinery translates it
 when the build starts, and the script reads it with `Kamiki.say`::
 
     class Permalink(Config):
@@ -59,9 +58,9 @@ when the build starts, and the script reads it with `Kamiki.say`::
 
     say("permalink.copied")
 
-A text in a template is translated with `_` and `ngettext`. A text
-with keywords is formatted, and each value is escaped in a `.jinja`
-template. `ngettext` always gives `num`::
+A template translates a text with `_` and `ngettext`. Kamiki formats a
+text with keywords, and a `.jinja` template escapes each value.
+`ngettext` always gives `num`::
 
     {{ _("Content licensed under %(km_license)s.",
          km_license=km_license) }}
@@ -225,8 +224,8 @@ def classes(argument: str) -> list[str]:
     """Read the class names of rST, and keep each Kamiki BEM name.
 
     :param argument: The names, between spaces.
-    :return: Each Kamiki BEM name as it's written, and each other name
-        in the form of docutils.
+    :return: Each Kamiki BEM name as the page has it, and each other
+        name in the form of docutils.
     :raises ValueError: For no names, as in docutils.
     """
     made = DOCUTILS_CLASSES(argument)
@@ -272,8 +271,9 @@ def keep_bem(_app: Sphinx, _config: SphinxConfig) -> None:
     """Give each rST class option the function `classes`.
 
     The machinery changes the function of docutils, which the
-    directives of later imports and `.. rst-class::` read, and the
-    function in the options of each directive and role that is loaded.
+    directives of later imports and `.. rst-class::` read. It also
+    changes the function in the options of each loaded directive and
+    role.
 
     :param _app: The Sphinx application.
     :param _config: The Sphinx configuration.
@@ -376,7 +376,7 @@ class Namespace:
     def __init__(
         self, pagename: str, doctree: nodes.document | None, **uses: Values
     ) -> None:
-        """Keep the page, and the values of a use if given."""
+        """Keep the page, and the values of a use if there are any."""
         vars(self).update(uses, _pagename=pagename, _doctree=doctree)
 
     def __getattr__(self, name: str) -> Values:
@@ -548,10 +548,10 @@ def translate(_app: Sphinx) -> None:
 
 
 def formatted(context: Context, text: str, values: dict[str, t.Any]) -> str:
-    """Return a translated text, formatted when it has values.
+    """Return a translated text with its values, if it has any.
 
-    :param context: The context of the template. In a `.jinja`
-        template, each value is escaped.
+    :param context: The context of the template. A `.jinja` template
+        escapes each value.
     :param text: The translated text.
     :param values: The keywords of the call.
     :return: The text with the values, or the text as it is when there
@@ -690,9 +690,9 @@ class Markup(Config, abstract=True):
 
     It gives a directive or a role its name, its options, its BEM block
     and its template, and it checks its docstring. The node of each use
-    keeps the name, the given values and the parts of the use, so
-    Sphinx can keep a class of conf.py in its cache. When Sphinx
-    writes the page, the template renders the node.
+    keeps the name, the given values and the parts of the use. Thus
+    Sphinx can keep a class of conf.py in its cache. When Sphinx writes
+    the page, the template renders the node.
 
     :cvar template: The template, when it isn't the template of the
         parent or of the convention.
@@ -891,7 +891,7 @@ def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
     :param owner: What already has the name, or nothing.
     :param renders: Whether its template renders it, which is true for
         the `run` of the base.
-    :raises KamikiError: For a name that is taken.
+    :raises KamikiError: For a name that already has an owner.
     """
     name, kind = cls.spec.name, cls.spec.kind
     if other := registered[kind].get(name):
@@ -1086,7 +1086,7 @@ def stop_late(_app: Sphinx, doctree: nodes.document) -> None:
     """Stop the build for an error from a transform after 700.
 
     :param _app: The Sphinx application.
-    :param doctree: The page, just read.
+    :param doctree: The page that Sphinx just read.
     """
     stop_on_errors(doctree)
 
@@ -1305,7 +1305,7 @@ def not_options(source: str, line: int) -> tuple[str, int] | None:
 
     :param source: The file of the directive.
     :param line: The line of the directive.
-    :return: The text and the line, or `None` when it isn't found.
+    :return: The text and the line, or `None` when there is none.
     """
     indent = None
     for number, text in below(source, line):

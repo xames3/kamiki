@@ -4,16 +4,17 @@ Kamiki Transitions
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 23 December 2026
+Last updated on: 26 December 2026
 
 The script of the theme for page transitions, in the head of each page of a site
 with kamiki.conf.motion.leave on. It runs before the head script of the theme.
 While the old page leaves, it holds the new page with data-km-handing, so the
-entrance of the new page waits; it lets the page go when the old content has
+entrance of the new page waits. It lets the page go when the old content has
 left, or after 4.5 s. It gives each part that the old page named its delay and
 its blur, so the parts leave one by one. It cuts a part at the edge of its strip
-before the blur, so the cut goes soft with the part, and at the window after it.
-A page that the reader opens from the history shows at once, with no transition.
+before the blur, so the cut goes soft with the part. It cuts the part at the
+window after the blur. A page that the reader opens from the history shows at
+once, with no transition.
 */
 
 (() => {

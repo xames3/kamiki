@@ -4,13 +4,13 @@ Kamiki Reading
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The reading time of each page. The machinery counts the words of each
 page one time, when Sphinx reads it. Only the words of paragraphs
-count: code blocks, tables, the lists of a toctree and the contents
-box don't. The words divided by `reading.speed`, rounded up, give the
-minutes::
+count: code blocks, tables, the lists of a toctree and the contents box
+don't. Kamiki divides the words by `reading.speed` and rounds the
+minutes up::
 
     kamiki.conf.reading.speed = 200
 
@@ -58,7 +58,7 @@ class Reading(Config):
         """Keep the words of the paragraphs of a page.
 
         :param app: The Sphinx application.
-        :param doctree: The page, just read.
+        :param doctree: The page that Sphinx just read.
         """
         app.env.metadata[app.env.docname][WORDS] = words(doctree)
 

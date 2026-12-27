@@ -98,7 +98,7 @@ class Card(t.NamedTuple):
     :param title: The title of the page, as text.
     :param section: The section of the page, as HTML, or nothing.
     :param updated: The day of the last change, for a reader, or
-        nothing when the day is hidden.
+        nothing when the page shows no day.
     :param iso: The day as `2026-03-02`, or nothing.
     """
 
@@ -146,7 +146,7 @@ class Pager(Config):
         """Check that each named page exists.
 
         :param app: The Sphinx application.
-        :param env: The build environment, with all pages read.
+        :param env: The build environment, after Sphinx read all pages.
         :raises KamikiError: For a page in `skip` or `:km-pager-pages:`
             that the site doesn't have.
         """
@@ -182,10 +182,10 @@ class Pager(Config):
         """Return the cards of the page, in the order of the toctrees.
 
         A page with `:km-pager-pages:` shows those pages. Else it shows
-        `before` pages before it and `after` pages after it, and at an
-        end of the site the strip fills from the other side. The root
-        page and the skipped pages are never cards. A site of one page
-        and a page in no toctree show no cards.
+        `before` pages before it and `after` pages after it. At an end
+        of the site, the strip fills from the other side. The root page
+        and the skipped pages are never cards. A site of one page and a
+        page in no toctree show no cards.
         """
         if self.kind != "cards":
             return ()

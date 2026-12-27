@@ -96,8 +96,7 @@ class Color(Text):
 class Paint(Color):
     """A colour, or the name of a colour that the site has.
 
-    The value stays as it's written. `Colors.draw` finds the colour of
-    a name.
+    The value of a name stays the name. `Colors.draw` finds its colour.
     """
 
     def check(self, value: t.Any, form: Form = repr) -> str:

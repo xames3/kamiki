@@ -4,14 +4,14 @@ Kamiki Prefetch
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 20 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-The page that a reader is about to open is fetched while the reader reaches
-for its link: a pointer that rests on it, focus or a finger on it. When the
-page is calm, the next and the previous pages are fetched too, so each of
-them opens at once. A browser with speculation rules gets a rule for each
-page, other browsers a prefetch link. Nothing is fetched when the reader
-saves data or has a 2G connection.
+The script fetches the page that a reader is about to open, while the reader
+reaches for its link. A pointer that rests on the link, focus or a finger on it
+starts the fetch. When the page is calm, the script also fetches the next and
+the previous pages, so each of them opens at once. A browser with speculation
+rules gets a rule for each page, other browsers a prefetch link. The script
+fetches nothing when the reader saves data or has a 2G connection.
 */
 
 (() => {

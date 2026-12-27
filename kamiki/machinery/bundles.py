@@ -25,9 +25,9 @@ which the theme sets on `<html>`::
     }
 
 The CSS of the theme styles no block of a plugin. `font.css` and
-`code.css` of the theme are their own files, minified and linked before
-`kamiki.css`. A site replaces one with a file of the same name in
-`html_static_path`.
+`code.css` of the theme are their own files. Kamiki minifies them and
+links them before `kamiki.css`. A site replaces one with a file of the
+same name in `html_static_path`.
 
 A file `head.js` goes in the head of each page, in the sequence that
 `order` gives::
@@ -36,13 +36,13 @@ A file `head.js` goes in the head of each page, in the sequence that
         order = {"head": 20}
 
 Templates read the head scripts as `kamiki.head`. A template next to
-the module with the name of a place goes in that place of each page:
-`head.html.jinja` in the head, `shell.html.jinja` at the top of the
-page before the header, `header.html.jinja` at the end of the header,
-`sidebar.html.jinja` below the title of the sidebar,
-`eyebrow.html.jinja` in the line above the title of a page,
-`after.html.jinja` after the content of a page and `footer.html.jinja`
-in the lines of the footer. Templates read them as
+the module with the name of a place goes in that place of each page.
+`head.html.jinja` goes in the head, and `shell.html.jinja` at the top
+of the page before the header. `header.html.jinja` goes at the end of
+the header, and `sidebar.html.jinja` below the title of the sidebar.
+`eyebrow.html.jinja` goes in the line above the title of a page.
+`after.html.jinja` goes after the content of a page, and
+`footer.html.jinja` in the lines of the footer. Templates read them as
 `kamiki.parts.<place>`, for example `kamiki.parts.after`. A part
 `fold.html.jinja` wraps the content of each page, which it reads as
 `km_body`; only one plugin can have it. A plugin that is off adds no
@@ -145,14 +145,14 @@ def collect() -> None:
     """Find the CSS, the JS and the parts of each active plugin.
 
     The loader calls it after the plugins load. It reads each head
-    script one time, so `kamiki.head` is ready for each page, and it
+    script one time, so `kamiki.head` is ready for each page. It also
     lists each part by its place, for example `header.html.jinja` in
     `kamiki.parts.header`.
 
-    :raises KamikiError: For an `order` and a file that don't agree,
-        two plugins with one `order` in a place, a head script that
-        closes its element or two plugins with a part of a place for
-        one plugin.
+    :raises KamikiError: For an `order` and a file that don't agree, or
+        two plugins with one `order` in a place. Also for a head script
+        that closes its element, or two plugins with a part of a place
+        for one plugin.
     """
     parts.clear()
     for suffix in SUFFIXES:
@@ -324,10 +324,10 @@ def link(app: Sphinx) -> None:
 def join(app: Sphinx, _builder: Builder) -> None:
     """Write the sheets, `kamiki.css` and `kamiki.js` into `_static`.
 
-    Sphinx copies the static files after this event and makes the
-    `?v=` checksum of each page from the file in `_static`, so the
-    checksum is of the bytes that a browser gets. A file of the same
-    name in `html_static_path` replaces the file of Kamiki.
+    Sphinx copies the static files after this event and makes the `?v=`
+    checksum of each page from the file in `_static`. Thus the checksum
+    is of the bytes that a browser gets. A file of the same name in
+    `html_static_path` replaces the file of Kamiki.
 
     :param app: The Sphinx application.
     :param _builder: The builder.
@@ -415,7 +415,7 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
 
 
 def minified(text: str, name: str) -> str:
-    """Return the CSS minified for the browsers of Kamiki.
+    """Minify the CSS for the browsers of Kamiki.
 
     :param text: The CSS.
     :param name: The name of its file in `_static`, for the messages.

@@ -32,11 +32,11 @@ registers the node with Sphinx, so the title of a page can have it::
         def visit_km_glyph(self, node):
             self.body.append(self.starttag(node, "span", ""))
 
-When the builder starts, the machinery makes one translator from the
-parts of the site, then the parts of the active plugins by plugin name,
-then the parts of the theme, then the translator of the builder. A
-subclass of a part takes the place of its parent. With the translator
-of Sphinx, this gives the class `KamikiHTML5Translator`.
+When the builder starts, the machinery makes one translator. It joins
+the parts of the site, then the parts of the active plugins by plugin
+name. Then come the parts of the theme and the translator of the
+builder. A subclass of a part takes the place of its parent. With the
+translator of Sphinx, this gives the class `KamikiHTML5Translator`.
 """
 
 import typing as t
@@ -118,7 +118,7 @@ class Translator(base):
         parts[cls] = read(cls, origin())
 
     def km_icon(self, icon: str, name: str) -> str:
-        """Return the markup of an icon, hidden from screen readers.
+        """Return the markup of an icon that screen readers skip.
 
         A part adds it to the body, as the plugin `lists` does::
 
@@ -375,7 +375,7 @@ def once(
 
 
 def node_classes() -> dict[str, type[t.Any]]:
-    """Return each node class that is imported, by its name.
+    """Return each imported node class by its name.
 
     :return: The classes, for example `literal_block`.
     """

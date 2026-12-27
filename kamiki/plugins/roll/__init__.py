@@ -1,10 +1,10 @@
 """\
 Kamiki Roll
-================
+===========
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 Words that take the place of each other. Each letter of the old word
 folds away and the letter of the new one stands up, one after another

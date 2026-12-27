@@ -75,7 +75,7 @@ class Email(Role):
         """Give the title of the page to each email with no subject.
 
         :param _app: The Sphinx application.
-        :param doctree: The page, just read.
+        :param doctree: The page that Sphinx just read.
         """
         title = doctree.next_node(nodes.title)
         for link in doctree.findall(nodes.reference):

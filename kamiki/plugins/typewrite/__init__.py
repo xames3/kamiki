@@ -1,12 +1,12 @@
 """\
 Kamiki Typewrite
-=====================
+================
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-Words that are typed and deleted one after another, as a person types::
+Words that type and delete themselves in turn, as a person types::
 
     I teach :typewrite:`Programming|Cloud Computing|Data Analysis`.
     I teach :typewrite:`Python|Sphinx <key: 100ms; rest: 2s>`.
@@ -29,7 +29,7 @@ class Typewrite(Role):
     Options::
 
         - `interval`: How long a typed word stays, from 2s to 15s.
-        - `rest`: The wait after a word is deleted, from 0.2s to 5s.
+        - `rest`: The wait before the next word, from 0.2s to 5s.
         - `key`: The time to type one letter, from 0.02s to 0.5s.
         - `delete`: The time to delete one letter, from 0.02s to 0.5s.
         - `class`: More classes for the words.

@@ -6,13 +6,13 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
 Last updated on: 26 December 2026
 
-The page of each document. The eyebrow above the title is one line
-with the section of the page and the parts of
-`kamiki.parts.eyebrow`: those before the section, the one that joins
-it and those after it. A dot goes between two items, and an empty part
-adds nothing. A part of `kamiki.parts.fold` writes the content, which
-it reads as `km_body`. The parts of `kamiki.parts.after`, for example
-the feedback box, come after the content, then the pager.
+The page of each document. The eyebrow above the title is one line with
+the section of the page and the parts of `kamiki.parts.eyebrow`. A part
+can join the section, and the others come before it or after it. A dot
+goes between two items, and an empty part adds nothing. A part of
+`kamiki.parts.fold` writes the content, which it reads as `km_body`.
+The parts of `kamiki.parts.after`, for example the feedback box, come
+after the content, then the pager.
 #}
 {%- extends "layout.html" %}
 {%- block body %}

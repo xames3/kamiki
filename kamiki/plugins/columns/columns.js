@@ -2,9 +2,9 @@
 Kamiki Columns
 ==============
 
-Author: Akshay Mestry
+Author: Akshay Mestry <xa@mes3.dev>
 Created on: 25 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
 Columns with code. When the code of a column is wider than the column, a row
 holds fewer columns, so each line of the code stays in view. Columns with a span

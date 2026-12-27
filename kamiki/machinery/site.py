@@ -247,7 +247,7 @@ class Motion(Config):
 
     @rule(*_parts, "speed", "reduce")
     def ignored(self) -> str | None:
-        """Refuse a part or `speed` that is set with `reduce`."""
+        """Refuse a part or `speed` together with `reduce`."""
         if not self.reduce:
             return None
         for name in (*self._parts, "speed"):
@@ -462,7 +462,7 @@ class Tree(Config, abstract=True):
         them writes each page again.
 
         :param app: The Sphinx application.
-        :param env: The build environment, with all pages read.
+        :param env: The build environment, after Sphinx read all pages.
         :return: Each page when the toctrees changed since the last
             build, else nothing.
         """
@@ -542,7 +542,8 @@ class Sidebar(Buttons, Tree):
     """The panel with the nav of the site and the sidebar buttons.
 
     It's a column at the side of the page from 768 px when the page has
-    no top nav or no JavaScript, else a drawer behind the menu button.
+    no top nav or no JavaScript. Else it's a drawer behind the menu
+    button.
 
     A site removes it from some pages with `html_sidebars`::
 
@@ -586,11 +587,11 @@ class Tagline(Config, within=Nav):
         """Keep the line of a page for the dropdowns of each page.
 
         It's `:km-nav-tagline-text:`, else the lead, else
-        `:km-page-description:`, on one line and cut to 90 characters.
+        `:km-page-description:`, on one line of 90 characters at most.
         A page with `hide` has no line.
 
         :param app: The Sphinx application.
-        :param doctree: The page, just read.
+        :param doctree: The page that Sphinx just read.
         """
         name = app.env.docname
         page = self.page(name)
@@ -633,8 +634,8 @@ class Page(Config):
         It's the description of `.. meta::`, else
         `:km-page-description:`, else `:km-nav-tagline-text:`, else the
         lead of the page, else the description of conf.py, else
-        nothing. A lead over 300 characters is cut at a space to at
-        most 300 characters, with `...`. A short one stays as it is.
+        nothing. Kamiki cuts a lead over 300 characters at a space, to
+        at most 300 characters with `...`. A short one stays as it is.
         """
         doctree = self.doctree
         if doctree is None:
@@ -668,8 +669,8 @@ class Page(Config):
         """Keep a page that isn't for search engines out of search.
 
         :param app: The Sphinx application.
-        :param _doctree: The page, just read. Its robots come from
-            `:km-page-robots:` or from `.. meta::`.
+        :param _doctree: The page that Sphinx just read. Its robots
+            come from `:km-page-robots:` or from `.. meta::`.
         """
         if self.hidden(name := app.env.docname):
             app.env.metadata[name]["nosearch"] = ""
@@ -717,8 +718,8 @@ def clipped(text: str, limit: int) -> str:
 
     :param text: The text, on one line.
     :param limit: The largest number of characters, with `...`.
-    :return: The text, cut at the last space that fits, or in the first
-        word when that word is too long.
+    :return: The text. A long text ends at the last space that fits, or
+        in the first word when that word is too long.
     """
     if len(text) <= limit:
         return text

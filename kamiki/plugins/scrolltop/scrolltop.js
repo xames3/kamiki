@@ -4,11 +4,11 @@ Kamiki Scroll to Top
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-The button that leads back to the top. It shows when the reader scrolls up
-more than 200 px down the page, or at the end of the page, and it glides to
-the top. The ring follows the place of the reader.
+The button that leads back to the top. It shows when the reader scrolls up more
+than 200 px down the page, or at the end of the page. A click glides to the top.
+The ring follows the place of the reader.
 */
 
 (() => {

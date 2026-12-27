@@ -4,7 +4,7 @@ Kamiki Credit
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The line "Styled and extended with Kamiki." in the footer, with a link
 to the docs of Kamiki. It's off until a site turns it on::
@@ -28,7 +28,7 @@ URL: t.Final[str] = "https://xa.mes3.dev/docs/kamiki/"
 class Credit(Config):
     """The credit line in the footer of each page.
 
-    :cvar hide: Whether the line is hidden on each page, or on one page
+    :cvar hide: Whether to hide the line on each page, or on one page
         with `:km-credit-hide:`.
     """
 

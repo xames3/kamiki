@@ -8,10 +8,10 @@ Last updated on: 26 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
-gate, reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo,
-sidebar, anchors, text, tones, links, images, contents, lists, quotes, eyebrow,
-strip, pager, footer, reveal and page to page. A site and a plugin read the
-tokens in their own CSS::
+gate, reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo
+and sidebar. Then come anchors, text, tones, links, images, contents, lists,
+quotes, eyebrow, strip, pager, footer, reveal and page to page. A site and a
+plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -844,7 +844,8 @@ that a script focuses, for example the target of a link, shows no ring.
 Tooltip. A short note above a control, for example "Copied" after a copy. A
 script shows it with Kamiki.flashTooltip(element, message) for
 --km-tooltip-hold. It stands above the middle of the control, else at
---km-tooltip-top and --km-tooltip-x, which the script of a plugin sets.
+--km-tooltip-top and --km-tooltip-x, which a plugin sets in its CSS or its
+script.
 */
 .km-tooltip {
     position: relative;
@@ -1922,7 +1923,7 @@ target of the page.
 
 /*
 Anchors. A link to a part of the page puts the part below the fade of the
-header, also on a load with its address and with no script.
+header. A load with its address does the same, also with no script.
 */
 .km-page :where([id]) {
     scroll-margin-top: var(--km-layout-header-fade);
@@ -2094,9 +2095,9 @@ selector ends in its tag or class, so a browser finds the rule quickly.
 }
 
 /*
-Links. A link of the text or of the footer has a thin line below it, and a full
-line covers it from left to right on hover and with the focus. A link with code
-has the line of the code.
+Links. A link of the text or of the footer has a thin line below it. A full line
+covers it from left to right on hover and with the focus. A link with code has
+the line of the code.
 */
 .km-footer__text a,
 :where(
@@ -2319,9 +2320,10 @@ table of contents and of a toctree have none.
 }
 
 /*
-Eyebrow. It's one line above the title of a page: the section and the parts of
-the plugins, for example the day of the last change and the trail. The first
-item keeps its full text. On a phone the trail takes the place of the section.
+Eyebrow. It's one line above the title of a page. It has the section and the
+parts of the plugins, for example the day of the last change and the trail. The
+first item keeps its full text. On a phone the trail takes the place of the
+section.
 */
 .km-page__eyebrow {
     display: flex;
@@ -2456,10 +2458,10 @@ click, and the script cuts each card at the strip.
 Pager. It leads from a page to other pages: a strip of cards, or the previous
 and the next arrows. Both kinds take one height, so the end of each page of a
 site looks the same. The title row is as tall as the full text of the title
-(1.2109375, the ascent and the descent of Inter), and the strip arrows are as
-tall as the row. A card has a cover, the eyebrow of its page and its title on
-at most two lines. It has twice the blur of the other blocks when it comes in
-and, after a click on a card, when it leaves, so its edges stay soft.
+(1.2109375, the ascent and the descent of Inter). The strip arrows are as tall
+as the row. A card has a cover, the eyebrow of its page and its title on at most
+two lines. It has twice the blur of the other blocks when it comes in, and when
+it leaves after a click on a card. Thus its edges stay soft.
 */
 .km-pager {
     --km-pager-title: var(--km-font-size-up-4);
@@ -2696,10 +2698,10 @@ colour moves on its own.
 }
 
 /*
-Reveal. A new colour mode spreads from the mode switch: the old page stays on
-top and a hole with a soft edge grows in it (the script sets its size and its
-place), so the new page shows through. With reduced motion the colours fade
-instead.
+Reveal. A new colour mode spreads from the mode switch. The old page stays on
+top, and a hole with a soft edge grows in it, so the new page shows through. The
+script sets the size and the place of the hole. With reduced motion the colours
+fade instead.
 
 WebKit leaves a backdrop-filter out of the pictures of the two pages. There an
 empty layer (km-header-blur) blurs the pages below the header, and the content
@@ -2818,11 +2820,11 @@ goes past the box of the header, so the padding makes room for it.
 Page to page. The old page stays on screen until its content has gone out of
 focus, then the new page plays its own entrance. The header doesn't move: its
 fade with the blur and its content are two layers above the parts. The script
-names each part in view and gives it its delay, so the parts leave one by one,
-from the bottom to the top (km-document--rising), with no blur after a click on
-the logo (km-document--homing). Then an open dropdown or the sidebar closes,
-after --km-leave-end. A part stays below what covers it: the fade of a fold
-(km-cover) and the backdrop of the sidebar are layers above it, and the
+names each part in view and gives it its delay. The parts leave one by one, from
+the bottom to the top (km-document--rising). After a click on the logo, they
+leave with no blur (km-document--homing). Then an open dropdown or the sidebar
+closes, after --km-leave-end. A part stays below what covers it. The fade of a
+fold (km-cover) and the backdrop of the sidebar are layers above it, and the
 backdrop blurs the pages itself. After a click on a pager card, the parts leave
 from the top and the card goes last. A new colour mode (km-document--revealing)
 keeps its own circle.

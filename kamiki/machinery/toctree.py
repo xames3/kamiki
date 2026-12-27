@@ -4,9 +4,9 @@ Kamiki Toctree
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 25 December 2026
+Last updated on: 26 December 2026
 
-The top nav and the sidebar, read from the toctrees of the root page.
+The top nav and the sidebar come from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
 line of each page. Each page then gets its own links, relative to the
 page, with only its own branch open below the first level::
@@ -90,7 +90,7 @@ def entries(
     a toctree without a caption. The entries of a group are its pages.
 
     :param app: The Sphinx application.
-    :param includehidden: Whether a hidden toctree is read.
+    :param includehidden: Whether to read a hidden toctree.
     :param maxdepth: The depth, or 0 for the depth of each toctree.
     :param titles_only: Whether a page shows no headings below it.
     :return: The groups.
@@ -170,8 +170,8 @@ def titled(
 
     :param builder: The HTML builder.
     :param reference: The link of the toctree.
-    :return: The title. A title with only text is escaped; another
-        title, for example one with an icon, is rendered.
+    :return: The title. The function escapes a title with only text. It
+        renders another title, for example one with an icon.
     """
     if all(isinstance(each, nodes.Text) for each in reference.children):
         return markupsafe.escape(reference.astext())

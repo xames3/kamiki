@@ -4,10 +4,10 @@ Kamiki Typewrite
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
-Words that are typed. typewrite.js adds the cursor, which blinks when no letter
-is typed.
+Words that type themselves. typewrite.js adds the cursor, which blinks while the
+typing rests.
 */
 
 :root {

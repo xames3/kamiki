@@ -36,6 +36,7 @@ from kamiki.machinery.contracts import TONES
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import suggestion
 from kamiki.machinery.templates import NAME
 from kamiki.machinery.templates import THEME
@@ -109,8 +110,11 @@ class Paint(Color):
             return super().check(value, form)
         except ValueError:
             raise ValueError(
-                f"expected the name of a colour such as red, {FORMS}, got"
-                f" {form(value)} instead{suggestion(value, names, form)}"
+                repaired(
+                    f"expected the name of a colour such as red, {FORMS},"
+                    f" got {form(value)} instead",
+                    suggestion(value, names, form),
+                )
             ) from None
 
 

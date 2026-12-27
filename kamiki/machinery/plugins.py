@@ -54,6 +54,7 @@ from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import inactive
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import is_machinery
 from kamiki.machinery.events import on
@@ -352,12 +353,15 @@ def load_module(
         return name, importlib.import_module(point.module)
     except KamikiError as error:
         raise KamikiError(
-            f"{error.message}; {off(name)}", error.file, error.line
+            repaired(error.message, off(name)), error.file, error.line
         ) from None
     except Exception as error:
         raise KamikiError(
-            f"plugin {name!r}: expected an import with no error, got"
-            f" {type(error).__name__}: {error} instead; {off(name)}"
+            repaired(
+                f"plugin {name!r}: expected an import with no error, got"
+                f" {type(error).__name__}: {error} instead",
+                off(name),
+            )
         ) from error
 
 
@@ -365,10 +369,12 @@ def off(name: str) -> str:
     """Return how a site turns a plugin off.
 
     :param name: The name of the plugin, for example `sitemap`.
-    :return: The text, for example
-        `turn it off with kamiki.conf.plugins.disabled = ['sitemap']`.
+    :return: The text, for example `turn the plugin off with
+        kamiki.conf.plugins.disabled = ['sitemap']`.
     """
-    return f"turn it off with kamiki.conf.plugins.disabled = [{name!r}]"
+    return (
+        f"turn the plugin off with kamiki.conf.plugins.disabled = [{name!r}]"
+    )
 
 
 def mark(group: str) -> str:
@@ -378,7 +384,7 @@ def mark(group: str) -> str:
     :return: `MARK` and the text of `off`, without the comment signs of
         the file.
     """
-    return f"{MARK}; {off(plugin_names[group])}"
+    return repaired(MARK, off(plugin_names[group]))
 
 
 def marked(path: str) -> bool:

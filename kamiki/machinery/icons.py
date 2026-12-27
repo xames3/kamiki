@@ -83,6 +83,7 @@ from kamiki.machinery.contracts import Url
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import inactive
 from kamiki.machinery.errors import listed
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import suggestion
 from kamiki.machinery.errors import unknown
 from kamiki.machinery.events import on
@@ -861,7 +862,7 @@ class Icons(Config):
         """Refuse a style of Pro without a kit."""
         if self.style in PRO and not self.kit:
             return (
-                f"expected a kit for {self.style!r}, got none instead; set"
+                f"expected a kit for {self.style!r}, got none instead. Set"
                 f" kamiki.conf.icons.kit or {variable('icons', 'kit')}"
             )
         return None
@@ -896,10 +897,10 @@ class Icons(Config):
                     for group, cls in groups.items()
                     for part in cls.spec.blank
                 ]
-                only = f"only {listed(empty)}" if empty else "no part"
+                only = f"Only {listed(empty)}" if empty else "No part"
                 raise ItemError(
                     key,
-                    f"expected an icon, got '' instead; {only} can be empty",
+                    f"expected an icon, got '' instead. {only} can be empty",
                 )
 
     @rule("names", "fallbacks", "kit")
@@ -1065,7 +1066,7 @@ class Icons(Config):
                 message = refusal(name)
                 if not message.endswith("?"):
                     message += (
-                        "; set kamiki.conf.icons.kit or"
+                        ". Set kamiki.conf.icons.kit or"
                         f" {variable('icons', 'kit')} for Pro icons, or add"
                         " one to kamiki.conf.icons.fallbacks"
                     )
@@ -1195,7 +1196,9 @@ def refusal(name: str, form: Form = repr) -> str:
     names = [f"fa-{each}" for style in FREE.values() for each in style]
     near = suggestion(f"fa-{name}", names, form)
     got = form(f"fa-{name}")
-    return f"expected an icon of Font Awesome Free, got {got} instead{near}"
+    return repaired(
+        f"expected an icon of Font Awesome Free, got {got} instead", near
+    )
 
 
 def check_free(cls: type[Config]) -> None:

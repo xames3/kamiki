@@ -94,7 +94,7 @@ class Preview(Config):
             and not self._app.config.html_baseurl
         ):
             return (
-                f"expected a full address, got {self.image!r} instead; set"
+                f"expected a full address, got {self.image!r} instead. Set"
                 " html_baseurl"
             )
         return None
@@ -116,7 +116,7 @@ class Preview(Config):
                 alt = ""
             if is_path(image) and not home:
                 self.fail(
-                    f"expected a full address, got {image} instead; set"
+                    f"expected a full address, got {image} instead. Set"
                     " html_baseurl",
                     "image",
                 )

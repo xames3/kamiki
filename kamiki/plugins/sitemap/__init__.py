@@ -4,7 +4,7 @@ Kamiki Sitemap
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 17 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 `sitemap.xml` and `robots.txt` for search engines, written in the
 output folder after each build. The sitemap has the full address of
@@ -68,7 +68,7 @@ class Sitemap(Config):
         line = 0 if BASE in config.overrides else line_of(conf_py, BASE)
         raise KamikiError(
             f"plugin {name!r}: expected {BASE} such as"
-            f" 'https://xa.mes3.dev/', got nothing instead; set {BASE} or"
+            f" 'https://xa.mes3.dev/', got nothing instead. Set {BASE} or"
             f" {off(name)}",
             *((conf_py, line) if line else ()),
         )

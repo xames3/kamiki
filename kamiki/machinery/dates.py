@@ -36,6 +36,7 @@ from kamiki.machinery.contracts import Date
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import date_pattern
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.events import on
 from kamiki.machinery.site import Page
 
@@ -107,7 +108,7 @@ class Dates(Config):
             try:
                 date_pattern(final)
             except ValueError as error:
-                message = f"{error}; set kamiki.conf.dates.format"
+                message = repaired(str(error), "Set kamiki.conf.dates.format")
                 if FALLBACK in config.overrides:
                     raise KamikiError(f"-D {FALLBACK}: {message}") from None
                 conf_py = conf_path(app)

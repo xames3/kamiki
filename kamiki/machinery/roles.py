@@ -116,6 +116,7 @@ from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Words
 from kamiki.machinery.errors import KamikiError
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
@@ -314,8 +315,10 @@ class Role(templates.Markup, SphinxRole, abstract=True):
             name, colon, value = map(str.strip, each.partition(":"))
             if not colon:
                 self.fail(
-                    f"expected a name and a value, got {each} instead"
-                    f"{self.meant(each)}"
+                    repaired(
+                        f"expected a name and a value, got {each} instead",
+                        self.meant(each),
+                    )
                 )
             if name not in known:
                 self.fail(unknown("a valid name", name, known, str))
@@ -330,12 +333,12 @@ class Role(templates.Markup, SphinxRole, abstract=True):
         """Return a suggestion for a value without its name.
 
         :param text: The value, for example `red`.
-        :return: For example `; did you mean color: red?`, or nothing.
+        :return: For example `Did you mean color: red?`, or nothing.
         """
         for option, name in self.spec.options.items():
             with contextlib.suppress(TypeError, ValueError):
                 self.spec.values[name].parse(text)
-                return f"; did you mean {option}: {text}?"
+                return f"Did you mean {option}: {text}?"
         return ""
 
     @property
@@ -416,7 +419,7 @@ class Preset(misc.Role):
             )
             raise KamikiError(
                 f"{self.name}: expected a role name that is free, got {name}"
-                f" instead, which is {what}; give the new role another name",
+                f" instead, which is {what}. Give the new role another name",
                 *self.place(),
             )
         if isinstance(base, Role):

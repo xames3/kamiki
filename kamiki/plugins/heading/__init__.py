@@ -111,7 +111,7 @@ class Heading(Directive):
             return f"{called(last)} instead"
         if isinstance(parent.parent, nodes.document):
             return (
-                "the title of the page instead; write the text below it with"
+                "the title of the page instead. Write the text below it with"
                 f" .. rst-class:: {LEAD}"
             )
         if isinstance(parent, nodes.section):

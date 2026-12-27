@@ -97,8 +97,8 @@ class Columns(Directive):
         if not (self.flush and found):
             return None
         return (
-            f"expected no {listed(BOXES, option)}, got {found[0]} instead;"
-            " a column with one of them is flush"
+            f"expected no {listed(BOXES, option)}, got {found[0]} instead."
+            " A column with one of them is flush"
         )
 
     @property

@@ -51,6 +51,7 @@ from kamiki.machinery.config import origin
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import inactive
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import suggestion
 
 if t.TYPE_CHECKING:
@@ -165,7 +166,7 @@ def read(cls: type, place: tuple[str, int]) -> Part:
             if not (visitor or name.startswith(PREFIX)):
                 raise KamikiError(
                     f"{cls.__name__}.{name}: expected a name that starts with"
-                    f" {PREFIX}, got {name} instead; a later Sphinx can give"
+                    f" {PREFIX}, got {name} instead. A later Sphinx can give"
                     " the translator this name",
                     *events.place_of(value),
                 )
@@ -174,7 +175,7 @@ def read(cls: type, place: tuple[str, int]) -> Part:
             if visitor:
                 raise KamikiError(
                     f"{cls.__name__}.{name}: expected a call of super(), got"
-                    " none instead; call it so that the parts below run",
+                    " none instead. Call it so that the parts below run",
                     *events.place_of(value),
                 )
             replaces.append(name)
@@ -211,9 +212,11 @@ def add_nodes(app: Sphinx, _config: SphinxConfig) -> None:
             node = name.partition("_")[2]
             if name not in SPHINX and node not in known:
                 raise KamikiError(
-                    f"{cls.__name__}.{name}: expected a visitor of a node"
-                    f" class, got {name} instead"
-                    + suggestion(name, VISITORS, str, NEAR),
+                    repaired(
+                        f"{cls.__name__}.{name}: expected a visitor of a"
+                        f" node class, got {name} instead",
+                        suggestion(name, VISITORS, str, NEAR),
+                    ),
                     *part.place,
                 )
             if name.startswith(DECLARES):
@@ -333,7 +336,7 @@ def check(app: Sphinx, found: list[type[Translator]]) -> None:
             if node in handlers:
                 raise KamikiError(
                     f"{cls.__name__}.{name}: expected a node with no"
-                    f" visitor of app.add_node, got {node} instead; that"
+                    f" visitor of app.add_node, got {node} instead. That"
                     " visitor hides this method",
                     *part.place,
                 )

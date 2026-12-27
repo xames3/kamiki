@@ -1,0 +1,44 @@
+{#
+Kamiki Tabs
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 27 December 2026
+Last updated on: 27 December 2026
+
+The row of titles, then the panels. Each title has a radio button, so
+the tabs work with no script.
+-#}
+{%- from "components/helpers.html.jinja" import km_motion with context -%}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+{%- set km_name = "km-tabs-%d"|format(kamiki.directive.number) -%}
+<div class="{{ [kamiki.directive.bem(kamiki.directive.modifier), km_motion(kamiki.directive), kamiki.directive.classes]|km_classes }}"
+     {{- {"id": kamiki.directive.ids|first, "data-km-group": kamiki.directive.group or none}|xmlattr }}>
+    <div class="{{ kamiki.directive.bem.frame }}">
+        <div class="{{ [kamiki.directive.bem.bar, kamiki.directive.bar or ()]|km_classes }}">
+            {%- for km_one in kamiki.directive.held -%}
+                <input id="{{ km_name }}-{{ loop.index }}"
+                       class="{{ kamiki.directive.bem.input }}"
+                       type="radio"
+                       name="{{ km_name }}"
+                       data-km-key="{{ km_one.match }}"
+                       {{- {"checked": "" if km_one.shown else none}|xmlattr }}>
+                <label class="{{ [kamiki.directive.bem.label, km_one.label or (), km_one.classes]|km_classes }}"
+                       for="{{ km_name }}-{{ loop.index }}">
+                    {%- if km_one.drawn and km_one.side == "before" -%}
+                        <span class="{{ [km_one.drawn, kamiki.directive.bem.icon]|km_classes }}"
+                              aria-hidden="true"></span>
+                    {%- endif -%}
+                    {{- km_one.title -}}
+                    {%- if km_one.drawn and km_one.side == "after" -%}
+                        <span class="{{ [km_one.drawn, kamiki.directive.bem.icon('after')]|km_classes }}"
+                              aria-hidden="true"></span>
+                    {%- endif -%}
+                </label>
+            {%- endfor -%}
+        </div>
+    </div>
+    {{- kamiki.directive.content -}}
+</div>

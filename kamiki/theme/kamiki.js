@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -63,6 +63,11 @@ block the class km-sharpie--visible when the part comes into view::
 A new colour mode sends km:colormode on the document::
 
     document.addEventListener('km:colormode', repaint);
+
+Before the page goes to a link target, a hash or a search match, uncover sends
+km:uncover on it. A plugin that hides content opens the part around the target::
+
+    set.addEventListener('km:uncover', ({ target }) => open(target));
 */
 
 (() => {
@@ -1252,6 +1257,10 @@ A new colour mode sends km:colormode on the document::
 
     let unsettle = () => {};
 
+    function uncover(target) {
+        target.dispatchEvent(new Event('km:uncover', { bubbles: true }));
+    }
+
     function settleHash() {
         unsettle();
         if (location.hash.length <= 1) return;
@@ -1274,7 +1283,10 @@ A new colour mode sends km:colormode on the document::
             passive: true,
             once: true,
         }));
-        requestAnimationFrame(apply);
+        requestAnimationFrame(() => {
+            uncover(target);
+            apply();
+        });
         watch.observe(root);
         const finish = () => {
             apply();
@@ -1307,6 +1319,7 @@ A new colour mode sends km:colormode on the document::
             event.preventDefault();
             unsettle();
             attempt(() => history.pushState(history.state, '', href));
+            uncover(target);
             glideTo(anchorTop(target)).then((arrived) => {
                 if (arrived && !target.contains(link)) focusTarget(target);
             });
@@ -2404,6 +2417,7 @@ A new colour mode sends km:colormode on the document::
         span,
         spoken,
         takeTurns,
+        uncover,
     };
     [
         initAnnounce,

@@ -4,14 +4,15 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The search box in the header opens on a click. With no words in it, it closes
 when it loses the focus, on Escape or on a click outside it. Cmd+K on an Apple
 device, else Ctrl+K, opens it from any place on the page. On the search page,
 the text of each result leaves out each part with data-km-search-skip. On a page
-that opens from a search result, the page sends km:match on the first match that
-shows in the content. The match then goes to the centre of the window.
+that opens from a search result, the first match that shows in the content goes
+to the centre of the window. When no match shows, the first one does. The page
+first sends km:uncover on it, so a closed part around the match opens.
 */
 
 /* global Search */
@@ -24,7 +25,7 @@ shows in the content. The match then goes to the centre of the window.
     const TERMS = 'sphinx_highlight_terms';
     const MARKS = '#km-content span.highlighted';
     const MATCH_WAIT_MS = 2000;
-    const { attempt, launch } = window.Kamiki;
+    const { attempt, launch, uncover } = window.Kamiki;
 
     function initHeaderSearch() {
         const search = document.querySelector('.km-search--header');
@@ -107,11 +108,13 @@ shows in the content. The match then goes to the centre of the window.
             || new URLSearchParams(window.location.search).get('highlight');
         if (!asked?.trim()) return;
         const watch = new MutationObserver(() => {
-            const first = Array.from(document.querySelectorAll(MARKS))
-                .find((mark) => mark.getClientRects().length > 0);
+            const marks = Array.from(document.querySelectorAll(MARKS));
+            const first = marks.find((mark) => (
+                mark.getClientRects().length > 0
+            )) ?? marks[0];
             if (!first) return;
             watch.disconnect();
-            first.dispatchEvent(new Event('km:match', { bubbles: true }));
+            uncover(first);
             const center = () => first.scrollIntoView({
                 block: 'center',
                 behavior: 'instant',

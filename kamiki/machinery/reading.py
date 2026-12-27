@@ -4,13 +4,14 @@ Kamiki Reading
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The reading time of each page. The machinery counts the words of each
 page one time, when Sphinx reads it. Only the words of paragraphs
 count: code blocks, tables, the lists of a toctree and the contents box
-don't. Kamiki divides the words by `reading.speed` and rounds the
-minutes up::
+don't. Of a directive that shows one part at a time, such as tabs, only
+the longest part counts. Kamiki divides the words by `reading.speed`
+and rounds the minutes up::
 
     kamiki.conf.reading.speed = 200
 
@@ -28,7 +29,10 @@ from sphinx import addnodes
 
 from kamiki.machinery.config import Config
 from kamiki.machinery.contracts import Number
+from kamiki.machinery.directives import contents
+from kamiki.machinery.directives import spec_of
 from kamiki.machinery.events import on
+from kamiki.machinery.templates import km_directive
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -95,4 +99,6 @@ def words(node: nodes.Node) -> int:
         return len(node.astext().split())
     if not isinstance(node, nodes.Element):
         return 0
+    if isinstance(node, km_directive) and spec_of(node).single:
+        return max(map(words, contents(node)), default=0)
     return sum(words(child) for child in node.children)

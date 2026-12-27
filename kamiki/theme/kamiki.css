@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
@@ -260,10 +260,15 @@ times as quick and 0.5 is half as quick. A reader who asks for less motion gets
 short or no transitions, and a site with kamiki.conf.motion.reduce gets the
 same times. CSS can't join a media query and a selector, so these times are
 here two times. A part that a site turns off takes the times of its reduced
-form. Hover is the one exception: its colours change at once.
+form. Hover is the one exception: its colours change at once. A directive with
+its own speed has a class such as km-speed--2, for two times as quick as the
+site. A token gets its value where the CSS declares it, so each time that a
+directive uses is there again. A directive with km-motion--reduced takes the
+times of the reduced form. The hover keeps its time in both.
 */
 :root {
     --km-motion-speed: 1;
+    --km-site-speed: var(--km-motion-speed);
     --km-motion-press: calc(200ms / var(--km-motion-speed));
     --km-motion-surface: calc(340ms / var(--km-motion-speed));
     --km-motion-sidebar: calc(340ms / var(--km-motion-speed));
@@ -351,6 +356,51 @@ form. Hover is the one exception: its colours change at once.
 :root[data-km-reduced~="hover"] {
     --km-motion-press: 0.01ms;
     --km-motion-hover: 0.01ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .km-speed--0-25 {
+        --km-speed: 0.25;
+    }
+
+    .km-speed--0-5 {
+        --km-speed: 0.5;
+    }
+
+    .km-speed--0-75 {
+        --km-speed: 0.75;
+    }
+
+    .km-speed--1 {
+        --km-speed: 1;
+    }
+
+    .km-speed--1-5 {
+        --km-speed: 1.5;
+    }
+
+    .km-speed--2 {
+        --km-speed: 2;
+    }
+
+    .km-speed--3 {
+        --km-speed: 3;
+    }
+
+    .km-speed--4 {
+        --km-speed: 4;
+    }
+
+    :root:not([data-km-motion="reduce"]) [class*="km-speed--"] {
+        --km-motion-speed: calc(var(--km-site-speed) * var(--km-speed));
+        --km-motion-surface: calc(340ms / var(--km-motion-speed));
+        --km-motion-edge: calc(200ms / var(--km-motion-speed));
+    }
+}
+
+.km-motion--reduced {
+    --km-motion-surface: 0.01ms;
+    --km-motion-edge: 150ms;
 }
 
 /*

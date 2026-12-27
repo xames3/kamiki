@@ -946,24 +946,20 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     if kind == "role" and linked(node):
         translator.body.append(translator.encode(node.astext()))
         raise nodes.SkipNode
-    cls, template, _ = registered[kind][node["km_name"]]
+    template = registered[kind][node["km_name"]].template
     builder = translator.builder
     pagename, doctree = builder.current_docname, translator.document
-    use = use_of(node, pagename, doctree)
-    values = {name: getattr(use, name) for name in cls.spec.values}
-    values |= {name: getattr(use, name) for name in cls.spec.properties}
-    values |= node["km_parts"]
-    if cls.spec.icons:
-        values["icons"] = use.icons
-    values |= {
-        "bem": cls.spec.bem,
-        "classes": node["classes"],
-        "ids": node["ids"],
-    }
+    use: t.Any = use_of(node, pagename, doctree)
+    values = values_for(translator, use, node)
     if kind == "directive" and node.children:
-        for each in node.children:
-            if isinstance(each, km_line):
-                values[each["km_name"]] = content(translator, each.children)
+        if use.spec.allows:
+            values["held"] = tuple(
+                Values(
+                    f"{NAME}.{kind}.held",
+                    values_for(translator, each, each._node),
+                )
+                for each in use.held
+            )
         values["content"] = content(
             translator,
             [each for each in node.children if not isinstance(each, PARTS)],
@@ -973,6 +969,37 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
     )
     translator.body.append(render(builder, template, found))
     raise nodes.SkipNode
+
+
+def values_for(
+    translator: HTML5Translator, use: Markup, node: km_directive | km_role
+) -> dict[str, t.Any]:
+    """Return what a template reads of a use, except its content.
+
+    :param translator: The translator of the page, which writes each
+        `Line` of the use.
+    :param use: The use of a directive or a role.
+    :param node: The node of the use.
+    :return: The values by name.
+    """
+    spec = use.spec
+    values = {
+        name: getattr(use, name) for name in (*spec.values, *spec.properties)
+    }
+    values |= node["km_parts"]
+    if spec.icons:
+        values["icons"] = use.icons
+    values |= {
+        "bem": spec.bem,
+        "classes": node["classes"],
+        "ids": node["ids"],
+    }
+    values |= {
+        each["km_name"]: content(translator, each.children)
+        for each in node.children
+        if isinstance(each, km_line)
+    }
+    return values
 
 
 def use_of(

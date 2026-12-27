@@ -105,6 +105,23 @@ page, so the blocks in it go one below the other::
         allowed_in = "columns"
         narrow = True
 
+`held` gives the directives that a use holds directly. The template of
+a directive with `allows` reads the values of each one, except its
+content. `single` tells that the page shows one of them at a time, so
+the reading time counts only the longest one::
+
+    {%- for km_tab in kamiki.directive.held -%}
+        <label>{{ km_tab.title }}</label>
+    {%- endfor -%}
+
+A directive that moves uses the base `Moving`, which declares its
+speed and its reduced motion. The macro `km_motion` of
+`components/helpers.html.jinja` gives the class for them::
+
+    class Tabs(Moving):
+        allows = "tab"
+        single = True
+
 The machinery checks the names when the build starts, and it checks
 each page one time, when Sphinx reads it. It reads the nodes that the
 `run` of the base gives.
@@ -135,12 +152,15 @@ from kamiki.machinery.config import instances
 from kamiki.machinery.config import methods_of
 from kamiki.machinery.config import named
 from kamiki.machinery.config import parent_of
+from kamiki.machinery.config import rule
+from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Line
 from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
+from kamiki.machinery.contracts import Words
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import either
 from kamiki.machinery.errors import listed
@@ -162,6 +182,16 @@ PLACES: t.Final[dict[str, tuple[type[nodes.Element], ...]]] = {
     "page": (nodes.document, nodes.section),
     "section": (nodes.section,),
 }
+SPEEDS: t.Final[tuple[str, ...]] = (
+    "0.25",
+    "0.5",
+    "0.75",
+    "1",
+    "1.5",
+    "2",
+    "3",
+    "4",
+)
 LINKS: t.Final = (
     nodes.reference
     | nodes.footnote_reference
@@ -235,6 +265,8 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         table cell refuses it.
     :cvar narrow: Whether it has less room than the page. Blocks in it
         make no rows.
+    :cvar single: Whether the page shows one of the directives in it
+        at a time. The reading time counts only the longest one.
     :cvar once: Whether it goes only once on a page.
     :cvar allowed_in: Where it must be: `page` for the page itself,
         `section` for a section or the directives that can hold it.
@@ -250,6 +282,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     clickable = Attribute(Switch(default=False))
     wide = Attribute(Switch(default=False))
     narrow = Attribute(Switch(default=False))
+    single = Attribute(Switch(default=False))
     once = Attribute(Switch(default=False))
     allowed_in = Attribute(Names(Text(), default=()))
     allows = Attribute(Names(Text(), default=()))
@@ -352,6 +385,19 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
                 return templates.use_of(node, self.pagename, self.doctree)
         return None
 
+    @functools.cached_property
+    def held(self) -> tuple[t.Any, ...]:
+        """Return the directives that the use holds directly.
+
+        Each one has its own values. A rule, a `@disallow` method and a
+        property can read them.
+        """
+        return tuple(
+            templates.use_of(node, self.pagename, self.doctree)
+            for node in contents(self._node)
+            if isinstance(node, templates.km_directive)
+        )
+
     def get_source_info(self) -> tuple[t.Any, int | None]:
         """Return the place of the use, also when Sphinx writes."""
         if "_node" in vars(self):
@@ -390,6 +436,28 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         if self.spec.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
         return [node, *messages]
+
+
+class Moving(Directive, abstract=True):
+    """The base of each directive that moves.
+
+    :cvar speed: How quick its motion is, relative to the site. 2 is
+        two times as quick.
+    :cvar reduced_motion: Whether it takes the form that a reader who
+        asks for less motion gets. The setting of the reader doesn't
+        need it.
+    """
+
+    speed = Choice(*SPEEDS)
+    reduced_motion = Switch(default=False)
+
+    @rule("speed", "reduced_motion")
+    def moves_with_its_speed(self) -> str | None:
+        """Refuse a speed for a directive with reduced motion."""
+        if not (self.speed and self.reduced_motion):
+            return None
+        other = option("reduced-motion")
+        return f"expected no {other} with it, got one instead"
 
 
 def argument_of(cls: type[Directive]) -> str:
@@ -781,6 +849,21 @@ def linked_lines(node: nodes.Element) -> Iterator[str]:
             isinstance(each, LINKS) for each in child.findall()
         ):
             yield child["km_name"]
+
+
+def turning_roles(node: nodes.Element) -> Iterator[str]:
+    """Give each role in a `Line` that changes its words in turn.
+
+    :param node: The node of one use of the directive.
+    :return: The names of the roles whose text is `Words`, for example
+        `roll`.
+    """
+    roles = templates.registered["role"]
+    for child in node.children:
+        if isinstance(child, templates.km_line):
+            for each in child.findall(templates.km_role):
+                if isinstance(roles[each["km_name"]].cls.spec.text, Words):
+                    yield each["km_name"]
 
 
 def contents(node: nodes.Element) -> Iterator[nodes.Element]:

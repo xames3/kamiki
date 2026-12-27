@@ -72,6 +72,10 @@ SNAKE: t.Final[re.Pattern[str]] = re.compile(
     r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])"
 )
 NEAR: t.Final[float] = 0.8
+ORDERED: t.Final[dict[str, str]] = {
+    "head": "head.js",
+    "eyebrow": "eyebrow.html.jinja",
+}
 HYPHENS: t.Final[dict[int, int]] = str.maketrans("_.", "--")
 REPLACEABLE: t.Final[frozenset[str]] = frozenset(("run",))
 METHODS: t.Final[tuple[type, ...]] = (
@@ -166,7 +170,7 @@ class Spec(types.SimpleNamespace):
     icons: types.MappingProxyType[str, str]
     blank: tuple[str, ...]
     free: types.MappingProxyType[str, str]
-    head_order: int | None
+    order: types.MappingProxyType[str, int | None]
     files: tuple[str, ...]
     disallows: tuple[str, ...]
 
@@ -271,8 +275,10 @@ class Config:
     :cvar strings: The text that the script of the plugin shows, by
         its key. `N_` marks each text for the catalogue, and the
         script reads it with `Kamiki.say("<group>.<key>")`.
-    :cvar head_order: The place of the `head.js` of the plugin in the
-        head of each page, from 0 to 99.
+    :cvar order: The position of the plugin in a place of the page,
+        from 0 to 99, by the place. `head` is for its `head.js` and
+        `eyebrow` for its `eyebrow.html.jinja`, for example
+        `{"eyebrow": 20}`.
     :cvar files: The files that the plugin writes in the output folder,
         for example `sitemap.xml`. When the plugin is off, the next
         build removes each one that has the mark of Kamiki.
@@ -301,7 +307,11 @@ class Config:
     blank = Attribute(List(Text(), default=()))
     free = Attribute(Mapping(Text(), Icon(), default={}))
     strings = Attribute(Mapping(Text(), Text(), default={}))
-    head_order = Attribute(Number(int, min=0, max=99))
+    order = Attribute(
+        Mapping(
+            **{place: Number(int, min=0, max=99) for place in ORDERED},
+        )
+    )
     files = Attribute(List(Text(), default=()))
     disallows = Attribute(Names(Text(), default=()))
     current = Current()

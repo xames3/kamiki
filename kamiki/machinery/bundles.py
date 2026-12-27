@@ -29,11 +29,11 @@ The CSS of the theme styles no block of a plugin. `font.css` and
 `kamiki.css`. A site replaces one with a file of the same name in
 `html_static_path`.
 
-A file `head.js` goes in the head of each page, at the place that
-`head_order` gives::
+A file `head.js` goes in the head of each page, in the sequence that
+`order` gives::
 
     class More(Config):
-        head_order = 20
+        order = {"head": 20}
 
 Templates read the head scripts as `kamiki.head`. A template next to
 the module with the name of a place goes in that place of each page:
@@ -47,9 +47,21 @@ in the lines of the footer. Templates read them as
 `fold.html.jinja` wraps the content of each page, which it reads as
 `km_body`; only one plugin can have it. A plugin that is off adds no
 CSS, no JS and no part.
+
+The line above the title also needs an `order`. The section of the page
+is at 50. A part below 50 comes before it and a part above 50 comes
+after it, with a dot between them. The part at 50 joins the section and
+has its own mark, as the trail of `breadcrumbs`::
+
+    class Updated(Config):
+        order = {"eyebrow": 20}
+
+Templates read these parts as `kamiki.parts.eyebrow.before`,
+`kamiki.parts.eyebrow.section` and `kamiki.parts.eyebrow.after`.
 """
 
 import contextlib
+import operator
 import os
 import os.path as p
 import re
@@ -61,6 +73,7 @@ from sphinx.util import logging
 from kamiki.machinery import config
 from kamiki.machinery import events
 from kamiki.machinery import plugins
+from kamiki.machinery.config import ORDERED
 from kamiki.machinery.config import Config
 from kamiki.machinery.config import path
 from kamiki.machinery.errors import KamikiError
@@ -71,11 +84,19 @@ from kamiki.machinery.templates import Namespace
 from kamiki.machinery.templates import Values
 
 if t.TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
 
 STATIC: t.Final[str] = "_static"
-HEAD: t.Final[str] = "head.js"
+HEAD: t.Final[str] = ORDERED["head"]
+SECTION: t.Final[int] = 50
+SIDES: t.Final[dict[str, Callable[[int, int], bool]]] = {
+    "before": operator.lt,
+    "section": operator.eq,
+    "after": operator.gt,
+}
 TRANSITIONS: t.Final[str] = p.join(THEME, "transitions.js")
 PLACES: t.Final[tuple[str, ...]] = (
     "head",
@@ -128,44 +149,24 @@ def collect() -> None:
     lists each part by its place, for example `header.html.jinja` in
     `kamiki.parts.header`.
 
-    :raises KamikiError: For a `head.js` without `head_order`,
-        `head_order` without a `head.js`, two plugins with one
-        `head_order`, a head script that closes its element or two
-        plugins with a part of a place for one plugin.
+    :raises KamikiError: For an `order` and a file that don't agree,
+        two plugins with one `order` in a place, a head script that
+        closes its element or two plugins with a part of a place for
+        one plugin.
     """
-    orders = head_orders()
     parts.clear()
     for suffix in SUFFIXES:
         if p.isfile(file := p.join(THEME, NAME + suffix)):
             parts[suffix] = [("", file)]
-    scripts: dict[int, str] = {}
     places: dict[str, list[str]] = {place: [] for place in PLACES}
-    for name in sorted({*plugins.folders, *orders}):
-        folder = plugins.folders.get(name, "")
+    for name, folder in sorted(plugins.folders.items()):
         for suffix in SUFFIXES:
-            if folder and p.isfile(file := p.join(folder, name + suffix)):
+            if p.isfile(file := p.join(folder, name + suffix)):
                 parts.setdefault(suffix, []).append((name, file))
         for place, found in places.items():
             part = f"{place}.html.jinja"
-            if folder and p.isfile(p.join(folder, part)):
+            if p.isfile(p.join(folder, part)):
                 found.append(f"{name}/{part}")
-        head = p.join(folder, HEAD) if folder else ""
-        order, cls = orders.get(name, (None, None))
-        if cls is None:
-            if head and p.isfile(head):
-                raise KamikiError(
-                    f"plugin {name!r}: expected head_order on a class for"
-                    f" its {HEAD}, got none instead",
-                    head,
-                )
-            continue
-        if not (head and p.isfile(head)):
-            raise KamikiError(
-                f"{cls.__name__}: expected a {HEAD} next to plugin"
-                f" {name!r} for head_order, got none instead",
-                *cls.spec.place,
-            )
-        scripts[t.cast("int", order)] = inline(head)
     for place in ALONE:
         if len(found := places[place]) > 1:
             first, second = (part.partition("/")[0] for part in found[:2])
@@ -175,43 +176,92 @@ def collect() -> None:
                 p.join(plugins.folders[first], f"{place}.html.jinja"),
             )
     theme = (inline(file),) if p.isfile(file := p.join(THEME, HEAD)) else ()
-    Namespace.head = theme + tuple(scripts[order] for order in sorted(scripts))
+    Namespace.head = theme + tuple(
+        inline(p.join(plugins.folders[name], HEAD))
+        for name, _ in ordered("head")
+    )
+    line = ordered("eyebrow")
+    sides = {
+        side: tuple(
+            f"{name}/{ORDERED['eyebrow']}"
+            for name, order in line
+            if compare(order, SECTION)
+        )
+        for side, compare in SIDES.items()
+    }
     Namespace.parts = Values(
         f"{NAME}.parts",
-        {place: tuple(found) for place, found in places.items()},
+        {place: tuple(found) for place, found in places.items()}
+        | {"eyebrow": Values(f"{NAME}.parts.eyebrow", sides)},
     )
 
 
-def head_orders() -> dict[str, tuple[int, type[Config]]]:
-    """Return the `head_order` of each active plugin that sets one.
+def ordered(place: str) -> list[tuple[str, int]]:
+    """Return the active plugins in a place, from the lowest `order`.
 
+    :param place: A place of `ORDERED`, for example `eyebrow`.
+    :return: The name of each plugin, with its order.
+    :raises KamikiError: For a file of the place without an `order`, or
+        an `order` without the file.
+    """
+    file = ORDERED[place]
+    orders = orders_of(place)
+    files = {
+        name: at
+        for name, folder in plugins.folders.items()
+        if p.isfile(at := p.join(folder, file))
+    }
+    for name in sorted({*files, *orders}):
+        if name not in orders:
+            raise KamikiError(
+                f"plugin {name!r}: expected order for {place} on a class for"
+                f" its {file}, got none instead",
+                files[name],
+            )
+        if name not in files:
+            _, cls = orders[name]
+            raise KamikiError(
+                f"{cls.__name__}: expected a {file} next to plugin {name!r}"
+                " for order, got none instead",
+                *cls.spec.place,
+            )
+    return sorted(
+        ((name, order) for name, (order, _) in orders.items()),
+        key=operator.itemgetter(1),
+    )
+
+
+def orders_of(place: str) -> dict[str, tuple[int, type[Config]]]:
+    """Return the `order` of each active plugin that sets one.
+
+    :param place: A place of `ORDERED`, for example `eyebrow`.
     :return: The order and the first class that sets it, by plugin.
-    :raises KamikiError: For `head_order` on a class of the site, two
+    :raises KamikiError: For an `order` on a class of the site, two
         classes of one plugin that don't agree or two plugins with one
-        `head_order`.
+        `order`.
     """
     found: dict[str, tuple[int, type[Config]]] = {}
     taken: dict[int, str] = {}
     for group, cls in config.groups.items():
-        if (order := cls.spec.head_order) is None:
+        if (order := cls.spec.order.get(place)) is None:
             continue
         if (plugin := plugins.plugin_names.get(group)) is None:
             raise KamikiError(
-                f"{cls.__name__}: expected head_order on a class of a"
-                " plugin, got one on a class of the site instead",
+                f"{cls.__name__}: expected order on a class of a plugin, got"
+                " one on a class of the site instead",
                 *cls.spec.place,
             )
         first, owner = found.setdefault(plugin, (order, cls))
         if order != first:
             raise KamikiError(
-                f"{cls.__name__}: expected head_order = {first} as in"
-                f" {path(owner)}, got {order} instead",
+                f"{cls.__name__}: expected {first} as order for {place} as"
+                f" in {path(owner)}, got {order} instead",
                 *cls.spec.place,
             )
         if taken.setdefault(order, plugin) != plugin:
             raise KamikiError(
-                f"{cls.__name__}: expected a head_order that no other"
-                f" plugin has, got {order} instead, which plugin"
+                f"{cls.__name__}: expected an order for {place} that no"
+                f" other plugin has, got {order} instead, which plugin"
                 f" {taken[order]!r} has",
                 *cls.spec.place,
             )

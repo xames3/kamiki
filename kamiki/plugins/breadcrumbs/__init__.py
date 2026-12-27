@@ -4,7 +4,7 @@ Kamiki Breadcrumbs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The trail of a page in the line above its title: each page above it,
 then the page itself. It comes after the section of the page::
@@ -35,3 +35,4 @@ class Breadcrumbs(Config):
 
     hide = Switch(default=False, metadata=True)
     icons = {"first": "angles-right", "next": "angle-right"}
+    order = {"eyebrow": 50}

@@ -4,7 +4,7 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The fold of a long page. A page that takes `more.after` minutes or
 more to read shows one screen of text, and a button below the fold
@@ -38,7 +38,7 @@ class More(Config):
     after = Number(int, min=3, max=8, default=5)
     hide = Switch(default=False, metadata=True)
     icons = {"button": "fa-solid fa-chevron-down"}
-    head_order = 20
+    order = {"head": 20}
 
     @property
     def folds(self) -> bool:

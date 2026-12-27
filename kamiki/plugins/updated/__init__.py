@@ -4,7 +4,7 @@ Kamiki Updated
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The day of the last change of a page, first in the line above its
 title. The day and its format come from the dates of the machinery. A
@@ -30,6 +30,7 @@ class Updated(Config):
     """
 
     hide = Switch(default=False, metadata=True)
+    order = {"eyebrow": 20}
 
     @property
     def iso(self) -> str:

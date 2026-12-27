@@ -255,7 +255,7 @@ class Motion(Config):
             if name in self.given:
                 return (
                     "expected no value with kamiki.conf.motion.reduce ="
-                    f" True, got {self.given[name]} instead; remove it or"
+                    f" True, got {self.given[name]} instead. Remove it or"
                     " set reduce to False"
                 )
         return None
@@ -320,7 +320,7 @@ class Site(Config):
             self.logos["light"] or self._app.config.html_logo
         ):
             return (
-                "expected a logo, got none instead; set"
+                "expected a logo, got none instead. Set"
                 " kamiki.conf.site.logos or html_logo"
             )
         return None

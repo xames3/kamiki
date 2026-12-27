@@ -149,7 +149,7 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
             continue
         if robots in places:
             raise KamikiError(
-                f":{robots}: expected once, got twice instead; remove it or"
+                f":{robots}: expected once, got twice instead. Remove it or"
                 " the robots of .. meta::",
                 *places[robots],
             )

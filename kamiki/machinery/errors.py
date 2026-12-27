@@ -14,7 +14,8 @@ only when this Sphinx has it.
 
 Each message has one form: `<where>: expected <what>, got <what>`. A
 value shows as the site wrote it, as its `repr` from conf.py and bare
-from rST. A fix, for example the closest name, comes after `; `.
+from rST. A repair, for example the closest name, is a sentence of its
+own. It starts with a capital letter and has no full stop at its end.
 """
 
 import difflib
@@ -206,15 +207,16 @@ def unknown(
         of choices keeps the order of its declaration.
     :return: For example `expected a valid value, got algn instead`,
         and after it the closest name, for example
-        `; did you mean align?`.
+        `Did you mean align?`.
     """
     names = sorted(names) if sort else list(names)
     hint = suggestion(got, names, form, cutoff)
     if 0 < len(names) <= SHOWN:
         kind = either(names, form)
     elif not hint and fix is None and names:
-        hint = f"; it takes {listed(names, form, got)}"
-    return f"expected {kind}, got {form(got)} instead{hint}{fix or ''}"
+        hint = f"It takes {listed(names, form, got)}"
+    message = f"expected {kind}, got {form(got)} instead"
+    return repaired(repaired(message, hint), fix or "")
 
 
 def suggestion(
@@ -231,13 +233,27 @@ def suggestion(
         `repr`.
     :param cutoff: How near a name must be, from 0 to 1, as `difflib`
         measures it, defaults to `CUTOFF`.
-    :return: For example `; did you mean 'b'?`, or an empty text.
+    :return: For example `Did you mean 'b'?`, or an empty text.
     """
     if isinstance(got, str) and (
         near := difflib.get_close_matches(got, list(names), 1, cutoff)
     ):
-        return f"; did you mean {form(near[0])}?"
+        return f"Did you mean {form(near[0])}?"
     return ""
+
+
+def repaired(message: str, fix: str) -> str:
+    """Return a message with its repair as the next sentence.
+
+    :param message: The message, which can have a repair already.
+    :param fix: The repair, for example `Did you mean align?`, or an
+        empty text for none.
+    :return: For example `got algn instead. Did you mean align?`.
+    """
+    if not fix:
+        return message
+    stop = "" if message.endswith("?") else "."
+    return f"{message}{stop} {fix[0].upper()}{fix[1:]}"
 
 
 class KamikiError(SphinxError):

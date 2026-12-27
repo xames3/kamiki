@@ -128,6 +128,7 @@ from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import option_line
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import unknown
 
 if t.TYPE_CHECKING:
@@ -899,7 +900,7 @@ def register(cls: type[Markup], owner: str, *, renders: bool) -> None:
     if owner:
         raise KamikiError(
             f"{cls.__name__}: expected a {kind} name that is free, got"
-            f" {name!r} instead, which is {owner}; give the class another"
+            f" {name!r} instead, which is {owner}. Give the class another"
             f' name or set {kind} = "..."',
             *cls.spec.place,
         )
@@ -1117,7 +1118,7 @@ def restated(
     An error in an option points to the line of the option::
 
         figure: :align: expected either left, center or right, got
-        centre instead; did you mean center?
+        centre instead. Did you mean center?
 
     :param message: The message, for example
         `Unknown directive type "byline".`
@@ -1132,7 +1133,7 @@ def restated(
         return unknown_markup(found["kind"], found["name"]), line
     if found := CONTENT.fullmatch(text):
         return (
-            f"{found['name']}: expected content, got none instead; indent it"
+            f"{found['name']}: expected content, got none instead. Indent it"
             " below the directive, after a blank line"
         ), line
     if not (found := ERROR_IN.fullmatch(text)):
@@ -1169,7 +1170,7 @@ def restated(
         ), loose[1]
     if why == "no content permitted":
         return (
-            f"{name}: expected no content, got something instead; remove"
+            f"{name}: expected no content, got something instead. Remove"
             " the indented text or change its indent"
         ), line
     for pattern, expected in COUNTS:
@@ -1275,7 +1276,7 @@ def refused(converter: t.Any, got: str, why: str) -> str:
         if len(values) <= SHOWN:
             return f"expected {either(values, str)}, got none instead"
         return (
-            "expected a valid value, got none instead; it takes"
+            "expected a valid value, got none instead. It takes"
             f" {listed(values, str)}"
         )
     name = f"{getattr(converter, '__module__', '')}." + getattr(
@@ -1284,20 +1285,20 @@ def refused(converter: t.Any, got: str, why: str) -> str:
     if (expected := CONVERTERS.get(name)) is None:
         return lowered(why)
     hint = encoding(got) if expected == ENCODING else ""
-    return f"expected {expected}, got {got} instead{hint}"
+    return repaired(f"expected {expected}, got {got} instead", hint)
 
 
 def encoding(got: str) -> str:
     """Return the closest known encoding as a question, or nothing.
 
     :param got: The encoding, as rST wrote it.
-    :return: For example `; did you mean utf-8?`, or nothing.
+    :return: For example `Did you mean utf-8?`, or nothing.
     """
     names = {**{each: each for each in aliases.values()}, **aliases}
     near = difflib.get_close_matches(got.lower(), list(names), 1)
     if not near:
         return ""
-    return f"; did you mean {names[near[0]].replace('_', '-')}?"
+    return f"Did you mean {names[near[0]].replace('_', '-')}?"
 
 
 def not_options(source: str, line: int) -> tuple[str, int] | None:

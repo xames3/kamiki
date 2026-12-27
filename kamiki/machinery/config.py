@@ -211,7 +211,7 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
                 if self.style in PRO and not self.kit:
                     return (
                         f"expected a kit for {self.style!r}, got"
-                        " none instead; set kamiki.conf.icons.kit"
+                        " none instead. Set kamiki.conf.icons.kit"
                     )
 
     The error points to the line of the first named value that the
@@ -957,7 +957,7 @@ def check_methods(cls: type[Config], parent: type[Config] | None) -> None:
             if name in kept and isinstance(value, types.FunctionType):
                 raise KamikiError(
                     f"{body.__name__}.{name}: expected a name that the"
-                    f" machinery doesn't use, got {name} instead; give the"
+                    f" machinery doesn't use, got {name} instead. Give the"
                     " method another name",
                     *events.place_of(value),
                 )
@@ -1146,7 +1146,7 @@ def unset(where: str, frame: types.FrameType) -> t.NoReturn:
     """
     raise KamikiError(
         f"kamiki.conf.{where}: expected a value that conf.py set above, got"
-        " none instead; set it with = before you read it or use |= on it"
+        " none instead. Set it with = before you read it or use |= on it"
         " (a group has no methods)",
         frame.f_code.co_filename,
         frame.f_lineno,
@@ -1611,12 +1611,12 @@ def disabled_fix() -> str:
     or nothing when there are none.
 
     :return: For example
-        `; remove 'github' from kamiki.conf.plugins.disabled`, or
+        `Remove 'github' from kamiki.conf.plugins.disabled`, or
         nothing.
     """
     if not disabled:
         return ""
-    return f"; remove {listed(disabled)} from kamiki.conf.plugins.disabled"
+    return f"Remove {listed(disabled)} from kamiki.conf.plugins.disabled"
 
 
 def resolve(

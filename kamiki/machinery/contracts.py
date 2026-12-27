@@ -43,6 +43,7 @@ from kamiki.machinery.errors import SHOWN
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import one_of
+from kamiki.machinery.errors import repaired
 from kamiki.machinery.errors import suggestion
 from kamiki.machinery.errors import unknown
 
@@ -1788,8 +1789,10 @@ class Either(Contract):
         elif words:
             others.insert(0, ", ".join(map(form, words)))
         raise ValueError(
-            f"expected {' or '.join(others)}, got {form(value)} instead"
-            + suggestion(value, words, form)
+            repaired(
+                f"expected {' or '.join(others)}, got {form(value)} instead",
+                suggestion(value, words, form),
+            )
         )
 
 

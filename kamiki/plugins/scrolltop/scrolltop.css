@@ -4,7 +4,7 @@ Kamiki Scroll to Top
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 14 December 2026
+Last updated on: 26 December 2026
 
 The round button at the bottom of the window that leads back to the top. It
 comes and goes with a small rise, and a ring around it shows how far down the
@@ -51,7 +51,7 @@ page the reader is.
         opacity var(--km-motion-fade) var(--km-ease-smooth),
         transform var(--km-motion-surface) var(--km-ease-smooth),
         background-color var(--km-motion-press) var(--km-ease-smooth),
-        visibility 0s linear var(--km-motion-fade);
+        visibility 0s var(--km-motion-fade);
 }
 
 .km-scrolltop__ring {

@@ -323,6 +323,8 @@ form. Hover is the one exception: its colours change at once.
         --km-motion-unfocus: 0.01ms;
         --km-motion-stagger: 0.01ms;
         --km-motion-swap: 0.01ms;
+        --km-motion-hover: 150ms;
+        --km-motion-menu: 150ms;
         --km-motion-edge: 150ms;
         --km-motion-recolor: 150ms;
         --km-motion-drop: 0px;
@@ -342,6 +344,8 @@ form. Hover is the one exception: its colours change at once.
     --km-motion-unfocus: 0.01ms;
     --km-motion-stagger: 0.01ms;
     --km-motion-swap: 0.01ms;
+    --km-motion-hover: 150ms;
+    --km-motion-menu: 150ms;
     --km-motion-edge: 150ms;
     --km-motion-recolor: 150ms;
     --km-motion-drop: 0px;
@@ -354,6 +358,7 @@ form. Hover is the one exception: its colours change at once.
 
 :root[data-km-reduced~="menu"] .km-header__nav {
     --km-motion-surface: 0.01ms;
+    --km-motion-menu: 150ms;
     --km-motion-drop: 0px;
     --km-motion-shrink: 1;
 }
@@ -589,8 +594,8 @@ html {
     -webkit-font-smoothing: antialiased;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    html {
+@media (scripting: none) and (prefers-reduced-motion: no-preference) {
+    html:not([data-km-motion="reduce"], [data-km-reduced~="glide"]) {
         scroll-behavior: smooth;
     }
 }
@@ -2355,7 +2360,7 @@ item keeps its full text. On a phone the trail takes the place of the section.
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: "...";
+    text-overflow: ellipsis;
 }
 
 @media (width < 768px) {
@@ -2505,7 +2510,7 @@ and, after a click on a card, when it leaves, so its edges stay soft.
     min-width: 0;
     margin: 0;
     overflow: hidden;
-    text-overflow: "...";
+    text-overflow: ellipsis;
     white-space: nowrap;
     font-size: var(--km-pager-title);
     font-weight: var(--km-weight-h2);
@@ -2558,7 +2563,7 @@ and, after a click on a card, when it leaves, so its edges stay soft.
     flex: 0 1 auto;
     min-width: 0;
     overflow: hidden;
-    text-overflow: "...";
+    text-overflow: ellipsis;
 }
 
 .km-pager__name {
@@ -2674,8 +2679,9 @@ colour moves on its own.
     }
 
     @media (pointer: coarse) {
-        width: 2rem;
-        height: 2rem;
+        width: var(--km-space-11);
+        height: var(--km-space-11);
+        margin: calc((2rem - var(--km-space-11)) / 2);
     }
 }
 

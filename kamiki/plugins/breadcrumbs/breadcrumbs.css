@@ -7,7 +7,7 @@ Created on: 14 December 2026
 Last updated on: 26 December 2026
 
 The trail in the eyebrow of a page. The first item keeps its full text. Each
-later item that doesn't fit ends in three dots, and the long items share the
+later item that doesn't fit ends in an ellipsis, and the long items share the
 free room equally, so a short item keeps its full text. On a phone only the
 page above shows, with no arrow. A part after the trail comes next to it.
 */
@@ -51,7 +51,7 @@ page above shows, with no arrow. A part after the trail comes next to it.
 .km-breadcrumbs__current {
     min-width: 0;
     overflow: hidden;
-    text-overflow: "...";
+    text-overflow: ellipsis;
 }
 
 .km-breadcrumbs__link {

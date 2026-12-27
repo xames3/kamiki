@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -345,7 +345,7 @@ A new colour mode sends km:colormode on the document::
         const end = clamp(target, 0, Math.max(0, far));
         if (Math.abs(end - start) < 1) return Promise.resolve(true);
         if (reduced('glide')) {
-            scroller.scrollTo({ [side]: end });
+            scroller.scrollTo({ [side]: end, behavior: 'instant' });
             return Promise.resolve(true);
         }
         const duration = clamp(
@@ -1249,10 +1249,7 @@ A new colour mode sends km:colormode on the document::
         let stopped = false;
         const apply = () => {
             if (stopped) return;
-            const behavior = root.style.scrollBehavior;
-            root.style.scrollBehavior = 'auto';
-            window.scrollTo(0, anchorTop(target));
-            root.style.scrollBehavior = behavior;
+            window.scrollTo({ top: anchorTop(target), behavior: 'instant' });
         };
         const watch = new ResizeObserver(() => requestAnimationFrame(apply));
         const stop = () => {

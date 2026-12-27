@@ -68,6 +68,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "env",
         "fail",
         "given",
+        "held",
         "host",
         "ids",
         "lineno",

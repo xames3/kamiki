@@ -4,7 +4,7 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The fold of a long page. The content fills the room from its top to the end of
 the first screen. The button opens or folds the rest with the core Fold. A page
@@ -12,8 +12,8 @@ that isn't much longer than its room on this screen stays open. The history
 keeps the state of the fold and the place of the reader, so Back, Forward and a
 reload come back to them. The fold opens at once for a link or a hash into the
 folded text. It also opens for focus or a selection below the dock, and for the
-first search match below it (km:match). Each change of the fold sends km:fold on
-the document.
+first search match below it (km:uncover). Each change of the fold sends km:fold
+on the document.
 */
 
 (() => {
@@ -263,7 +263,7 @@ the document.
             }
         });
 
-        document.addEventListener('km:match', (event) => {
+        document.addEventListener('km:uncover', (event) => {
             if (buried(event.target)) toggle(true, false);
         });
 

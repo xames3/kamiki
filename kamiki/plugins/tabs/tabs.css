@@ -1,0 +1,179 @@
+/*
+Kamiki Tabs
+===========
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 27 December 2026
+Last updated on: 27 December 2026
+
+A row of titles in a round frame, and the panel of the selected title. A radio
+button before each title keeps the choice, so the panels also change with no
+script. The pill behind the selected title slides, and tabs.js gives its place
+and its size. A row that is wider than the page scrolls. The hover of a title
+keeps its time when the set has a speed.
+*/
+
+.km-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: 100%;
+    margin: var(--km-space-8) 0;
+}
+
+.km-tabs--align-left {
+    justify-content: flex-start;
+}
+
+.km-tabs--align-right {
+    justify-content: flex-end;
+}
+
+.km-tabs__frame {
+    display: flex;
+    max-width: 100%;
+    border: 1px solid hsl(var(--km-color-border));
+    border-radius: var(--km-radius-round);
+}
+
+.km-tabs__bar {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    max-width: 100%;
+    padding: var(--km-space-1-5);
+    border-radius: inherit;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+
+    &::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: var(--km-tabs-width, 0);
+        height: var(--km-tabs-height, 0);
+        border-radius: var(--km-radius-round);
+        background-color: hsl(var(--km-color-button-dark-bg));
+        translate: var(--km-tabs-x, 0) var(--km-tabs-y, 0);
+    }
+}
+
+.km-tabs__bar--sliding::before {
+    transition:
+        translate var(--km-motion-surface) var(--km-ease-smooth),
+        width var(--km-motion-surface) var(--km-ease-smooth);
+}
+
+.km-tabs__input {
+    flex: none;
+    width: 1px;
+    height: 1px;
+    margin: 0 -1px 0 0;
+    opacity: 0;
+    appearance: none;
+}
+
+.km-tabs__label {
+    position: relative;
+    flex: none;
+    padding: var(--km-space-2) var(--km-space-3-5);
+    border-radius: var(--km-radius-round);
+    white-space: nowrap;
+    font-size: var(--km-font-size-down-1);
+    font-weight: var(--km-weight-button);
+    color: hsl(var(--km-color-nav-fg));
+    user-select: none;
+    cursor: pointer;
+    transition: color var(--km-motion-hover) var(--km-ease-hover);
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: calc(var(--km-space-1-5) * -1) 0;
+    }
+
+    @media (hover: hover) {
+        &:hover {
+            color: hsl(var(--km-color-text-up-1));
+        }
+    }
+
+    &:active {
+        color: hsl(var(--km-color-text-down-1));
+    }
+
+    @media (pointer: coarse) {
+        min-width: var(--km-space-11);
+        text-align: center;
+    }
+}
+
+.km-tabs__input:checked + .km-tabs__label {
+    color: hsl(var(--km-color-nav-fg-current));
+    transition: color var(--km-motion-surface) var(--km-ease-smooth);
+
+    @media (scripting: none) {
+        background-color: hsl(var(--km-color-button-dark-bg));
+    }
+
+    @media (forced-colors: active) {
+        background-color: Highlight;
+        color: HighlightText;
+        forced-color-adjust: none;
+    }
+}
+
+.km-tabs__input:focus-visible + .km-tabs__label {
+    outline: 2px solid hsl(var(--km-color-focus));
+    outline-offset: 2px;
+}
+
+.km-tabs__icon {
+    margin-inline-end: var(--km-glyph-gap);
+}
+
+.km-tabs__icon--after {
+    margin-inline: var(--km-glyph-gap) 0;
+}
+
+.km-tab {
+    display: none;
+    width: 100%;
+    min-width: 0;
+    padding-block: var(--km-space-10) var(--km-space-3);
+
+    & > :is(:first-child, :empty[id]:first-child + *) {
+        margin-top: 0;
+    }
+
+    & > :last-child {
+        margin-bottom: 0;
+    }
+
+    & > p {
+        margin-bottom: var(--km-space-6);
+    }
+
+    & > p:last-child {
+        margin-bottom: 0;
+    }
+}
+
+.km-tabs:has(.km-tabs__input:nth-of-type(1):checked) > .km-tab:nth-of-type(2),
+.km-tabs:has(.km-tabs__input:nth-of-type(2):checked) > .km-tab:nth-of-type(3),
+.km-tabs:has(.km-tabs__input:nth-of-type(3):checked) > .km-tab:nth-of-type(4),
+.km-tabs:has(.km-tabs__input:nth-of-type(4):checked) > .km-tab:nth-of-type(5),
+.km-tabs:has(.km-tabs__input:nth-of-type(5):checked) > .km-tab:nth-of-type(6),
+.km-tabs:has(.km-tabs__input:nth-of-type(6):checked) > .km-tab:nth-of-type(7) {
+    display: block;
+    animation: km-tab-in var(--km-motion-surface) var(--km-ease-smooth);
+}
+
+@keyframes km-tab-in {
+    from {
+        opacity: 0;
+    }
+}

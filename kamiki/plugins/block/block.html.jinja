@@ -1,0 +1,37 @@
+{#
+Kamiki Block
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 27 December 2026
+Last updated on: 27 December 2026
+
+A card with its title, its texts and its content. The link comes last
+and covers the card, so a link in the content still works.
+-#}
+{%- from "components/helpers.html.jinja" import km_tab with context -%}
+<div class="{{ [kamiki.directive.bem(*kamiki.directive.modifiers), kamiki.directive.classes]|km_classes }}"
+     {{- {"id": kamiki.directive.ids|first}|xmlattr }}>
+    {%- if kamiki.directive.above -%}
+        <div class="{{ kamiki.directive.bem.above }}">{{ kamiki.directive.above }}</div>
+    {%- endif -%}
+    <div class="{{ kamiki.directive.bem.body }}">
+        {%- for km_id in kamiki.directive.ids[1:] -%}
+            <span id="{{ km_id }}"></span>
+        {%- endfor -%}
+        <div class="{{ kamiki.directive.bem.title }}">{{ kamiki.directive.title }}</div>
+        {%- if kamiki.directive.below -%}
+            <div class="{{ kamiki.directive.bem.below }}">{{ kamiki.directive.below }}</div>
+        {%- endif -%}
+        {{- kamiki.directive.content -}}
+    </div>
+    {%- if kamiki.directive.footer -%}
+        <div class="{{ kamiki.directive.bem.footer }}">{{ kamiki.directive.footer }}</div>
+    {%- endif -%}
+    {%- if kamiki.directive.url -%}
+        <a href="{{ kamiki.directive.url }}"
+           class="{{ kamiki.directive.bem.link }}"
+           aria-label="{{ kamiki.directive.title|striptags }}"
+           {{ km_tab(kamiki.directive.new_tab) }}></a>
+    {%- endif -%}
+</div>

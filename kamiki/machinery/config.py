@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -48,6 +48,7 @@ from kamiki.machinery.contracts import RESERVED_ON_ROLES
 from kamiki.machinery.contracts import Contract
 from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import ItemError
+from kamiki.machinery.contracts import Line
 from kamiki.machinery.contracts import List
 from kamiki.machinery.contracts import Mapping
 from kamiki.machinery.contracts import Names
@@ -731,6 +732,12 @@ def values_of(
                 raise KamikiError(
                     f"{name}: expected argument=True only on a Directive,"
                     " got it on another class instead",
+                    *value.place,
+                )
+            if isinstance(value, Line) and not cls._arguments:
+                raise KamikiError(
+                    f"{name}: expected a Line only on a Directive, got it on"
+                    " another class instead",
                     *value.place,
                 )
             if value.option and not conventions["option"]:

@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, and its docstring lists each option. Each
@@ -97,6 +97,14 @@ a column reads the number of the columns that hold it::
                     f" {self.span} instead"
                 )
 
+A `Line` is an option or an argument with roles, and its template
+value is HTML. `narrow` tells that a directive has less room than the
+page, so the blocks in it go one below the other::
+
+    class Column(Directive):
+        allowed_in = "columns"
+        narrow = True
+
 The machinery checks the names when the build starts, and it checks
 each page one time, when Sphinx reads it. It reads the nodes that the
 `run` of the base gives.
@@ -127,10 +135,12 @@ from kamiki.machinery.config import instances
 from kamiki.machinery.config import methods_of
 from kamiki.machinery.config import named
 from kamiki.machinery.config import parent_of
+from kamiki.machinery.contracts import Line
 from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.contracts import Url
 from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import either
 from kamiki.machinery.errors import listed
@@ -145,11 +155,19 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
+    from kamiki.machinery.contracts import Contract
+
 FACTS: t.Final[tuple[str, ...]] = ("clickable", "wide")
 PLACES: t.Final[dict[str, tuple[type[nodes.Element], ...]]] = {
     "page": (nodes.document, nodes.section),
     "section": (nodes.section,),
 }
+LINKS: t.Final = (
+    nodes.reference
+    | nodes.footnote_reference
+    | addnodes.pending_xref
+    | addnodes.download_reference
+)
 
 
 class Refusal(t.NamedTuple):
@@ -215,6 +233,8 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     :cvar clickable: Whether it has its own controls to click.
     :cvar wide: Whether it needs more width than a table cell has. A
         table cell refuses it.
+    :cvar narrow: Whether it has less room than the page. Blocks in it
+        make no rows.
     :cvar once: Whether it goes only once on a page.
     :cvar allowed_in: Where it must be: `page` for the page itself,
         `section` for a section or the directives that can hold it.
@@ -229,6 +249,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     final_argument_whitespace = Attribute(Switch(default=False))
     clickable = Attribute(Switch(default=False))
     wide = Attribute(Switch(default=False))
+    narrow = Attribute(Switch(default=False))
     once = Attribute(Switch(default=False))
     allowed_in = Attribute(Names(Text(), default=()))
     allows = Attribute(Names(Text(), default=()))
@@ -260,14 +281,19 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             **dict.fromkeys(cls.spec.options, directives.unchanged),
         )
         argument = argument_of(cls)
+        spec = cls.spec
         if argument:
             cls.required_arguments = 1  # type: ignore[assignment]
-        spec = cls.spec
+        if isinstance(spec.values.get(argument), Line):
+            cls.final_argument_whitespace = True  # type: ignore[assignment]
         facts = (each for each in FACTS if getattr(spec, each))
         cls.spec = copy.replace(
             spec,
             argument=argument,
             required_arguments=cls.required_arguments,
+            final_argument_whitespace=cls.final_argument_whitespace,
+            lines=named_as(spec, Line),
+            addresses=named_as(spec, Url),
             marks=frozenset((spec.name, *facts)),
             refusals=methods_of(cls, parent_of(cls), "refusals", refusals),
         )
@@ -326,11 +352,18 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
                 return templates.use_of(node, self.pagename, self.doctree)
         return None
 
+    def get_source_info(self) -> tuple[t.Any, int | None]:
+        """Return the place of the use, also when Sphinx writes."""
+        if "_node" in vars(self):
+            return get_source_line(self._node)
+        return super().get_source_info()
+
     def run(self) -> list[nodes.Node]:
         """Give the node of the use, which the template renders later.
 
-        :return: The node, with the parsed content when the directive
-            takes content.
+        :return: The node, with each parsed `Line`, and the parsed
+            content when the directive takes content. Then what
+            docutils tells of each `Line`.
         """
         options = self.spec.options
         names = [options[each] for each in self.options if each in options]
@@ -344,9 +377,19 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         )
         self.set_source_info(node)
         self.add_name(node)
+        messages: list[nodes.Node] = []
+        for name in names:
+            if name in self.spec.lines:
+                line, more = parsed_line(self, name)
+                node += line
+                messages += more
+            elif name in self.spec.addresses:
+                address = templates.km_address(source=getattr(self, name))
+                self.set_source_info(address)
+                node += address
         if self.spec.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
-        return [node]
+        return [node, *messages]
 
 
 def argument_of(cls: type[Directive]) -> str:
@@ -377,6 +420,43 @@ def argument_of(cls: type[Directive]) -> str:
             *spec.place,
         )
     return names[0]
+
+
+def named_as(spec: Spec, kind: type[Contract]) -> tuple[str, ...]:
+    """Return the values of a directive with one kind of contract.
+
+    :param spec: The spec of the directive.
+    :param kind: The contract, for example `Line`.
+    :return: The names of the values.
+    """
+    return tuple(
+        name for name, value in spec.values.items() if isinstance(value, kind)
+    )
+
+
+def parsed_line(
+    use: Directive, name: str
+) -> tuple[templates.km_line, list[nodes.system_message]]:
+    """Parse a `Line` of a use, as docutils parses a paragraph.
+
+    :param use: The use, while docutils runs it.
+    :param name: The name of the value, for example `above`.
+    :return: The node of the line, and what docutils tells of it.
+    :raises KamikiError: For a line with no words.
+    """
+    text = getattr(use, name)
+    at = "" if name == use.spec.argument else name.replace("_", "-")
+    source, first = use.get_source_info()
+    line = first = first or 0
+    if at and source:
+        line = option_line(source, first, at)
+    found, messages = use.parse_inline(text, lineno=use.lineno + line - first)
+    node = templates.km_line(text, "", *found, km_name=name)
+    node.source, node.line = source, line
+    if not (messages or node.astext().strip()):
+        where = f"{option(at)} " if at else ""
+        use.fail(f"{where}expected some words, got none instead", at)
+    return node, messages
 
 
 @events.on("config-inited", priority=200)
@@ -678,6 +758,31 @@ def hosts(node: nodes.Node) -> Iterator[nodes.Element]:
             yield node
 
 
+def is_narrow(node: nodes.Element) -> bool:
+    """Return whether a node is in a directive with `narrow`.
+
+    :param node: The node.
+    :return: Whether a directive around it, at each depth, is narrow.
+    """
+    return any(
+        isinstance(host, templates.km_directive) and spec_of(host).narrow
+        for host in hosts(node)
+    )
+
+
+def linked_lines(node: nodes.Element) -> Iterator[str]:
+    """Give the name of each `Line` of a directive that has a link.
+
+    :param node: The node of one use of the directive.
+    :return: The names of the values, for example `above`.
+    """
+    for child in node.children:
+        if isinstance(child, templates.km_line) and any(
+            isinstance(each, LINKS) for each in child.findall()
+        ):
+            yield child["km_name"]
+
+
 def contents(node: nodes.Element) -> Iterator[nodes.Element]:
     """Give each thing that a node holds directly.
 
@@ -695,7 +800,7 @@ def contents(node: nodes.Element) -> Iterator[nodes.Element]:
         ):
             yield child[0]
         elif isinstance(child, nodes.Element) and not isinstance(
-            child, nodes.Invisible | nodes.system_message
+            child, nodes.Invisible | nodes.system_message | templates.PARTS
         ):
             yield child
 

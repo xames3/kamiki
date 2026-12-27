@@ -68,6 +68,7 @@ kamiki = "kamiki"
 
 [project.entry-points."kamiki.plugins"]
 admonition = "kamiki.plugins.admonition"
+block = "kamiki.plugins.block"
 breadcrumbs = "kamiki.plugins.breadcrumbs"
 code = "kamiki.plugins.code"
 columns = "kamiki.plugins.columns"

@@ -97,5 +97,5 @@ switch of the footer.
     stroke: currentcolor;
     stroke-linecap: round;
     stroke-dasharray: 100;
-    stroke-dashoffset: calc(100 - var(--km-scroll-progress, 0));
+    stroke-dashoffset: calc(100px - var(--km-scroll-progress, 0) * 1px);
 }

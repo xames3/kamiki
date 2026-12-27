@@ -30,6 +30,7 @@ from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.errors import one_of
 from kamiki.machinery.errors import option_line
 from kamiki.machinery.prose import SIZED
+from kamiki.machinery.prose import around
 
 ZOOM: t.Final[str] = "zoom"
 EFFECTS: t.Final[tuple[str, ...]] = ("greyscale", ZOOM)
@@ -56,9 +57,7 @@ class FigureEffects(Translator):
         :param node: The image. The frame takes its place on the page,
             so it takes the classes and the side of the image too.
         """
-        outer = node.parent
-        if isinstance(outer, nodes.reference):
-            outer = outer.parent
+        outer = around(node)
         framed = isinstance(outer, nodes.figure)
         self.km_check(node, "figure" if framed else "image", "class")
         bem = Figure.current.bem

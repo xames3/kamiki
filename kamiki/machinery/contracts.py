@@ -65,6 +65,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "directive",
         "doctree",
         "env",
+        "fail",
         "given",
         "host",
         "ids",
@@ -158,6 +159,7 @@ TIME: t.Final[re.Pattern[str]] = re.compile(r"([0-9]+(?:\.[0-9]+)?)(ms|s)")
 LENGTH: t.Final[re.Pattern[str]] = re.compile(
     r"(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,3})?rem|0"
 )
+SCHEMES: t.Final[tuple[str, ...]] = ("https", "http", "mailto")
 DATE_FORMAT: t.Final[str] = "%d %b %Y"
 DIRECTIVE: t.Final[re.Pattern[str]] = re.compile(r"%(-?.)")
 DATE_PARTS: t.Final[dict[str, str]] = {

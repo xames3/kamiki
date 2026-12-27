@@ -4,7 +4,7 @@ Kamiki
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 Kamiki is a theme and an extension for Sphinx. It gives a site its
 layout, its styles, its directives and its roles.
@@ -32,8 +32,8 @@ from kamiki.machinery import metadata
 from kamiki.machinery import templates
 from kamiki.machinery.config import conf
 from kamiki.machinery.errors import KamikiError
-from kamiki.machinery.plugins import env_version
 from kamiki.machinery.plugins import load
+from kamiki.machinery.plugins import metadata_of
 from kamiki.machinery.plugins import shipped
 
 if t.TYPE_CHECKING:
@@ -74,9 +74,4 @@ def setup(app: Sphinx) -> ExtensionMetadata:
     config.add_config_values(app)
     metadata.add_fields()
     events.connect(app)
-    return {
-        "version": __version__,
-        "env_version": env_version(__version__),
-        "parallel_read_safe": safe,
-        "parallel_write_safe": safe,
-    }
+    return metadata_of(__version__, safe=safe)

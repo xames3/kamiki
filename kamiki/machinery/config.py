@@ -224,27 +224,53 @@ def rule[F: Callable[..., t.Any]](*names: str) -> Callable[[F], F]:
     :raises KamikiError: For no names, or a function that isn't a
         method.
     """
-    given: tuple[t.Any, ...] = names
+    return named(
+        names,
+        rules,
+        Rule,
+        expected="@rule with the names of the values that the rule reads",
+        method="@rule on a method of a Config or a Directive class",
+    )
+
+
+def named[F: Callable[..., t.Any]](
+    names: tuple[t.Any, ...],
+    found: dict[Callable[..., t.Any], t.Any],
+    kind: Callable[..., t.Any],
+    *,
+    expected: str,
+    method: str,
+) -> Callable[[F], F]:
+    """Return a decorator that records a method with its names.
+
+    :param names: The names that the decorator takes.
+    :param found: The dict that keeps each method.
+    :param kind: What the dict keeps, for example `Rule`.
+    :param expected: The decorator with its names, for the error.
+    :param method: The decorator on its method, for the error.
+    :return: The decorator, which gives back the same function.
+    :raises KamikiError: For no names, or a function that isn't a
+        method.
+    """
 
     def declare(function: F) -> F:
-        """Record the function as a rule, and give it back."""
-        if not given or function in given:
+        """Record the function, and give it back."""
+        if not names or function in names:
             raise KamikiError(
-                "expected @rule with the names of the values that the rule"
-                " reads, got none instead",
+                f"expected {expected}, got none instead",
                 *events.place_of(function),
             )
         if not events.is_method(function):
             raise KamikiError(
-                "expected @rule on a method of a Config or a Directive"
-                f" class, got the function {function.__name__} instead",
+                f"expected {method}, got the function {function.__name__}"
+                " instead",
                 *events.place_of(function),
             )
-        rules[function] = Rule(function, names)
+        found[function] = kind(function, names)
         return function
 
-    if given and callable(given[0]):
-        declare(given[0])
+    if names and callable(names[0]):
+        declare(names[0])
     return declare
 
 
@@ -441,6 +467,32 @@ class Config:
             if field in found:
                 values[name] = found[field]
         return types.SimpleNamespace(**values)
+
+    def fail(self, message: str, at: str) -> t.NoReturn:
+        """Stop the build at the place that gives a value.
+
+        A property stops the build for a value that it can't use::
+
+            try:
+                return Icons.current.draw(self.icon)
+            except ValueError as error:
+                self.fail(str(error), "icon")
+
+        :param message: The message, without the name of the value.
+        :param at: The value that is wrong, for example `icon`.
+        :raises KamikiError: Always. It points to the field of the
+            page, else to what the site set.
+        """
+        pagename = getattr(self, "pagename", "")
+        field = self.spec.fields.get(at)
+        if field in self._app.env.metadata.get(pagename, {}):
+            where = f":{field}"
+            file = str(self._app.env.doc2path(pagename))
+            raise KamikiError(
+                f"{where}: {message}", file, line_of(file, where)
+            )
+        source = source_of(self.spec.group, at)
+        raise KamikiError(f"{source.where}: {message}", *source.place)
 
 
 def origin() -> tuple[str, int]:
@@ -1221,7 +1273,7 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
         given.items(), key=lambda item: item[1].line
     ):
         check_name(group, name, setting)
-    sources: dict[tuple[str, str], Source] = {}
+    sources.clear()
     for group, cls in groups.items():
         instance = instances[group]
         written: dict[str, str] = {}
@@ -1262,8 +1314,8 @@ def read_conf(app: Sphinx, config: SphinxConfig) -> None:
                     )
                     written[name] = found
         vars(instance)["given"] = types.MappingProxyType(written)
-    refuse_unmet(sources)
-    run_rules(sources)
+    refuse_unmet()
+    run_rules()
 
 
 def flat_name(group: str, name: str) -> str:
@@ -1301,10 +1353,25 @@ class Source(t.NamedTuple):
     keys: dict[t.Any, int]
 
 
-def refuse_unmet(sources: dict[tuple[str, str], Source]) -> None:
+sources: t.Final[dict[tuple[str, str], Source]] = {}
+
+
+def source_of(group: str, name: str) -> Source:
+    """Return where the site set a value.
+
+    :param group: The group, for example `feedback`.
+    :param name: The name of the value, for example `icon`.
+    :return: The place, or only the name for a value that the site
+        didn't set.
+    """
+    return sources.get(
+        (group, name), Source(f"kamiki.conf.{group}.{name}", (), {})
+    )
+
+
+def refuse_unmet() -> None:
     """Refuse each value that the site set and that has no effect.
 
-    :param sources: Where the site set each value, by group and name.
     :raises KamikiError: For the first one, also when it's the same as
         the default. The error points to the line of the value.
     """
@@ -1332,10 +1399,9 @@ def unmet(cls: type[Config], name: str) -> str | None:
     return f"expected {other} {setting!r} for {name}, got {got} instead"
 
 
-def run_rules(sources: dict[tuple[str, str], Source]) -> None:
+def run_rules() -> None:
     """Run each rule of the active groups with values from conf.py.
 
-    :param sources: Where the site set each value, by group and name.
     :raises KamikiError: For the first rule that gives a message. The
         error points to the first named value that the site set, or to
         the line of the key of an `ItemError`.
@@ -1359,9 +1425,7 @@ def run_rules(sources: dict[tuple[str, str], Source]) -> None:
             ]
             where, place, keys = next(
                 (source for source in given if key in source.keys),
-                given[0]
-                if given
-                else Source(f"kamiki.conf.{group}.{each.names[0]}", (), {}),
+                given[0] if given else source_of(group, each.names[0]),
             )
             if key in keys and place:
                 place = (place[0], keys[key])

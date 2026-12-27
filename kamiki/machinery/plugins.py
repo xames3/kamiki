@@ -131,6 +131,22 @@ def env_version(version: str) -> int:
     return major * 1_000_000 + minor * 1_000 + patch
 
 
+def metadata_of(version: str, *, safe: bool) -> ExtensionMetadata:
+    """Return what the `setup` of an extension gives Sphinx.
+
+    :param version: The version, for example `1.2.3`.
+    :param safe: Whether Sphinx can read and write the pages in
+        parallel with the extension.
+    :return: The version, its `env_version` and the parallel flags.
+    """
+    return {
+        "version": version,
+        "env_version": env_version(version),
+        "parallel_read_safe": safe,
+        "parallel_write_safe": safe,
+    }
+
+
 @functools.cache
 def entry_points() -> dict[str, importlib.metadata.EntryPoint]:
     """Return the entry points of the installed plugins by name.
@@ -546,11 +562,6 @@ def setup_of(
         start(app, classes)
         for locale in locales:
             app.add_message_catalog("sphinx", locale)
-        return {
-            "version": version,
-            "env_version": env_version(version),
-            "parallel_read_safe": safe,
-            "parallel_write_safe": safe,
-        }
+        return metadata_of(version, safe=safe)
 
     return setup

@@ -31,13 +31,11 @@ from urllib.parse import quote
 
 from kamiki.machinery import Config
 from kamiki.machinery import rule
-from kamiki.machinery.config import line_of
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.contracts import is_path
 from kamiki.machinery.dates import Dates
-from kamiki.machinery.errors import KamikiError
 from kamiki.machinery.site import Site
 
 TYPES: t.Final[tuple[str, ...]] = (
@@ -117,12 +115,10 @@ class Preview(Config):
             if fields["alt"] not in found:
                 alt = ""
             if is_path(image) and not home:
-                source = str(self._app.env.doc2path(self.pagename))
-                raise KamikiError(
-                    f":{fields['image']}: expected a full address, got"
-                    f" {image} instead; set html_baseurl",
-                    source,
-                    line_of(source, f":{fields['image']}"),
+                self.fail(
+                    f"expected a full address, got {image} instead; set"
+                    " html_baseurl",
+                    "image",
                 )
         if image and is_path(image):
             image = f"{home.rstrip('/')}/" + quote(

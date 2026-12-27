@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -680,6 +680,17 @@ class km_directive(nodes.Element):
     kind: t.ClassVar[str] = "directive"
 
 
+class km_line(nodes.TextElement):
+    """The node of a `Line` of a directive, with its roles."""
+
+
+class km_address(nodes.raw):
+    """The node of an address of a directive, for the link check."""
+
+
+PARTS: t.Final = km_line | km_address
+
+
 class km_role(nodes.inline):
     """The node of one use of a Kamiki role."""
 
@@ -710,11 +721,7 @@ class Markup(Config, abstract=True):
 
     if t.TYPE_CHECKING:
         name: str
-
-        def get_source_info(
-            self, lineno: int | None = None
-        ) -> tuple[t.Any, int | None]:
-            """Return the file and the line of the use."""
+        get_source_info: Callable[..., tuple[t.Any, int | None]]
 
     def __init_subclass__(cls, **keywords: t.Any) -> None:
         """Add the name, the options and the BEM block to the spec.
@@ -954,7 +961,13 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
         "ids": node["ids"],
     }
     if kind == "directive" and node.children:
-        values["content"] = content(translator, node)
+        for each in node.children:
+            if isinstance(each, km_line):
+                values[each["km_name"]] = content(translator, each.children)
+        values["content"] = content(
+            translator,
+            [each for each in node.children if not isinstance(each, PARTS)],
+        )
     found = Namespace(
         pagename, doctree, **{kind: Values(f"{NAME}.{kind}", values)}
     )
@@ -1006,17 +1019,17 @@ def linked(node: nodes.Node | None) -> bool:
 
 
 def content(
-    translator: HTML5Translator, node: nodes.Element
+    translator: HTML5Translator, children: Iterable[nodes.Node]
 ) -> markupsafe.Markup:
     """Return the HTML of the parsed content of a use.
 
     :param translator: The translator of the page. It writes the
         content, as it writes the rest of the page.
-    :param node: The node of the use.
+    :param children: The nodes of the content.
     :return: The HTML, which the template doesn't escape.
     """
     body, translator.body = translator.body, []
-    for child in node.children:
+    for child in children:
         child.walkabout(translator)
     html, translator.body = "".join(translator.body), body
     return markupsafe.Markup(html)  # noqa: S704

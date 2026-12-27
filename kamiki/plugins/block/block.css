@@ -1,0 +1,155 @@
+/*
+Kamiki Block
+============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 27 December 2026
+Last updated on: 27 December 2026
+
+A card with a title and some content, and the row that holds cards of one
+size. On a phone, each card has the full width. The link of a card covers it,
+and the links in its content are above that link.
+*/
+
+:root {
+    --km-color-block-bg: var(--km-color-surface-up-2);
+    --km-color-block-bg-hover: var(--km-color-surface-up-3);
+    --km-color-block-bg-active: var(--km-color-surface-up-4);
+}
+
+.km-blocks {
+    --km-blocks-gap-x: var(--km-space-1-5);
+    --km-blocks-gap-y: var(--km-space-2);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: stretch;
+    gap: var(--km-blocks-gap-y) var(--km-blocks-gap-x);
+    margin: var(--km-space-8) 0;
+}
+
+.km-block {
+    position: relative;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+        "above"
+        "body"
+        "footer";
+    min-width: 0;
+    width: 100%;
+    border-radius: var(--km-radius-normal);
+    overflow-wrap: anywhere;
+    background-color: hsl(var(--km-color-block-bg));
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    & a:not(.km-block__link) {
+        position: relative;
+        z-index: 2;
+    }
+
+    & + & {
+        margin-top: var(--km-space-2);
+    }
+
+    .km-blocks > & {
+        margin-top: 0;
+    }
+
+    @media (forced-colors: active) {
+        outline: 1px solid transparent;
+    }
+}
+
+@media (width >= 768px) {
+    .km-blocks > .km-block--size-small {
+        width: calc((100% - 2 * var(--km-blocks-gap-x)) / 3);
+    }
+
+    .km-blocks > .km-block--size-medium {
+        width: calc((100% - var(--km-blocks-gap-x)) / 2);
+    }
+}
+
+.km-block--link {
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-color-block-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-color-block-bg-active));
+    }
+}
+
+.km-block__above,
+.km-block__footer {
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.25rem;
+}
+
+.km-block__above {
+    grid-area: above;
+    padding: var(--km-space-4) var(--km-space-4) 0;
+    color: hsl(var(--km-color-secondary));
+}
+
+.km-block__footer {
+    grid-area: footer;
+    padding: var(--km-space-4);
+    color: hsl(var(--km-color-meta));
+}
+
+.km-block__body {
+    grid-area: body;
+    min-width: 0;
+    padding: var(--km-space-4);
+
+    & > p {
+        margin: var(--km-space-4) 0 0;
+        font-size: var(--km-font-size-down-1);
+        color: hsl(var(--km-color-secondary));
+    }
+
+    & > :last-child {
+        margin-bottom: 0;
+    }
+
+    &:has(> .km-block__below) {
+        display: flex;
+        flex-direction: column;
+    }
+
+    & > .km-block__below + * {
+        margin-top: auto;
+    }
+}
+
+.km-block__title {
+    font-weight: var(--km-weight-h3);
+    --km-tracking: var(--km-tracking-h3);
+    color: hsl(var(--km-color-title));
+
+    & + p {
+        margin-top: var(--km-space-2);
+    }
+
+    @media (width < 768px) {
+        line-height: 1.375;
+    }
+}
+
+.km-block__below {
+    margin: var(--km-space-1) 0 var(--km-space-6);
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.25rem;
+    color: hsl(var(--km-color-meta));
+}
+
+.km-block__link {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+}

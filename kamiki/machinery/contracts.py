@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -966,6 +966,34 @@ class Text(Contract):
         return self.check(text or "", str)
 
 
+class Line(Text):
+    """One line of rST, with its roles and links.
+
+    Only the argument or an option of a directive can be a `Line`. The
+    machinery reads it as docutils reads a paragraph, and the template
+    gets its HTML::
+
+        class Block(Directive):
+            title = Line(argument=True)
+            above = Line()
+
+        .. block:: The byline directive
+            :above: :fa-icon:regular:`heart` Teaching
+
+    The line needs words, so an icon alone stops the build. An argument
+    that is a `Line` can have spaces.
+    """
+
+    def verify(self) -> None:
+        """Check that only a use of a directive gives the line."""
+        for name in ("default", *NOT_ARGUMENTS):
+            if name != "option" and getattr(self, name):
+                raise ValueError(
+                    f"expected a Line without {name}, got one instead"
+                )
+        super().verify()
+
+
 class Words(Contract):
     """Two or more words or phrases, with `|` between them.
 
@@ -1731,6 +1759,8 @@ class Either(Contract):
         for each in self.pair:
             if not isinstance(each, Contract):
                 raise TypeError(f"expected a contract, got {each!r} instead")
+        if any(isinstance(each, Line) for each in self.contracts):
+            raise TypeError("expected a Line alone, got one with | instead")
         first, second = map(given_rules, self.pair)
         for name in first:
             if name in second:

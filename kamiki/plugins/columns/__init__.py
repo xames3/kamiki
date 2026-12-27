@@ -4,7 +4,7 @@ Kamiki Columns
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 25 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 Content side by side, in 1 to 6 columns. When a row is full, the next
 one starts. On a phone, the columns go one below the other::
@@ -142,6 +142,7 @@ class Column(Directive):
 
     has_content = True
     allowed_in = "columns"
+    narrow = True
     span = Number(int, min=1, max=6, default=1) | Text("auto")
 
     @rule("span")

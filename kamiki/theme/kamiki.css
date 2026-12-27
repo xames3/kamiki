@@ -2593,8 +2593,9 @@ it leaves after a click on a card. Thus its edges stay soft.
 /*
 Footer. It ends each page with the copyright and the licence of the site. A
 link in it draws its line from left to right on hover. On a site of mode system
-it holds the mode switch, which needs the script. While the mode changes, no
-colour moves on its own.
+it holds the mode switch, which needs the script. A plugin with a button in the
+same corner sets --km-footer-aside, so the switch keeps clear of it. While the
+mode changes, no colour moves on its own.
 */
 .km-document--recoloring *,
 .km-document--recoloring *::before,
@@ -2630,7 +2631,7 @@ colour moves on its own.
     align-items: flex-end;
 
     & > .km-footer__content {
-        flex: 1 1 12rem;
+        flex: 1 1 10rem;
         min-width: 0;
     }
 }
@@ -2639,6 +2640,7 @@ colour moves on its own.
     display: inline-flex;
     flex: none;
     padding: var(--km-space-1);
+    margin-inline-end: var(--km-footer-aside, 0rem);
 
     @media (scripting: none) {
         display: none;

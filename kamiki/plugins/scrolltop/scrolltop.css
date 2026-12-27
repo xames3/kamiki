@@ -8,19 +8,42 @@ Last updated on: 26 December 2026
 
 The round button at the bottom of the window that leads back to the top. It
 comes and goes with a small rise, and a ring around it shows how far down the
-page the reader is.
+page the reader is. In a narrow window it has its own place next to the mode
+switch of the footer.
 */
+
+:root {
+    --km-scrolltop-size: 2.75rem;
+    --km-scrolltop-inset: 2rem;
+}
+
+@media (width < 768px) {
+    :root {
+        --km-scrolltop-inset: 1.5rem;
+    }
+}
+
+:root:has(.km-scrolltop) {
+    --km-footer-aside:
+        clamp(
+            0rem,
+            var(--km-scrolltop-size) + var(--km-space-2) +
+            var(--km-scrolltop-inset) -
+            (100vw - var(--km-layout-container)) / 2,
+            var(--km-scrolltop-size) + var(--km-space-2)
+        );
+}
 
 .km-scrolltop {
     position: fixed;
     bottom: 2rem;
-    inset-inline-end: 2rem;
+    inset-inline-end: var(--km-scrolltop-inset);
     z-index: var(--km-layer-scrolltop);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--km-scrolltop-size);
+    height: var(--km-scrolltop-size);
     border-radius: var(--km-radius-round);
     font-size: var(--km-font-size-baseline);
     background-color: hsl(var(--km-color-button-dark-bg));
@@ -75,11 +98,4 @@ page the reader is.
     stroke-linecap: round;
     stroke-dasharray: 100;
     stroke-dashoffset: calc(100 - var(--km-scroll-progress, 0));
-}
-
-@media (width < 768px) {
-    .km-scrolltop {
-        bottom: 1.5rem;
-        inset-inline-end: 1.5rem;
-    }
 }

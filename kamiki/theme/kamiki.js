@@ -55,6 +55,11 @@ also waits for the entrance of the part::
 
     onVisible([field], () => count(duration), { rootMargin: '0px' });
 
+A plugin whose motion is in its CSS uses markVisible, which gives each part of
+a block the class km-sharpie--visible when the part comes into view::
+
+    markVisible('km-sharpie');
+
 A new colour mode sends km:colormode on the document::
 
     document.addEventListener('km:colormode', repaint);
@@ -949,6 +954,14 @@ A new colour mode sends km:colormode on the document::
                 });
         }, options);
         nodes.forEach((node) => observer.observe(node));
+    }
+
+    function markVisible(block) {
+        onVisible(
+            document.querySelectorAll(`.${block}`),
+            (part) => part.classList.add(`${block}--visible`),
+            { threshold: 0.1 },
+        );
     }
 
     function abandon(error) {
@@ -2374,6 +2387,7 @@ A new colour mode sends km:colormode on the document::
         isLightMode,
         isModifiedClick,
         launch,
+        markVisible,
         motion: {
             ease: motionEasing,
             length: animateLength,

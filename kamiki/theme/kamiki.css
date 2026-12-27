@@ -30,7 +30,6 @@ A token of one part comes with that part, in the CSS of its plugin.
 /* Tokens. A colour is an HSL triple, so a rule can add an alpha. */
 :root {
     --km-color-black: 0 0% 0%;
-    --km-color-white: 0 0% 100%;
     --km-color-surface-baseline: 0 0% 0%;
     --km-color-surface-up-1: 0 0% 4%;
     --km-color-surface-up-2: 0 0% 7%;
@@ -128,8 +127,6 @@ A token of one part comes with that part, in the CSS of its plugin.
         );
     --km-font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
     --km-font-mono: "Geist Mono", ui-monospace, monospace;
-    --km-font-system: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    --km-font-quote: serif;
     --km-font-size-down-3: 0.75rem;
     --km-font-size-down-2: 0.85rem;
     --km-font-size-nav: 0.875rem;
@@ -156,14 +153,12 @@ A token of one part comes with that part, in the CSS of its plugin.
     --km-tracking-body: -0.011em;
     --km-tracking-strong: -0.014em;
     --km-tracking-small: -0.003em;
-    --km-layer-more: 5;
     --km-layer-scrolltop: 10;
     --km-layer-header: 40;
     --km-layer-skip-link: 100;
     --km-layer-backdrop: 1000;
     --km-layer-sidebar: 1100;
     --km-layer-dropdown: 2000;
-    --km-layer-enlarge: 3000;
     --km-tooltip-hold: 1800ms;
 }
 
@@ -269,18 +264,14 @@ form. Hover is the one exception: its colours change at once.
 */
 :root {
     --km-motion-speed: 1;
-    --km-site-speed: var(--km-motion-speed);
     --km-motion-press: calc(200ms / var(--km-motion-speed));
     --km-motion-surface: calc(340ms / var(--km-motion-speed));
     --km-motion-sidebar: calc(340ms / var(--km-motion-speed));
-    --km-motion-state: calc(450ms / var(--km-motion-speed));
     --km-motion-content: calc(450ms / var(--km-motion-speed));
     --km-motion-fade: calc(250ms / var(--km-motion-speed));
     --km-motion-enter: calc(700ms / var(--km-motion-speed));
     --km-motion-focus: calc(1400ms / var(--km-motion-speed));
     --km-motion-unfocus: calc(450ms / var(--km-motion-speed));
-    --km-motion-stagger: calc(60ms / var(--km-motion-speed));
-    --km-motion-swap: calc(600ms / var(--km-motion-speed));
     --km-motion-hover: calc(150ms / var(--km-motion-speed));
     --km-motion-menu: calc(150ms / var(--km-motion-speed));
     --km-motion-edge: calc(200ms / var(--km-motion-speed));
@@ -315,14 +306,11 @@ form. Hover is the one exception: its colours change at once.
         --km-motion-press: 150ms;
         --km-motion-surface: 0.01ms;
         --km-motion-sidebar: 0.01ms;
-        --km-motion-state: 0.01ms;
         --km-motion-content: 0.01ms;
         --km-motion-fade: 150ms;
         --km-motion-enter: 0.01ms;
         --km-motion-focus: 0.01ms;
         --km-motion-unfocus: 0.01ms;
-        --km-motion-stagger: 0.01ms;
-        --km-motion-swap: 0.01ms;
         --km-motion-hover: 150ms;
         --km-motion-menu: 150ms;
         --km-motion-edge: 150ms;
@@ -336,14 +324,11 @@ form. Hover is the one exception: its colours change at once.
     --km-motion-press: 150ms;
     --km-motion-surface: 0.01ms;
     --km-motion-sidebar: 0.01ms;
-    --km-motion-state: 0.01ms;
     --km-motion-content: 0.01ms;
     --km-motion-fade: 150ms;
     --km-motion-enter: 0.01ms;
     --km-motion-focus: 0.01ms;
     --km-motion-unfocus: 0.01ms;
-    --km-motion-stagger: 0.01ms;
-    --km-motion-swap: 0.01ms;
     --km-motion-hover: 150ms;
     --km-motion-menu: 150ms;
     --km-motion-edge: 150ms;

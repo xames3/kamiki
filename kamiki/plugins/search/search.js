@@ -4,12 +4,12 @@ Kamiki Search
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 24 December 2026
+Last updated on: 26 December 2026
 
 The search box in the header opens on a click and closes when it loses the
 focus with no words in it, on Escape or on a click outside it. Cmd+K on an
 Apple device, else Ctrl+K, opens it from any place on the page. On the search
-page, the text of each result leaves out the byline and each part marked with
+page, the text of each result leaves out each part marked with
 data-km-search-skip. On a page that the reader opens from a search result,
 the first match that shows in the content goes to the centre of the window,
 and the page sends km:match on it.
@@ -19,7 +19,7 @@ and the page sends km:match on it.
 (() => {
     'use strict';
 
-    const SKIP = '.km-byline, [data-km-search-skip]';
+    const SKIP = '[data-km-search-skip]';
     const BLOCKS = 'p, li, h1, h2, h3, h4, h5, h6, label, div, figcaption, '
         + 'dt, dd';
     const TERMS = 'sphinx_highlight_terms';

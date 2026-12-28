@@ -110,6 +110,9 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     const CALM_TIMEOUT_MS = 1500;
     const HASH_SETTLE_MS = 2600;
     const HASH_STOPS = ['wheel', 'touchmove', 'keydown'];
+    const FOLDED = 'km-fold--folded';
+    const FOLDING = 'km-fold--folding';
+    const DOCK_IDLE = 'km-fold__dock--idle';
     const FOLD_STIRS = [
         'pointermove', 'pointerdown', 'keydown', 'touchstart', 'focusin',
         'scroll',
@@ -193,9 +196,10 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     }
 
-    function reduced(part) {
+    function reduced(part, node = root) {
         return prefersReducedMotion()
-            || root.matches(`[data-km-reduced~="${part}"]`);
+            || root.matches(`[data-km-reduced~="${part}"]`)
+            || Boolean(node.closest('.km-motion--reduced'));
     }
 
     function isLightMode() {
@@ -213,20 +217,22 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
     let timeProbe = null;
 
-    function durationMs(name) {
+    function durationMs(name, node = root) {
         if (!timeProbe) {
             timeProbe = document.createElement('div');
             timeProbe.setAttribute('aria-hidden', 'true');
             timeProbe.style.cssText = 'position: absolute; width: 0; '
                 + 'height: 0; visibility: hidden; pointer-events: none;';
-            root.append(timeProbe);
         }
+        node.append(timeProbe);
         timeProbe.style.setProperty(
             'transition-duration',
             `var(${name}, 0ms)`,
             'important',
         );
-        return msOf(getComputedStyle(timeProbe).transitionDuration);
+        const time = msOf(getComputedStyle(timeProbe).transitionDuration);
+        timeProbe.remove();
+        return time;
     }
 
     function flatDecay(target) {
@@ -305,8 +311,8 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         return high;
     }
 
-    function motionMs(name) {
-        return durationMs(`--km-motion-${name}`);
+    function motionMs(name, node) {
+        return durationMs(`--km-motion-${name}`, node);
     }
 
     function motionSpeed() {
@@ -420,7 +426,9 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     }
 
     function animateLength(element, property, from, to, part) {
-        const duration = reduced(part) ? 1 : motionMs('content');
+        const duration = reduced(part, element)
+            ? 1
+            : motionMs('content', element);
         return element.animate(
             [{ [property]: `${from}px` }, { [property]: `${to}px` }],
             { duration, easing: motionEasing(duration), fill: 'both' },
@@ -1120,9 +1128,10 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             return true;
         });
         if (!told) return [];
-        Array.from(folds).forEach(({ dock }, index) => (
-            dock?.style.setProperty('--km-leave-cover', `km-cover-${index}`)
-        ));
+        Array.from(folds).forEach(({ content, dock }, index) => {
+            if (!found.some(({ node }) => content?.contains(node))) return;
+            dock?.style.setProperty('--km-leave-cover', `km-cover-${index}`);
+        });
         parts.forEach(({ node, name }) => {
             node.style.viewTransitionName = name;
         });
@@ -1214,6 +1223,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         if (!fadeWatch) {
             fadeWatch = new ResizeObserver(soonFades);
             window.addEventListener('resize', soonFades, { passive: true });
+            document.addEventListener('km:fold', soonFades);
             document.fonts.ready.then(soonFades);
         }
         fadeWatch.observe(scroller);
@@ -1343,14 +1353,17 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
     class Fold {
         constructor(host, part, settled) {
-            const [block] = host.classList;
             this.host = host;
             this.part = part;
             this.settled = settled;
-            this.block = block;
-            this.content = host.querySelector(`.${block}__content`);
-            this.dock = host.querySelector(`.${block}__dock`);
-            this.button = this.dock?.querySelector(`.${block}__button`);
+            this.content = host.querySelector(':scope > .km-fold__content');
+            this.dock = host.querySelector(':scope > .km-fold__dock');
+            this.button = this.dock?.querySelector('.km-fold__button');
+            this.label = this.button?.querySelector('.km-fold__label');
+            if (this.button) {
+                this.content.id ||= `km-fold-${folds.size}`;
+                this.button.setAttribute('aria-controls', this.content.id);
+            }
             [host, this.content, this.dock].forEach((node) => opened.add(node));
             folds.add(this);
             this.awake = () => false;
@@ -1358,10 +1371,39 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             this.frame = 0;
             this.timer = 0;
             this.moved = 0;
+            this.turn = 0;
+            this.expanded = false;
+            this.folded = host.classList.contains(FOLDED);
         }
 
         get still() {
-            return reduced(this.part);
+            return reduced(this.part, this.host);
+        }
+
+        get moving() {
+            return this.host.classList.contains(FOLDING);
+        }
+
+        get height() {
+            return this.content.getBoundingClientRect().height;
+        }
+
+        get full() {
+            const { classList } = this.host;
+            const folded = classList.contains(FOLDED);
+            this.content.style.maxHeight = '';
+            classList.remove(FOLDED);
+            const { height } = this;
+            classList.toggle(FOLDED, folded);
+            return height;
+        }
+
+        get room() {
+            return parseFloat(this.token('room'));
+        }
+
+        set room(height) {
+            this.host.style.setProperty('--km-fold-room', `${height}px`);
         }
 
         get view() {
@@ -1382,7 +1424,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
         token(name) {
             return getComputedStyle(this.host)
-                .getPropertyValue(`--${this.block}-${name}`);
+                .getPropertyValue(`--km-fold-${name}`);
         }
 
         get gap() {
@@ -1399,18 +1441,26 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             this.run = null;
         }
 
+        shut(folded) {
+            this.host.classList.toggle(FOLDED, folded);
+            if (folded === this.folded) return;
+            this.folded = folded;
+            document.dispatchEvent(new Event('km:fold'));
+        }
+
         settle(open) {
             this.stop();
             if (open) entrance.show(this.content, this.view);
-            this.host.classList.remove(`${this.block}--folding`);
+            this.host.classList.remove(FOLDING);
+            this.shut(!open);
             this.settled(!open);
             this.content.style.maxHeight = '';
         }
 
         resize(open, from, to, frame) {
             this.stop();
-            this.host.classList.toggle(`${this.block}--folded`, !open);
-            this.host.classList.add(`${this.block}--folding`);
+            this.host.classList.toggle(FOLDED, !open);
+            this.host.classList.add(FOLDING);
             const run = animateLength(
                 this.content,
                 'maxHeight',
@@ -1445,7 +1495,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             const from = Math.min(box.height, Math.max(to, edge - box.top));
             if (from - to < 1) {
                 this.stop();
-                this.host.classList.add(`${this.block}--folded`);
+                this.host.classList.add(FOLDED);
                 this.settle(false);
                 return Promise.resolve();
             }
@@ -1472,6 +1522,57 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             if (window.scrollY > target) glideTo(target);
         }
 
+        mark(expanded) {
+            this.expanded = expanded;
+            this.turn += 1;
+            this.button.setAttribute('aria-expanded', String(expanded));
+            if (expanded) this.stir();
+            else this.rest();
+        }
+
+        relabel() {
+            const { kmLabelLess, kmLabelMore } = this.button.dataset;
+            this.label.textContent = this.expanded ? kmLabelLess : kmLabelMore;
+        }
+
+        jump(expanded) {
+            this.mark(expanded);
+            this.settle(expanded);
+            this.relabel();
+        }
+
+        toggle(expanded, animate = true) {
+            if (expanded === this.expanded) return;
+            const start = this.height;
+            const folded = Math.min(start, this.room);
+            this.stop();
+            if (!animate || this.still) {
+                if (!expanded) this.keep(folded);
+                this.jump(expanded);
+                return;
+            }
+            this.mark(expanded);
+            const { turn } = this;
+            const { top } = this.content.getBoundingClientRect();
+            const shown = Math.max(start, this.view - top, this.view);
+            const run = expanded
+                ? this.open(start, Math.min(this.full, shown))
+                : this.close(folded);
+            run.then(() => {
+                if (turn === this.turn) this.relabel();
+            });
+        }
+
+        buries(node) {
+            const element = node?.nodeType === Node.ELEMENT_NODE
+                ? node
+                : node?.parentElement;
+            return !this.expanded && this.host.classList.contains(FOLDED)
+                && this.content.contains(element ?? null)
+                && element.getBoundingClientRect().bottom
+                    > this.dock.getBoundingClientRect().top;
+        }
+
         idle(awake) {
             this.awake = awake;
             if (!stirred.size) {
@@ -1487,7 +1588,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         rest() {
             window.clearTimeout(this.timer);
             this.timer = 0;
-            this.dock.classList.remove(`${this.block}__dock--idle`);
+            this.dock.classList.remove(DOCK_IDLE);
         }
 
         doze() {
@@ -1505,13 +1606,13 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             }
             const riding = this.dock.getBoundingClientRect().bottom
                 > this.view - this.gap - 1;
-            if (riding) this.dock.classList.add(`${this.block}__dock--idle`);
+            if (riding) this.dock.classList.add(DOCK_IDLE);
         }
 
         stir() {
             if (!this.awake()) return;
             this.moved = performance.now();
-            this.dock.classList.remove(`${this.block}__dock--idle`);
+            this.dock.classList.remove(DOCK_IDLE);
             if (!this.timer) {
                 this.timer = window.setTimeout(
                     () => this.doze(),

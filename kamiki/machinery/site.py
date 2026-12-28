@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -215,7 +215,8 @@ class Motion(Config):
     :cvar entrance: Whether the parts of a page come in at a load.
     :cvar leave: Whether a page leaves with a view transition when a
         link opens another page of the site.
-    :cvar fold: Whether a long page opens and folds with a spring.
+    :cvar fold: Whether a long page and an accordion open and fold
+        with a spring.
     :cvar glide: Whether a link to a place on the page glides there.
     :cvar sidebar: Whether the sidebar slides in and out.
     :cvar menu: Whether the dropdowns of the top nav drop in.

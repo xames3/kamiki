@@ -1,0 +1,53 @@
+{#
+Kamiki Accordion
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 27 December 2026
+Last updated on: 27 December 2026
+
+The title and the content, in the details element of the browser. So
+the accordion opens and closes with no script, and `name` keeps one
+of a group open.
+-#}
+{%- from "components/helpers.html.jinja" import km_dock, km_glyph, km_motion with context -%}
+{%- set km_marker = km_glyph([kamiki.directive.icons[kamiki.directive.marker], kamiki.directive.bem.marker(kamiki.directive.marker, kamiki.directive.side)]|km_classes) -%}
+{%- set km_below -%}
+    {%- if kamiki.directive.below -%}
+        <span class="{{ kamiki.directive.bem.below }}">{{ kamiki.directive.below }}</span>
+    {%- endif -%}
+{%- endset -%}
+<details class="{{ [kamiki.directive.bem, km_motion(kamiki.directive), kamiki.directive.classes]|km_classes }}"
+         {{- {"id": kamiki.directive.ids|first, "name": kamiki.directive.group or none, "open": "" if kamiki.directive.open else none}|xmlattr }}>
+    <summary class="{{ [kamiki.directive.bem.title, kamiki.directive.label or ()]|km_classes }}">
+        {%- if kamiki.directive.side == "before" -%}
+            {{ km_marker }}
+        {%- endif -%}
+        <span class="{{ kamiki.directive.bem.text }}">
+            {%- for km_id in kamiki.directive.ids[1:] -%}
+                <span id="{{ km_id }}"></span>
+            {%- endfor -%}
+            {%- if kamiki.directive.above -%}
+                <span class="{{ kamiki.directive.bem.above }}">{{ kamiki.directive.above }}</span>
+            {%- endif -%}
+            {{ kamiki.directive.title }}
+            {%- if not kamiki.directive.inside -%}
+                {{ km_below }}
+            {%- endif -%}
+        </span>
+        {%- if kamiki.directive.side == "after" -%}
+            {{ km_marker }}
+        {%- endif -%}
+    </summary>
+    <div class="{{ [kamiki.directive.bem.content, 'km-fold', kamiki.directive.panel or ()]|km_classes }}">
+        <div class="km-fold__content">
+            {%- if kamiki.directive.inside -%}
+                {{ km_below }}
+            {%- endif -%}
+            {{- kamiki.directive.content -}}
+        </div>
+        {%- if not kamiki.directive.full -%}
+            {{ km_dock(kamiki.directive.icons.button, hidden=true) }}
+        {%- endif -%}
+    </div>
+</details>

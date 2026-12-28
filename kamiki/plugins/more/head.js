@@ -4,7 +4,7 @@ Kamiki Show More
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 26 December 2026
+Last updated on: 27 December 2026
 
 The fold timer in the head of each page. When the script of the fold hasn't set
 up the fold 1 s after the load, the fold fails. The page then shows its full
@@ -18,6 +18,6 @@ text with no button.
 
     window.addEventListener('load', () => window.setTimeout(() => {
         document.querySelector('.km-more:not(.km-more--ready)')
-            ?.classList.add('km-more--failed');
+            ?.classList.add('km-fold--failed');
     }, FAIL_MS), { once: true });
 })();

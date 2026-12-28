@@ -67,6 +67,7 @@ Funding = "https://github.com/sponsors/xames3"
 kamiki = "kamiki"
 
 [project.entry-points."kamiki.plugins"]
+accordion = "kamiki.plugins.accordion"
 admonition = "kamiki.plugins.admonition"
 block = "kamiki.plugins.block"
 breadcrumbs = "kamiki.plugins.breadcrumbs"

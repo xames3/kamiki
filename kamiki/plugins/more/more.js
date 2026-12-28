@@ -25,8 +25,6 @@ on the document.
     const PLACE_BLOCKS = 'section > :not(section)';
     const PLACE_SETTLE_MS = 500;
     const PLACE_SAVE_MS = 150;
-    const FOLDED = 'km-more--folded';
-    const FOLDING = 'km-more--folding';
     const {
         Fold,
         attempt,
@@ -43,31 +41,18 @@ on the document.
         const host = document.querySelector('.km-more');
         if (!host) return;
         let refit = () => {};
-        const fold = new Fold(host, 'fold', (folded) => {
-            shut(folded);
-            refit();
-        });
+        const fold = new Fold(host, 'fold', () => refit());
         const { content, dock, button } = fold;
         if (!content || !dock || !button) return;
         if (getComputedStyle(dock).display === 'none') {
-            host.classList.remove(FOLDED);
+            fold.shut(false);
             return;
         }
-        const label = button.querySelector('.km-more__label');
         content.querySelectorAll('img[loading="lazy"]').forEach((image) => {
             image.loading = 'eager';
         });
 
-        let open = false;
         let whole = false;
-        let folded = true;
-
-        function shut(next) {
-            host.classList.toggle(FOLDED, next);
-            if (next === folded) return;
-            folded = next;
-            document.dispatchEvent(new Event('km:fold'));
-        }
 
         const fit = () => {
             const top = window.scrollY + content.getBoundingClientRect().top;
@@ -75,36 +60,26 @@ on the document.
                 LEAST_PX,
                 fold.screen - top - fold.tail,
             ));
-            host.style.setProperty('--km-more-room', `${room}px`);
+            fold.room = room;
             return { top, room };
         };
 
-        const measure = () => {
-            content.style.maxHeight = '';
-            host.classList.remove(FOLDED);
-            const full = content.getBoundingClientRect().height;
-            host.classList.add(FOLDED);
-            return full;
-        };
-
         const judge = (first = false) => {
-            if (host.classList.contains(FOLDING)) return;
+            if (fold.moving) return;
             dock.hidden = false;
             const { top, room } = fit();
-            const full = host.classList.contains(FOLDED)
-                ? measure()
-                : content.getBoundingClientRect().height;
+            const { full } = fold;
             const long = fold.screen >= LEAST_SCREEN_PX
                 && full - room >= SLACK_PX;
             const reading = window.scrollY + fold.view
                 > top + room + fold.tail + 1;
-            if (long && whole && !first && !open && reading) {
+            if (long && whole && !first && !fold.expanded && reading) {
                 dock.hidden = true;
                 return;
             }
             whole = !long;
             dock.hidden = whole;
-            shut(long && !open);
+            fold.shut(long && !fold.expanded);
         };
 
         refit = rafThrottle(() => judge());
@@ -124,55 +99,15 @@ on the document.
         };
 
         judge(true);
-        fold.idle(() => open && !whole);
-        let turn = 0;
+        fold.idle(() => fold.expanded && !whole);
 
         const toggle = (next, animate = true) => {
-            if (next === open || whole) return;
-            open = next;
+            if (next === fold.expanded || whole) return;
             attempt(() => {
                 history.replaceState({ ...history.state, kmOpen: next }, '');
                 history.scrollRestoration = next ? 'manual' : 'auto';
             });
-            button.setAttribute('aria-expanded', String(next));
-            const current = ++turn;
-            const relabel = () => {
-                if (!label || current !== turn) return;
-                label.textContent = next
-                    ? button.dataset.kmLabelLess
-                    : button.dataset.kmLabelMore;
-            };
-            if (next) fold.stir();
-            else fold.rest();
-            const start = content.getBoundingClientRect().height;
-            fold.stop();
-            const now = !animate || fold.still;
-            if (next) {
-                const full = measure();
-                host.classList.remove(FOLDED);
-                if (now) {
-                    fold.settle(true);
-                    relabel();
-                    return;
-                }
-                const room = fold.view - content.getBoundingClientRect().top;
-                fold.open(
-                    start,
-                    Math.min(full, Math.max(start, room, fold.view)),
-                ).then(relabel);
-                return;
-            }
-            const room = parseFloat(host.style.getPropertyValue(
-                '--km-more-room',
-            ));
-            const to = Math.min(start, room);
-            if (now) {
-                fold.keep(to);
-                fold.settle(false);
-                relabel();
-                return;
-            }
-            fold.close(to).then(relabel);
+            fold.toggle(next, animate);
         };
 
         const blocks = () => content.querySelectorAll(PLACE_BLOCKS);
@@ -210,7 +145,7 @@ on the document.
         };
 
         const save = () => {
-            if (!open) return;
+            if (!fold.expanded) return;
             attempt(() => history.replaceState(
                 { ...history.state, kmPlace: mark() },
                 '',
@@ -224,21 +159,10 @@ on the document.
             return !!target && target !== content && content.contains(target);
         };
 
-        const buried = (node) => {
-            const element = node?.nodeType === Node.ELEMENT_NODE
-                ? node
-                : node?.parentElement;
-            if (open || whole || !element || !content.contains(element)) {
-                return false;
-            }
-            return element.getBoundingClientRect().bottom
-                > dock.getBoundingClientRect().top;
-        };
-
-        button.addEventListener('click', () => toggle(!open));
+        button.addEventListener('click', () => toggle(!fold.expanded));
 
         document.addEventListener('click', (event) => {
-            if (open || whole) return;
+            if (fold.expanded || whole) return;
             const link = event.target.closest?.('a[href]');
             if (link && holds(link.getAttribute('href') || '')) {
                 toggle(true, false);
@@ -246,25 +170,25 @@ on the document.
         }, true);
 
         window.addEventListener('hashchange', () => {
-            if (open || whole || !holds(location.hash)) return;
+            if (fold.expanded || whole || !holds(location.hash)) return;
             toggle(true, false);
             settleHash();
         });
 
         document.addEventListener('focusin', (event) => {
-            if (buried(event.target)) toggle(true, false);
+            if (fold.buries(event.target)) toggle(true, false);
         });
 
         document.addEventListener('selectionchange', () => {
             const selection = document.getSelection();
             if (selection && !selection.isCollapsed
-                && buried(selection.focusNode)) {
+                && fold.buries(selection.focusNode)) {
                 toggle(true, false);
             }
         });
 
         document.addEventListener('km:uncover', (event) => {
-            if (buried(event.target)) toggle(true, false);
+            if (fold.buries(event.target)) toggle(true, false);
         });
 
         window.addEventListener('resize', refit, { passive: true });
@@ -281,7 +205,8 @@ on the document.
 
         const hashed = holds(location.hash);
         if (hashed || history.state?.kmOpen) toggle(true, false);
-        if (history.state?.kmPlace && open) keep(history.state.kmPlace);
+        const place = history.state?.kmPlace;
+        if (place && fold.expanded) keep(place);
         else if (hashed) settleHash();
         host.classList.add('km-more--ready');
     }

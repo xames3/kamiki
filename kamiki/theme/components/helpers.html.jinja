@@ -9,7 +9,8 @@ Last updated on: 27 December 2026
 The small parts of markup that many templates write the same way. The
 markup hides an icon from screen readers, and a link to another host
 gets the `rel` of `kamiki.links`. `km_motion` gives the class for the
-speed or the reduced motion of a directive.
+speed or the reduced motion of a directive. `km_dock` gives the dock
+of a fold, with the button that opens the rest of its text.
 #}
 {%- macro km_glyph(classes) -%}
     {%- if classes -%}
@@ -21,6 +22,19 @@ speed or the reduced motion of a directive.
     {%- if enabled -%}
         {{ {"rel": kamiki.links.rel, "target": "_blank"}|xmlattr }}
     {%- endif -%}
+{%- endmacro -%}
+{%- macro km_dock(icon, hidden=false) -%}
+    <div class="km-fold__dock"
+         {{- {"hidden": "" if hidden else none}|xmlattr }}>
+        <button type="button"
+                class="km-fold__button"
+                aria-expanded="false"
+                data-km-label-more="{{ _('Show more') }}"
+                data-km-label-less="{{ _('Show less') }}">
+            <span class="km-fold__label">{{ _("Show more") }}</span>
+            {{ km_glyph([icon, "km-fold__icon"]|km_classes) }}
+        </button>
+    </div>
 {%- endmacro -%}
 {%- macro km_motion(directive) -%}
     {%- if directive.reduced_motion -%}

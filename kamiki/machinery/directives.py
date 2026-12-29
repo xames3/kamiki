@@ -119,7 +119,7 @@ template can put each one in a box. An argument with `optional=True`
 can stay out of a use, and its value is then `None`::
 
     class Carousel(Moving):
-        allows = ("block", "figure", "image")
+        allows = ("block", "button", "figure", "image")
         title = Line(argument=True, optional=True)
 
     {%- for km_item in kamiki.directive.items -%}
@@ -136,6 +136,14 @@ speed and its reduced motion. The macro `km_motion` of
         allows = "tab"
         single = True
 
+A directive that links uses the base `Linking`. It declares `target`,
+`doc` and `ref`, and it gives the template `url` and `new_tab`. A
+directive with an icon next to its title uses the base `Iconed`, which
+declares `icon` and `side`. A directive can use the two::
+
+    class Button(Linking, Iconed):
+        label = Line(argument=True)
+
 The machinery checks the names when the build starts, and it checks
 each page one time, when Sphinx reads it. It reads the nodes that the
 `run` of the base gives.
@@ -151,6 +159,7 @@ from docutils.parsers.rst import directives
 from docutils.parsers.rst import languages
 from docutils.utils import get_source_line
 from sphinx import addnodes
+from sphinx.util import docname_join
 from sphinx.util.docutils import SphinxDirective
 from sphinx.util.docutils import new_document
 
@@ -167,7 +176,9 @@ from kamiki.machinery.config import methods_of
 from kamiki.machinery.config import named
 from kamiki.machinery.config import parent_of
 from kamiki.machinery.config import rule
+from kamiki.machinery.contracts import SCHEMES
 from kamiki.machinery.contracts import Choice
+from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import Line
 from kamiki.machinery.contracts import Names
 from kamiki.machinery.contracts import Number
@@ -181,6 +192,8 @@ from kamiki.machinery.errors import listed
 from kamiki.machinery.errors import option
 from kamiki.machinery.errors import option_line
 from kamiki.machinery.errors import unknown
+from kamiki.machinery.icons import Icons
+from kamiki.machinery.site import Links
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
@@ -206,7 +219,8 @@ SPEEDS: t.Final[tuple[str, ...]] = (
     "3",
     "4",
 )
-LINKS: t.Final = (
+LINKS: t.Final[tuple[str, ...]] = ("target", "doc", "ref")
+REFERENCES: t.Final = (
     nodes.reference
     | nodes.footnote_reference
     | addnodes.pending_xref
@@ -475,6 +489,107 @@ class Moving(Directive, abstract=True):
             return None
         other = option("reduced-motion")
         return f"expected no {other} with it, got one instead"
+
+
+class Linking(Directive, abstract=True):
+    """The base of each directive that links to one place.
+
+    :cvar target: An address.
+    :cvar doc: A page, as the role `doc` takes it.
+    :cvar ref: A label, as the role `ref` takes it.
+    """
+
+    target = Url(schemes=SCHEMES, paths=True)
+    doc = Text()
+    ref = Text()
+
+    @rule(*LINKS)
+    def goes_to_one_place(self) -> str | None:
+        """Refuse a second link."""
+        if len(self._links) < 2:
+            return None
+        other = option(self._links[1])
+        return f"expected no {other} with it, got one instead"
+
+    @rule("doc")
+    def goes_to_a_page(self) -> str | None:
+        """Refuse a page that doesn't exist."""
+        pages = self.env.found_docs
+        if not self.doc or self.page_name in pages:
+            return None
+        return unknown("a page of the site", self.doc, pages, str, "")
+
+    @property
+    def _links(self) -> list[str]:
+        """Return the names of the links that the use gives."""
+        return [name for name in LINKS if getattr(self, name)]
+
+    @property
+    def page_name(self) -> str:
+        """Return the page of `doc`, from the root of the site."""
+        return docname_join(self.pagename, self.doc) if self.doc else ""
+
+    @property
+    def url(self) -> str:
+        """Return where the link goes, or nothing for no link.
+
+        :raises KamikiError: For a label that no page has.
+        """
+        if self.target:
+            return str(self.target)
+        name, anchor = self.page_name, ""
+        if self.ref:
+            labels = self.env.domains.standard_domain.anonlabels
+            label = nodes.fully_normalize_name(self.ref)
+            if label not in labels:
+                message = unknown("a known label", self.ref, labels, str, "")
+                self.fail(f"{option('ref')} {message}", "ref")
+            name, label = labels[label]
+            anchor = f"#{label}" if label else ""
+        if not name or (anchor and name == self.pagename):
+            return anchor
+        builder = self._app.builder
+        return f"{builder.get_relative_uri(self.pagename, name)}{anchor}"
+
+    @property
+    def new_tab(self) -> bool:
+        """Return whether the link opens in a new tab."""
+        return bool(self.target) and Links.current.opens(self.target)
+
+
+class Iconed(Directive, abstract=True):
+    """The base of each directive with an icon next to its title.
+
+    :cvar icon: The icon.
+    :cvar side: The side of the title for the icon.
+    """
+
+    icon = Icon()
+    side = Choice("before", "after", default="before", config=True)
+
+    @rule("icon")
+    def can_be_drawn(self) -> str | None:
+        """Refuse an icon that the site can't draw."""
+        try:
+            self.drawn  # noqa: B018
+        except ValueError as error:
+            return str(error)
+        return None
+
+    @rule("side")
+    def is_the_side_of_an_icon(self) -> str | None:
+        """Refuse a side with no icon."""
+        if self.icon or "side" not in self._node["km_values"]:
+            return None
+        return f"expected {option('icon')} with it, got none instead"
+
+    @property
+    def drawn(self) -> str:
+        """Return the classes of the icon, or nothing for no icon.
+
+        :raises ValueError: For an icon that the site can't draw.
+        """
+        return Icons.current.draw(self.icon) if self.icon else ""
 
 
 def argument_of(cls: type[Directive]) -> str:
@@ -863,7 +978,7 @@ def linked_lines(node: nodes.Element) -> Iterator[str]:
     """
     for child in node.children:
         if isinstance(child, templates.km_line) and any(
-            isinstance(each, LINKS) for each in child.findall()
+            isinstance(each, REFERENCES) for each in child.findall()
         ):
             yield child["km_name"]
 

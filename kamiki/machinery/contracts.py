@@ -1050,11 +1050,11 @@ class Choice(Contract):
     A word that isn't in the list stops the build with the closest
     word::
 
-        class Button(Config):
-            icon_position = Choice("before", "after", default="before")
+        class Tab(Directive):
+            side = Choice("before", "after", config=True)
 
 
-        kamiki.conf.button.icon_position = "after"
+        kamiki.conf.tab.side = "after"
 
     :param choices: The words, as a site writes them.
     :param keywords: The rules of all contracts.

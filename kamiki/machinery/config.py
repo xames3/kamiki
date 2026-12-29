@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -598,8 +598,8 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
 
     :param cls: The class.
     :param place: The file and the line of the class statement.
-    :return: The names, which are values of the templates. The bases
-        of the machinery give none.
+    :return: The names, which are values of the templates. A base of
+        the machinery gives them only when it declares a value.
     :raises KamikiError: For a property with a name that Kamiki
         reserves.
     """
@@ -611,6 +611,7 @@ def properties_of(cls: type, place: tuple[str, int]) -> tuple[str, ...]:
             base is cls
             or "spec" in vars(base)
             or not events.is_machinery(base)
+            or any(isinstance(each, Contract) for each in vars(base).values())
         )
         for name, value in vars(base).items()
         if isinstance(value, property) and not name.startswith("_")

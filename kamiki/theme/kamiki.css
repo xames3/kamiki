@@ -2669,8 +2669,9 @@ and the next arrows. Both kinds take one height, so the end of each page of a
 site looks the same. The title row is as tall as the full text of the title
 (1.2109375, the ascent and the descent of Inter). The strip arrows are as tall
 as the row. A card has a cover, the eyebrow of its page and its title on at most
-two lines. It has twice the blur of the other blocks when it comes in, and when
-it leaves after a click on a card. Thus its edges stay soft.
+two lines. A card has no space at its sides, so its focus ring is on the title.
+It has twice the blur of the other blocks when it comes in, and when it leaves
+after a click on a card. Thus its edges stay soft.
 */
 .km-pager {
     --km-pager-title: var(--km-font-size-up-4);
@@ -2723,6 +2724,16 @@ it leaves after a click on a card. Thus its edges stay soft.
     gap: var(--km-space-2);
     height: var(--km-pager-card);
     color: inherit;
+
+    &:focus-visible {
+        outline: none;
+    }
+
+    &:focus-visible > .km-pager__name {
+        border-radius: calc(var(--km-radius-normal) / 4);
+        outline: 2px solid hsl(var(--km-color-focus));
+        outline-offset: 2px;
+    }
 }
 
 .km-pager__cover {
@@ -2763,6 +2774,7 @@ it leaves after a click on a card. Thus its edges stay soft.
 }
 
 .km-pager__name {
+    align-self: flex-start;
     display: -webkit-box;
     -webkit-box-orient: vertical;
     overflow: hidden;

@@ -1,0 +1,51 @@
+{#
+Kamiki Carousel
+===============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 28 December 2026
+Last updated on: 28 December 2026
+
+The texts, the strip of cards and its controls. A second id stands
+before the carousel. The dots are for the eye and a tap, so a screen
+reader and the keyboard skip them.
+-#}
+{%- from "components/helpers.html.jinja" import km_arrows, km_motion with context -%}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+<div class="{{ [kamiki.directive.bem(*kamiki.directive.modifiers), 'km-strip', km_motion(kamiki.directive), kamiki.directive.classes]|km_classes }}"
+     role="group"
+     aria-roledescription="{{ _('carousel') }}"
+     aria-label="{{ kamiki.directive.heading or _('Cards') }}"
+     data-km-strip
+     {{- {"id": kamiki.directive.ids|first, "style": kamiki.directive.style or none, "data-km-play": kamiki.directive.play, "data-km-interval": kamiki.directive.wait}|xmlattr }}>
+    {%- if kamiki.directive.above -%}
+        <p class="{{ kamiki.directive.bem.above }}">{{ kamiki.directive.above }}</p>
+    {%- endif -%}
+    {%- if kamiki.directive.title -%}
+        <p class="{{ kamiki.directive.bem.title }} rubric">{{ kamiki.directive.title }}</p>
+    {%- endif -%}
+    {%- if kamiki.directive.below -%}
+        <p class="{{ kamiki.directive.bem.below }}">{{ kamiki.directive.below }}</p>
+    {%- endif -%}
+    <div class="{{ kamiki.directive.bem.track }} km-strip__track">
+        {%- for km_item in kamiki.directive.items -%}
+            <div class="{{ kamiki.directive.bem.card }}">{{ km_item }}</div>
+        {%- endfor -%}
+    </div>
+    {%- if kamiki.directive.controls == "arrows" -%}
+        {{ km_arrows(kamiki.directive.icons, kamiki.directive.bem.controls) }}
+    {%- elif kamiki.directive.controls == "dots" -%}
+        <div class="{{ kamiki.directive.bem.dots }}"
+             aria-hidden="true"
+             hidden>
+            {%- for km_item in kamiki.directive.items -%}
+                <button type="button"
+                        class="{{ kamiki.directive.bem.dot }}"
+                        tabindex="-1"></button>
+            {%- endfor -%}
+            <span class="{{ kamiki.directive.bem.pill }}"></span>
+        </div>
+    {%- endif -%}
+</div>

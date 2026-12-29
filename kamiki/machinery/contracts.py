@@ -4,7 +4,7 @@ Kamiki Contracts
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 A contract holds the rules of one value. The contract is also the
 declaration of the value::
@@ -71,6 +71,7 @@ RESERVED: t.Final[frozenset[str]] = frozenset(
         "held",
         "host",
         "ids",
+        "items",
         "lineno",
         "name",
         "options",
@@ -298,7 +299,9 @@ class Contract:
         example `KAMIKI_ICONS_KIT`.
     :param argument: Whether the value is the argument of a directive,
         as in `.. columns:: 3`, defaults to `False`. Each use must give
-        it.
+        it, unless `optional` is `True`.
+    :param optional: Whether a use can leave the argument out, defaults
+        to `False`. It's only for `argument=True`.
     :param when: The name of another value of the group and the setting
         that it must have, for example `("kind", "cards")`, defaults to
         `None`. It's only for a Config.
@@ -326,6 +329,7 @@ class Contract:
         domain: bool = False,
         environ: bool = False,
         argument: bool = False,
+        optional: bool = False,
         when: tuple[str, t.Any] | None = None,
     ) -> None:
         """Keep the rules and check the declaration."""
@@ -345,6 +349,7 @@ class Contract:
         self.domain = domain
         self.environ = environ
         self.argument = argument
+        self.optional = optional
         self.when = when
         try:
             self.verify_switches()
@@ -387,6 +392,10 @@ class Contract:
         if self.required and self.default is not None:
             raise ValueError(
                 "expected a default or required=True, got both instead"
+            )
+        if self.optional and not self.argument:
+            raise ValueError(
+                "expected optional with argument=True, got no argument instead"
             )
         if self.inline and self.domain:
             raise ValueError("expected inline or domain, got both instead")

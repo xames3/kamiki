@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -960,15 +960,43 @@ def visit(translator: HTML5Translator, node: km_directive | km_role) -> None:
                 )
                 for each in use.held
             )
-        values["content"] = content(
-            translator,
-            [each for each in node.children if not isinstance(each, PARTS)],
+        items = tuple(
+            content(translator, each)
+            for each in items_of(node, use.spec.allows)
         )
+        values["content"] = markupsafe.Markup().join(items)
+        if use.spec.allows:
+            values["items"] = items
     found = Namespace(
         pagename, doctree, **{kind: Values(f"{NAME}.{kind}", values)}
     )
     translator.body.append(render(builder, template, found))
     raise nodes.SkipNode
+
+
+def items_of(
+    node: nodes.Element, allows: tuple[str, ...]
+) -> list[list[nodes.Node]]:
+    """Return the content of a use, in the parts that a template reads.
+
+    :param node: The node of the use.
+    :param allows: What the directive holds, for example `figure`.
+    :return: One part for each thing that a directive with `allows`
+        holds, with the labels and the comments before it. Else one
+        part with all the content.
+    """
+    children = [each for each in node.children if not isinstance(each, PARTS)]
+    if not allows:
+        return [children]
+    items: list[list[nodes.Node]] = [[]]
+    for child in children:
+        items[-1].append(child)
+        if not isinstance(child, nodes.Invisible):
+            items.append([])
+    last = items.pop()
+    if items:
+        items[-1] += last
+    return items
 
 
 def values_for(

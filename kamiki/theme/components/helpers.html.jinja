@@ -4,13 +4,14 @@ Kamiki Helpers
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 The small parts of markup that many templates write the same way. The
 markup hides an icon from screen readers, and a link to another host
 gets the `rel` of `kamiki.links`. `km_motion` gives the class for the
-speed or the reduced motion of a directive. `km_dock` gives the dock
-of a fold, with the button that opens the rest of its text.
+speed or the reduced motion of a directive. `km_arrows` gives the two
+arrows of a strip. `km_dock` gives the dock of a fold, with the button
+that opens the rest of its text.
 #}
 {%- macro km_glyph(classes) -%}
     {%- if classes -%}
@@ -34,6 +35,18 @@ of a fold, with the button that opens the rest of its text.
             <span class="km-fold__label">{{ _("Show more") }}</span>
             {{ km_glyph([icon, "km-fold__icon"]|km_classes) }}
         </button>
+    </div>
+{%- endmacro -%}
+{%- macro km_arrows(icons, classes="") -%}
+    <div class="{{ ['km-strip__arrows', classes]|km_classes }}">
+        {%- for km_way, km_label in [("previous", _("Previous cards")), ("next", _("Next cards"))] -%}
+            <button type="button"
+                    class="km-strip__arrow km-strip__arrow--{{ km_way }}"
+                    data-km-strip-step="{{ -1 if km_way == 'previous' else 1 }}">
+                {{ km_glyph(icons[km_way]) }}
+                <span class="km-sr-only">{{ km_label }}</span>
+            </button>
+        {%- endfor -%}
     </div>
 {%- endmacro -%}
 {%- macro km_motion(directive) -%}

@@ -4,14 +4,14 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 24 December 2026
+Last updated on: 28 December 2026
 
 The way to other pages after the content: a strip of cards, or the
 previous and the next arrows. Both kinds take one height. With no
 script the strip starts at its first card, and its arrows stay hidden.
 A missing previous or next page is an arrow that is off.
 #}
-{%- from "components/helpers.html.jinja" import km_glyph with context %}
+{%- from "components/helpers.html.jinja" import km_arrows, km_glyph with context %}
 {%- set km_pager = kamiki.pager %}
 {%- if km_pager.kind == "cards" %}
     {%- set km_cards = km_pager.cards %}
@@ -24,16 +24,7 @@ A missing previous or next page is an arrow that is off.
                 <h2 class="km-pager__title"
                     id="km-pager-title">{{ km_pager.title or _("Read next") }}</h2>
                 {%- if km_pager.arrows %}
-                    <div class="km-strip__arrows">
-                        {%- for km_way, km_label in [("previous", _("Previous cards")), ("next", _("Next cards"))] %}
-                            <button type="button"
-                                    class="km-strip__arrow km-strip__arrow--{{ km_way }}"
-                                    data-km-strip-step="{{ -1 if km_way == 'previous' else 1 }}">
-                                {{ km_glyph(km_pager.icons[km_way]) }}
-                                <span class="km-sr-only">{{ km_label }}</span>
-                            </button>
-                        {%- endfor %}
-                    </div>
+                    {{ km_arrows(km_pager.icons) }}
                 {%- endif %}
             </div>
             <div class="km-strip__track">

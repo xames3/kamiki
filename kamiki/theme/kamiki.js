@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -17,22 +17,22 @@ while the page is still. Near the end of the page the entrance gets quicker and
 the blocks start earlier. Thus a reader at the bottom doesn't wait for the last
 blocks. The first page of a visit waits for the text fonts for a short time, but
 not for the icons. An image that still loads holds its block and the blocks
-below it for a short time. Thus the page comes in from top to bottom. In the
-pager, the head comes in first, then each card in the strip from left to right.
-A card outside the strip shows at once. The script cuts a card at the strip
-before its blur, so the cut goes soft with the card. The entrance looks into
-each Fold of a plugin, so the title and the blocks of folded content come in one
-by one. When a Fold opens, each block that waits in the window shows at once, so
-the text that the fold uncovers is sharp. A glide finishes the entrance first,
-so the browser keeps its frames for the glide. A link to a part of the page
-glides there, puts the part below the fade of the header and gives it the focus.
-When a link opens another page of the site, the page leaves with a view
-transition. Each part in view goes out of focus in turn, from the bottom to the
-top. Then an open dropdown or the sidebar closes. After a click on the logo, the
-parts only fade. After a click on a pager card, the parts leave from the top and
-the card goes last. The core also changes the words of a motion role in turn,
-while they're in view. The core shares its helpers on window.Kamiki, so a plugin
-reads them in its own script::
+below it for a short time. Thus the page comes in from top to bottom. In a
+strip, the texts come in first, then each card from left to right. A card
+outside the strip shows at once. The script cuts a card at the strip before its
+blur, so the cut goes soft with the card. The entrance looks into each Fold of a
+plugin, so the title and the blocks of folded content come in one by one. When a
+Fold opens, each block that waits in the window shows at once, so the text that
+the fold uncovers is sharp. A glide finishes the entrance first, so the browser
+keeps its frames for the glide. A link to a part of the page glides there, puts
+the part below the fade of the header and gives it the focus. When a link opens
+another page of the site, the page leaves with a view transition. Each part in
+view goes out of focus in turn, from the bottom to the top. Then an open
+dropdown or the sidebar closes. After a click on the logo, the parts only fade.
+After a click on a pager card, the parts leave from the top and the card goes
+last. The core also changes the words of a motion role in turn, while they're in
+view. The core shares its helpers on window.Kamiki, so a plugin reads them in
+its own script::
 
     const { rafThrottle } = window.Kamiki;
     window.addEventListener('resize', rafThrottle(fit), { passive: true });
@@ -59,6 +59,12 @@ A plugin whose motion is in its CSS uses markVisible. This gives each part of a
 block the class km-sharpie--visible when the part comes into view::
 
     markVisible('km-sharpie');
+
+A strip of cards has the attribute data-km-strip. A plugin gets its Strip with
+stripOf, which moves the cards and gives the place where each one stops::
+
+    const strip = stripOf(host);
+    strip.goTo(strip.stops[2]);
 
 A new colour mode sends km:colormode on the document::
 
@@ -141,9 +147,10 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     ];
     const TITLE = 'section > h1';
     const TITLE_NEXT = '.km-text--lead';
-    const TRACK = '.km-pager > .km-strip__track';
-    const OPENED = `section:not([class*="km-"]), .km-pager, ${TRACK}`;
-    const CARD = '.km-pager__card';
+    const TRACK = '.km-strip__track';
+    const OPENED = 'section:not([class*="km-"]), .km-pager, .km-strip, '
+        + TRACK;
+    const CARD = `${TRACK} > *`;
     const LOGO = '.km-header__home, .km-sidebar__home';
     const IMAGE = 'img.km-image';
     const HANDING = 'data-km-handing';
@@ -217,7 +224,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
     let timeProbe = null;
 
-    function durationMs(name, node = root) {
+    function lengthMs(value, node) {
         if (!timeProbe) {
             timeProbe = document.createElement('div');
             timeProbe.setAttribute('aria-hidden', 'true');
@@ -227,12 +234,16 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         node.append(timeProbe);
         timeProbe.style.setProperty(
             'transition-duration',
-            `var(${name}, 0ms)`,
+            value,
             'important',
         );
         const time = msOf(getComputedStyle(timeProbe).transitionDuration);
         timeProbe.remove();
         return time;
+    }
+
+    function durationMs(name, node = root) {
+        return lengthMs(`var(${name}, 0ms)`, node);
     }
 
     function flatDecay(target) {
@@ -315,10 +326,9 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         return durationMs(`--km-motion-${name}`, node);
     }
 
-    function motionSpeed() {
-        const speed = getComputedStyle(root)
-            .getPropertyValue('--km-motion-speed');
-        return parseFloat(speed) || 1;
+    function motionSpeed(node = root) {
+        const time = lengthMs('calc(1000ms / var(--km-motion-speed))', node);
+        return 1000 / (time || 1000);
     }
 
     const glideStops = new Map();
@@ -358,9 +368,10 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
     function glide(scroller, side, start, far, target) {
         entrance.finish();
+        const node = scroller === window ? root : scroller;
         const end = clamp(target, 0, Math.max(0, far));
         if (Math.abs(end - start) < 1) return Promise.resolve(true);
-        if (reduced('glide')) {
+        if (reduced('glide', node)) {
             scroller.scrollTo({ [side]: end, behavior: 'instant' });
             return Promise.resolve(true);
         }
@@ -368,7 +379,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             GLIDE_BASE_MS + Math.abs(end - start) * GLIDE_PX_FACTOR,
             GLIDE_MIN_MS,
             GLIDE_MAX_MS,
-        ) / motionSpeed();
+        ) / motionSpeed(node);
         const spring = motionCurve(duration);
         const began = performance.now();
         return everyFrame((now) => {
@@ -2346,89 +2357,132 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     }
 
     /* Strip. */
-    function initStrips() {
-        document.querySelectorAll('[data-km-strip]').forEach((strip) => {
-            const track = strip.querySelector('.km-strip__track');
-            if (!track) return;
-            const arrows = strip.querySelectorAll('[data-km-strip-step]');
-            const items = () => Array.from(track.children)
-                .filter((item) => item.offsetWidth > 0);
-            const room = () => track.scrollWidth - track.clientWidth;
-            const stopOf = (item) => Math.min(
-                item.offsetLeft - track.firstElementChild.offsetLeft,
-                room(),
-            );
-            let aim = null;
-            const goTo = (left) => {
-                aim = left;
-                return glideAcross(track, left).then(() => {
-                    if (aim === left) aim = null;
-                });
-            };
-            const step = (way) => {
-                const at = aim ?? track.scrollLeft;
-                const stops = items().map(stopOf);
-                return way > 0
-                    ? goTo(stops.find((stop) => stop > at + 1) ?? room())
-                    : goTo(stops.findLast((stop) => stop < at - 1) ?? 0);
-            };
-            const name = () => strip.getAttribute('aria-label')
+    class Strip {
+        constructor(host) {
+            this.host = host;
+            this.track = host.querySelector('.km-strip__track');
+            this.arrows = host.querySelectorAll('[data-km-strip-step]');
+            this.aim = null;
+            this.listen();
+            const start = Number(host.dataset.kmStripStart) || 0;
+            const { stops } = this;
+            this.jump(stops[Math.min(start, stops.length - 1)] ?? 0);
+            this.update();
+            host.dataset.kmReady = '';
+        }
+
+        get cards() {
+            return Array.from(this.track.children)
+                .filter((card) => card.offsetWidth > 0);
+        }
+
+        get room() {
+            return this.track.scrollWidth - this.track.clientWidth;
+        }
+
+        get stops() {
+            const { room } = this;
+            const first = this.track.firstElementChild?.offsetLeft;
+            return this.cards.map((card) => (
+                Math.min(card.offsetLeft - first, room)
+            ));
+        }
+
+        get at() {
+            return this.aim ?? this.track.scrollLeft;
+        }
+
+        get still() {
+            return reduced('glide', this.track);
+        }
+
+        get name() {
+            return this.host.getAttribute('aria-label')
                 || document.getElementById(
-                    strip.getAttribute('aria-labelledby'),
+                    this.host.getAttribute('aria-labelledby'),
                 )?.textContent.trim() || '';
-            const update = () => {
-                const left = room();
-                const at = track.scrollLeft;
-                const still = left <= 1;
-                strip.classList.toggle('km-strip--still', still);
-                reachable(track, !still, name());
-                arrows.forEach((arrow) => arrow.setAttribute(
-                    'aria-disabled',
-                    String(Number(arrow.dataset.kmStripStep) < 0
-                        ? at <= 1
-                        : at >= left - 1),
-                ));
-            };
+        }
+
+        listen() {
+            const { host, track, arrows } = this;
             arrows.forEach((arrow) => arrow.addEventListener('click', () => {
                 if (arrow.getAttribute('aria-disabled') === 'true') return;
-                step(Number(arrow.dataset.kmStripStep));
+                this.step(Number(arrow.dataset.kmStripStep));
             }));
             track.addEventListener('keydown', (event) => {
                 if (event.target !== track || event.altKey || event.ctrlKey
                     || event.metaKey || event.shiftKey) return;
-                if (event.key === 'ArrowRight') step(1);
-                else if (event.key === 'ArrowLeft') step(-1);
+                if (event.key === 'ArrowRight') this.step(1);
+                else if (event.key === 'ArrowLeft') this.step(-1);
                 else return;
                 event.preventDefault();
             });
-            track.addEventListener('focusin', (event) => {
-                if (!event.target.matches(':focus-visible')) return;
-                const item = items().find(
-                    (each) => each.contains(event.target),
-                );
-                if (!item) return;
-                const at = track.scrollLeft;
-                const start = stopOf(item);
-                if (start < at - 1
-                    || start + item.offsetWidth > at + track.clientWidth + 1) {
-                    track.scrollTo({ left: start, behavior: 'instant' });
-                }
+            track.addEventListener('focusin', ({ target }) => {
+                if (target.matches(':focus-visible')) this.show(target);
             });
-            const cards = items();
-            const opening = cards[Math.min(
-                Number(strip.dataset.kmStripStart) || 0,
-                cards.length - 1,
-            )];
-            if (opening) {
-                track.scrollTo({ left: stopOf(opening), behavior: 'instant' });
-            }
-            const soon = rafThrottle(update);
+            host.addEventListener('km:uncover', ({ target }) => (
+                this.show(target)
+            ));
+            const soon = rafThrottle(() => this.update());
             track.addEventListener('scroll', soon, { passive: true });
             new ResizeObserver(soon).observe(track);
-            document.fonts.ready.then(update);
-            update();
-            strip.dataset.kmReady = '';
-        });
+            document.fonts.ready.then(() => this.update());
+        }
+
+        jump(left) {
+            this.track.scrollTo({ left, behavior: 'instant' });
+        }
+
+        goTo(left) {
+            this.aim = left;
+            return glideAcross(this.track, left).then(() => {
+                if (this.aim === left) this.aim = null;
+            });
+        }
+
+        step(way) {
+            const { at, room, stops } = this;
+            return way > 0
+                ? this.goTo(stops.find((stop) => stop > at + 1) ?? room)
+                : this.goTo(stops.findLast((stop) => stop < at - 1) ?? 0);
+        }
+
+        show(node) {
+            const { cards, stops, track } = this;
+            const index = cards.findIndex((card) => card.contains(node));
+            if (index < 0) return;
+            const area = track.getBoundingClientRect();
+            const box = cards[index].getBoundingClientRect();
+            if (box.left < area.left - 1 || box.right > area.right + 1) {
+                this.jump(stops[index]);
+            }
+        }
+
+        update() {
+            const { arrows, host, room, track } = this;
+            const at = track.scrollLeft;
+            const still = room <= 1;
+            host.classList.toggle('km-strip--still', still);
+            reachable(track, !still, this.name);
+            arrows.forEach((arrow) => arrow.setAttribute(
+                'aria-disabled',
+                String(Number(arrow.dataset.kmStripStep) < 0
+                    ? at <= 1
+                    : at >= room - 1),
+            ));
+        }
+    }
+
+    const strips = new Map();
+
+    function stripOf(host) {
+        return strips.get(host);
+    }
+
+    function initStrips() {
+        document.querySelectorAll('[data-km-strip]').forEach((host) => (
+            strips.set(host, new Strip(host))
+        ));
     }
 
     /* Table. */
@@ -2517,6 +2571,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         showCopied,
         span,
         spoken,
+        stripOf,
         takeTurns,
         uncover,
     };

@@ -7,10 +7,10 @@ Created on: 29 December 2026
 Last updated on: 29 December 2026
 
 The author, the reading time, the language and the copy button in one row. A
-phone hides the copy button. The language goes when the row has no room for it
-(km-byline--tight). The backdrop is behind the title, and its edge fades out on
-all sides. The page transition keeps the old backdrop still until the page can
-draw it.
+phone shows the language in place of the copy button. When the row has no room
+(km-byline--tight), the language goes, or the copy button when there's none.
+The backdrop is behind the title, and its edge fades out on all sides. The page
+transition keeps the old backdrop still until the page can draw it.
 */
 
 :root {
@@ -32,7 +32,7 @@ draw it.
     display: flex;
     flex-flow: row wrap;
     align-items: center;
-    gap: var(--km-space-2);
+    gap: var(--km-space-1-5);
     margin-top: var(--km-space-8);
     margin-bottom: var(--km-space-8);
     font-size: var(--km-font-size-down-3);
@@ -42,6 +42,7 @@ draw it.
     color: hsl(var(--km-color-byline));
 
     @media (width >= 768px) {
+        gap: var(--km-space-2);
         margin-bottom: var(--km-space-12);
     }
 }
@@ -87,7 +88,6 @@ draw it.
     align-items: center;
     gap: var(--km-glyph-gap);
     min-height: 24px;
-    font-family: var(--km-font-mono);
     color: inherit;
 }
 
@@ -100,7 +100,6 @@ draw it.
 
     &::after {
         --km-tracking: var(--km-tracking-body);
-        font-family: var(--km-font-sans);
         text-transform: none;
     }
 }
@@ -136,14 +135,17 @@ a.km-byline__profile,
 
 .km-byline--tight .km-byline__language,
 .km-byline--tight .km-byline__dot:has(+ .km-byline__language),
+.km-byline--tight:not(:has(.km-byline__language)) .km-byline__copy,
+.km-byline--tight:not(:has(.km-byline__language))
+    .km-byline__dot:has(+ .km-byline__copy),
 :root:not(.km-document--scripted) .km-byline__copy,
 :root:not(.km-document--scripted) .km-byline__dot:has(+ .km-byline__copy) {
     display: none;
 }
 
 @media (width < 768px) {
-    .km-byline__copy,
-    .km-byline__dot:has(+ .km-byline__copy) {
+    .km-byline__language ~ .km-byline__copy,
+    .km-byline__language ~ .km-byline__dot:has(+ .km-byline__copy) {
         display: none;
     }
 }

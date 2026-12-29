@@ -55,7 +55,7 @@ less motion, the page has one still picture.
 
     function initRoom() {
         const byline = document.querySelector('.km-byline');
-        if (!byline?.querySelector('.km-byline__language')) return;
+        if (!byline) return;
         const middle = (part) => {
             const box = part.getBoundingClientRect();
             return box.top + box.height / 2;

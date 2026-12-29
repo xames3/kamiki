@@ -27,6 +27,12 @@ msgstr ""
 msgid "Breadcrumbs"
 msgstr ""
 
+msgid "carousel"
+msgstr ""
+
+msgid "Cards"
+msgstr ""
+
 msgid "Copied"
 msgstr ""
 
@@ -120,16 +126,16 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-msgid "Primary navigation"
-msgstr ""
-
-msgid "Read next"
-msgstr ""
-
 msgid "Previous cards"
 msgstr ""
 
 msgid "Next cards"
+msgstr ""
+
+msgid "Primary navigation"
+msgstr ""
+
+msgid "Read next"
 msgstr ""
 
 msgid "Pagination"

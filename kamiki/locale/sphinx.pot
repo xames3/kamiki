@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-27 14:05-0600\n"
+"POT-Creation-Date: 2026-12-28 18:07-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,6 +24,12 @@ msgid "Table"
 msgstr ""
 
 msgid "Breadcrumbs"
+msgstr ""
+
+msgid "carousel"
+msgstr ""
+
+msgid "Cards"
 msgstr ""
 
 msgid "Copied"
@@ -119,16 +125,16 @@ msgstr ""
 msgid "Show less"
 msgstr ""
 
-msgid "Primary navigation"
-msgstr ""
-
-msgid "Read next"
-msgstr ""
-
 msgid "Previous cards"
 msgstr ""
 
 msgid "Next cards"
+msgstr ""
+
+msgid "Primary navigation"
+msgstr ""
+
+msgid "Read next"
 msgstr ""
 
 msgid "Pagination"

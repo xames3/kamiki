@@ -4,7 +4,7 @@ Kamiki Tabs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 The tabs with a script. Each label becomes a tab for a screen reader, and the
 arrow keys, Home and End go from tab to tab. The pill slides to the selected
@@ -46,7 +46,6 @@ hash or a search match in a closed tab opens it (km:uncover).
         const inputs = Array.from(bar.querySelectorAll('.km-tabs__input'));
         const panels = Array.from(set.querySelectorAll(':scope > .km-tab'));
         const titles = inputs.map((input, at) => titleOf(input, panels[at]));
-        const still = Boolean(set.closest('.km-motion--reduced'));
         bar.setAttribute('role', 'tablist');
 
         const reveal = (title, slide) => {
@@ -55,7 +54,7 @@ hash or a search match in a closed tab opens it (km:uncover).
             const end = start + title.offsetWidth + 2 * inset - bar.clientWidth;
             const left = Math.min(Math.max(bar.scrollLeft, end), start);
             if (Math.abs(left - bar.scrollLeft) < 1) return;
-            if (slide && !still) glideAcross(bar, left);
+            if (slide) glideAcross(bar, left);
             else bar.scrollTo({ left, behavior: 'instant' });
         };
         const place = (slide = false) => {

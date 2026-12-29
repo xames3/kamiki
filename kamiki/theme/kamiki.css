@@ -2412,28 +2412,39 @@ section.
 /*
 Strip. A row of cards scrolls across and stops at each card. It shows its cards
 and a quarter of the next card: two and a quarter from 768 px, one and a
-quarter below. The script opens it at the card in data-km-strip-start and turns
-its arrows on and off; a strip whose cards all fit hides them. With no script
-it starts at its first card and has no arrows. While the cards come in, the
-track has room for their blur. The room takes no space on the page and no
-click, and the script cuts each card at the strip.
+quarter below. A plugin sets --km-strip-cards for another number. The script
+opens the strip at the card in data-km-strip-start and turns its arrows on and
+off; a strip whose cards all fit hides them. With no script it starts at its
+first card and has no arrows. The track has room for the focus ring of a card,
+and more room for the blur while the cards come in. The room takes no space on
+the page. While the cards come in, it takes no click, and the script cuts each
+card at the strip.
 */
 .km-strip {
     --km-strip-gap: var(--km-space-4);
-    --km-strip-item: calc((100% - var(--km-strip-gap) * 2) / 2.25);
+    --km-strip-cards: 2;
+    --km-strip-item:
+        calc(
+            (100% - var(--km-strip-gap) * var(--km-strip-cards)) /
+                (var(--km-strip-cards) + 0.25)
+        );
     position: relative;
 
     @media (width < 768px) {
-        --km-strip-item: calc((100% - var(--km-strip-gap)) / 1.25);
+        --km-strip-cards: 1;
     }
 }
 
 .km-strip__track {
+    --km-strip-room: var(--km-space-1);
     display: flex;
     gap: var(--km-strip-gap);
+    margin: calc(var(--km-strip-room) * -1);
+    padding: var(--km-strip-room);
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x mandatory;
+    scroll-padding: var(--km-strip-room);
     scrollbar-width: none;
 
     &::-webkit-scrollbar {
@@ -2449,9 +2460,6 @@ click, and the script cuts each card at the strip.
 
 .km-strip--entering .km-strip__track {
     --km-strip-room: calc(var(--km-focus-blur) * 2);
-    padding: var(--km-strip-room);
-    margin: calc(var(--km-strip-room) * -1);
-    scroll-padding: var(--km-strip-room);
     pointer-events: none;
 
     & > * {

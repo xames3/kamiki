@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, and its docstring lists each option. Each
@@ -112,6 +112,20 @@ the reading time counts only the longest one::
 
     {%- for km_tab in kamiki.directive.held -%}
         <label>{{ km_tab.title }}</label>
+    {%- endfor -%}
+
+`items` has the HTML of each thing that such a directive holds, so its
+template can put each one in a box. An argument with `optional=True`
+can stay out of a use, and its value is then `None`::
+
+    class Carousel(Moving):
+        allows = ("block", "figure", "image")
+        title = Line(argument=True, optional=True)
+
+    {%- for km_item in kamiki.directive.items -%}
+        <div class="{{ kamiki.directive.bem.card }}">
+            {{ km_item }}
+        </div>
     {%- endfor -%}
 
 A directive that moves uses the base `Moving`, which declares its
@@ -316,7 +330,9 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         argument = argument_of(cls)
         spec = cls.spec
         if argument:
-            cls.required_arguments = 1  # type: ignore[assignment]
+            optional = int(spec.values[argument].optional)
+            cls.required_arguments = 1 - optional  # type: ignore[assignment]
+            cls.optional_arguments = optional  # type: ignore[assignment]
         if isinstance(spec.values.get(argument), Line):
             cls.final_argument_whitespace = True  # type: ignore[assignment]
         facts = (each for each in FACTS if getattr(spec, each))
@@ -324,6 +340,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             spec,
             argument=argument,
             required_arguments=cls.required_arguments,
+            optional_arguments=cls.optional_arguments,
             final_argument_whitespace=cls.final_argument_whitespace,
             lines=named_as(spec, Line),
             addresses=named_as(spec, Url),
@@ -354,7 +371,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         """
         SphinxDirective.__init__(self, *parts)
         vars(self).update(vars(instances[self.spec.group]))
-        if name := self.spec.argument:
+        if (name := self.spec.argument) and self.arguments:
             try:
                 value = self.spec.values[name].parse(self.arguments[0])
             except (TypeError, ValueError) as error:
@@ -413,7 +430,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         """
         options = self.spec.options
         names = [options[each] for each in self.options if each in options]
-        if self.spec.argument:
+        if self.arguments and self.spec.argument:
             names.append(self.spec.argument)
         node = templates.km_directive(
             km_name=self.spec.name,
@@ -480,7 +497,7 @@ def argument_of(cls: type[Directive]) -> str:
         )
     parent = parent_of(cls)
     known = 1 if parent and vars(parent.spec).get("argument") else 0
-    if spec.required_arguments > known or spec.optional_arguments:
+    if spec.required_arguments + spec.optional_arguments > known:
         raise KamikiError(
             f"{cls.__name__}: expected no required_arguments or"
             f" optional_arguments with the argument {names[0]}, got one"

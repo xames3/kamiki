@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, and its docstring lists each option. Each
@@ -73,6 +73,12 @@ a note is no directive of Kamiki::
 
     class Admonition(Config):
         disallows = "columns"
+
+A directive with `once` also gives its values to the page. Each
+template of the page reads them, and a page without the directive has
+the defaults::
+
+    {{ kamiki.byline.backdrop }}
 
 `disallow` declares a rule that depends on a value of the use, and
 `rule` a rule between its options. A value with `argument=True` is the
@@ -295,7 +301,8 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         make no rows.
     :cvar single: Whether the page shows one of the directives in it
         at a time. The reading time counts only the longest one.
-    :cvar once: Whether it goes only once on a page.
+    :cvar once: Whether it goes only once on a page. The page then has
+        its values too, for example `kamiki.byline.backdrop`.
     :cvar allowed_in: Where it must be: `page` for the page itself,
         `section` for a section or the directives that can hold it.
     :cvar allows: The only things that it holds directly: directives,
@@ -428,6 +435,13 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             for node in contents(self._node)
             if isinstance(node, templates.km_directive)
         )
+
+    def page(self, pagename: str) -> types.SimpleNamespace:
+        """Return the values for a page, with those of its one use."""
+        found = super().page(pagename)
+        metadata = self._app.env.metadata.get(pagename, {})
+        vars(found).update(metadata.get(f"km-{self.spec.group}", {}))
+        return found
 
     def get_source_info(self) -> tuple[t.Any, int | None]:
         """Return the place of the use, also when Sphinx writes."""
@@ -836,7 +850,8 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
     """Check the rules of each directive on a page.
 
     This runs after `read_fields`, so a `@disallow` or a `@rule` method
-    can read a value of the page metadata.
+    can read a value of the page metadata. It also keeps the values of
+    each directive that goes once on a page.
 
     :param app: The Sphinx application.
     :param doctree: The page that Sphinx just read.
@@ -851,6 +866,9 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
         if spec.once and spec.name in seen:
             stop(spec, node, "expected once on a page, got twice instead")
         seen.add(spec.name)
+        if spec.once:
+            kept = app.env.metadata[app.env.docname]
+            kept[f"km-{spec.group}"] = plain_values(node)
         host = next(hosts(node))
         if spec.allowed_in and not any(
             fits(host, each) for each in spec.allowed_in
@@ -886,6 +904,21 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
                     f"expected only {listed(spec.allows, str)} in it, got"
                     f" {called(child)} instead",
                 )
+
+
+def plain_values(node: templates.km_directive) -> dict[str, t.Any]:
+    """Return the values that a use gives, with no markup.
+
+    :param node: The node of the use.
+    :return: The values by name. A `Line` is its words, without its
+        roles.
+    """
+    lines = {
+        child["km_name"]: child.astext()
+        for child in node.children
+        if isinstance(child, templates.km_line)
+    }
+    return {**node["km_values"], **lines}
 
 
 def check_values(

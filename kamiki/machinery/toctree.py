@@ -4,7 +4,7 @@ Kamiki Toctree
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 12 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The top nav and the sidebar come from the toctrees of the root page.
 Sphinx resolves them one time for each build, with the titles and the
@@ -35,8 +35,6 @@ from sphinx.util.osutil import relative_uri
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.builders.html import StandaloneHTMLBuilder
-
-LINE: t.Final[str] = "km-nav-tagline"
 
 
 class Entry(t.NamedTuple):
@@ -140,7 +138,7 @@ def entries(
             target,
             mark + anchor,
             docname,
-            metadata.get(docname, {}).get(LINE, ""),
+            metadata.get(docname, {}).get("km-nav-tagline", ""),
             frozenset((docname,)).union(*(each.pages for each in below)),
             below,
         )

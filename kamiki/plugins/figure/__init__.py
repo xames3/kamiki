@@ -4,7 +4,7 @@ Kamiki Figure
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 22 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The effects of a picture. A grey picture shows its colours on hover,
 with the focus of the keyboard and on a tap. A picture with a zoom
@@ -32,8 +32,7 @@ from kamiki.machinery.errors import option_line
 from kamiki.machinery.prose import SIZED
 from kamiki.machinery.prose import around
 
-ZOOM: t.Final[str] = "zoom"
-EFFECTS: t.Final[tuple[str, ...]] = ("greyscale", ZOOM)
+EFFECTS: t.Final[tuple[str, ...]] = ("greyscale", "zoom")
 
 
 class Figure(Config):
@@ -61,7 +60,7 @@ class FigureEffects(Translator):
         framed = isinstance(outer, nodes.figure)
         self.km_check(node, "figure" if framed else "image", "class")
         bem = Figure.current.bem
-        zoom = f"{bem}--{ZOOM}"
+        zoom = f"{bem}--zoom"
         if zoom not in node["classes"] and not (
             framed and zoom in outer["classes"]
         ):

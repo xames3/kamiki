@@ -4,7 +4,7 @@ Kamiki Translators
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 `Translator` is the base of each part that a plugin adds to the HTML
 writer. A part declares the methods of the Sphinx translator that it
@@ -71,7 +71,6 @@ VISITORS: t.Final[tuple[str, ...]] = tuple(
     sorted(name for name in SPHINX if name.startswith(VISITS))
 )
 PREFIX: t.Final[str] = "km_"
-DECLARES: t.Final[str] = f"visit_{PREFIX}"
 
 
 class Part(t.NamedTuple):
@@ -219,7 +218,7 @@ def add_nodes(app: Sphinx, _config: SphinxConfig) -> None:
                     ),
                     *part.place,
                 )
-            if name.startswith(DECLARES):
+            if name.startswith(f"visit_{PREFIX}"):
                 app.add_node(known[node], override=True)
 
 

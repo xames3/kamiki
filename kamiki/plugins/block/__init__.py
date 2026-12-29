@@ -4,7 +4,7 @@ Kamiki Block
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 A card with a title and some content. The full card can be a link to an
 address, a page or a label::
@@ -43,8 +43,6 @@ from kamiki.machinery.templates import use_of
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
-LARGE: t.Final[str] = "large"
-
 
 class km_blocks(nodes.General, nodes.Element):
     """A row of blocks of one size."""
@@ -78,7 +76,7 @@ class Block(Linking):
     above = Line()
     below = Line()
     footer = Line()
-    size = Choice("small", "medium", LARGE, default=LARGE)
+    size = Choice("small", "medium", "large", default="large")
 
     @rule(*LINKS)
     def has_no_link_in_a_link(self) -> str | None:
@@ -93,7 +91,7 @@ class Block(Linking):
     @disallow("columns")
     def block_that_shares_its_row(self) -> bool:
         """Return whether another block can be next to it."""
-        return bool(self.size != LARGE)
+        return bool(self.size != "large")
 
     @disallow("clickable")
     def block_that_links(self) -> bool:
@@ -103,7 +101,7 @@ class Block(Linking):
     @property
     def modifiers(self) -> list[str]:
         """Return the modifiers of the block."""
-        found = [] if self.size == LARGE else [f"size-{self.size}"]
+        found = [] if self.size == "large" else [f"size-{self.size}"]
         return [*found, "link"] if self.block_that_links() else found
 
 
@@ -125,7 +123,7 @@ class Blocks(Config):
             if not isinstance(use, Block) or is_narrow(node):
                 continue
             row = row_before(node)
-            if use.size != LARGE and row and row["size"] == use.size:
+            if use.size != "large" and row and row["size"] == use.size:
                 node.parent.remove(node)
             else:
                 row = km_blocks(size=use.size)

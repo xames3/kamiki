@@ -4,7 +4,7 @@ Kamiki Accordion
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 A title that opens and closes its content::
 
@@ -42,8 +42,6 @@ from kamiki.machinery.templates import km_directive
 
 if t.TYPE_CHECKING:
     from docutils import nodes
-
-PLUS: t.Final[str] = "plus"
 
 
 class Accordion(Moving):
@@ -86,14 +84,14 @@ class Accordion(Moving):
     above = Line()
     below = Line()
     inside = Switch(default=False)
-    marker = Choice(PLUS, "down", "right", default=PLUS, config=True)
+    marker = Choice("plus", "down", "right", default="plus", config=True)
     side = Choice("before", "after", default="after", config=True)
     full = Switch(default=False)
     group = Text()
     label = Classes()
     panel = Classes()
     icons = {
-        PLUS: "plus",
+        "plus": "plus",
         "down": "chevron-down",
         "right": "chevron-right",
         "button": "fa-solid fa-chevron-down",

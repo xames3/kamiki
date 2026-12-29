@@ -4,7 +4,7 @@ Kamiki Plugins
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 A plugin is a package of Kamiki classes that names itself in the
 `kamiki.plugins` entry point group::
@@ -67,7 +67,6 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.util.typing import ExtensionMetadata
 
-GROUP: t.Final[str] = "kamiki.plugins"
 BUILT_IN: t.Final[str] = "kamiki.plugins."
 VERSION: t.Final[re.Pattern[str]] = re.compile(
     r"([0-9]+)(?:\.([0-9]+))?(?:\.([0-9]+))?"
@@ -158,7 +157,7 @@ def entry_points() -> dict[str, importlib.metadata.EntryPoint]:
     """
     return {
         point.name: point
-        for point in importlib.metadata.entry_points(group=GROUP)
+        for point in importlib.metadata.entry_points(group="kamiki.plugins")
     }
 
 

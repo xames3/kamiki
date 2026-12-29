@@ -4,7 +4,7 @@ Kamiki Sitemap
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 17 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 `sitemap.xml` and `robots.txt` for search engines, written in the
 output folder after each build. The sitemap has the full address of
@@ -43,15 +43,11 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.config import Config as SphinxConfig
 
-BASE: t.Final[str] = "html_baseurl"
-ROBOTS: t.Final[str] = "robots.txt"
-SITEMAP: t.Final[str] = "sitemap.xml"
-
 
 class Sitemap(Config):
     """The sitemap and `robots.txt` of the site."""
 
-    files = (SITEMAP, ROBOTS)
+    files = ("sitemap.xml", "robots.txt")
 
     @on("config-inited")
     def based(self, app: Sphinx, config: SphinxConfig) -> None:
@@ -61,14 +57,18 @@ class Sitemap(Config):
         :param config: The Sphinx configuration.
         :raises KamikiError: For no `html_baseurl`.
         """
-        if config[BASE]:
+        if config["html_baseurl"]:
             return
         name = plugin_names[self.spec.group]
         conf_py = conf_path(app)
-        line = 0 if BASE in config.overrides else line_of(conf_py, BASE)
+        line = (
+            0
+            if "html_baseurl" in config.overrides
+            else line_of(conf_py, "html_baseurl")
+        )
         raise KamikiError(
-            f"plugin {name!r}: expected {BASE} such as"
-            f" 'https://xa.mes3.dev/', got nothing instead. Set {BASE} or"
+            f"plugin {name!r}: expected html_baseurl such as"
+            " 'https://xa.mes3.dev/', got nothing instead. Set html_baseurl or"
             f" {off(name)}",
             *((conf_py, line) if line else ()),
         )
@@ -82,10 +82,10 @@ class Sitemap(Config):
         """
         if exception:
             return
-        home = app.config[BASE].rstrip("/") + "/"
+        home = app.config["html_baseurl"].rstrip("/") + "/"
         first = mark(self.spec.group)
         save(
-            p.join(app.outdir, SITEMAP),
+            p.join(app.outdir, "sitemap.xml"),
             '<?xml version="1.0" encoding="UTF-8"?>',
             f"<!-- {first} -->",
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
@@ -94,12 +94,12 @@ class Sitemap(Config):
         )
         if not kept(app):
             save(
-                p.join(app.outdir, ROBOTS),
+                p.join(app.outdir, "robots.txt"),
                 f"# {first}",
                 "User-agent: *",
                 "Disallow:",
                 "",
-                f"Sitemap: {home}{SITEMAP}",
+                f"Sitemap: {home}sitemap.xml",
             )
 
 
@@ -128,8 +128,8 @@ def kept(app: Sphinx) -> bool:
     :return: Whether a path is a `robots.txt` or a folder with one.
     """
     return any(
-        (p.basename(path) == ROBOTS and p.isfile(path))
-        or p.isfile(p.join(path, ROBOTS))
+        (p.basename(path) == "robots.txt" and p.isfile(path))
+        or p.isfile(p.join(path, "robots.txt"))
         for path in (
             p.join(app.confdir, extra) for extra in app.config.html_extra_path
         )

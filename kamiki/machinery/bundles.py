@@ -4,7 +4,7 @@ Kamiki Bundles
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The machinery joins the CSS of the theme and of the active plugins
 into one `_static/kamiki.css`, and their JS into one
@@ -89,7 +89,6 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
     from sphinx.builders import Builder
 
-STATIC: t.Final[str] = "_static"
 HEAD: t.Final[str] = ORDERED["head"]
 SECTION: t.Final[int] = 50
 SIDES: t.Final[dict[str, Callable[[int, int], bool]]] = {
@@ -134,8 +133,6 @@ HEADER: t.Final[re.Pattern[str]] = re.compile(
 BLOCK: t.Final[re.Pattern[str]] = re.compile(
     r"\.km-([a-z0-9]+(?:-[a-z0-9]+)*)(--)?"
 )
-ROOT: t.Final[str] = "document"
-CLOSE: t.Final[str] = "</script"
 
 logger = logging.getLogger(__name__)
 parts: t.Final[dict[str, list[tuple[str, str]]]] = {}
@@ -297,9 +294,9 @@ def inline(file: str) -> str:
         would end the script early.
     """
     text = read(file)
-    if (at := text.lower().find(CLOSE)) >= 0:
+    if (at := text.lower().find("</script")) >= 0:
         raise KamikiError(
-            f"{HEAD}: expected no {CLOSE} in it, got one instead",
+            f"{HEAD}: expected no </script in it, got one instead",
             file,
             text.count("\n", 0, at) + 1,
         )
@@ -335,7 +332,7 @@ def join(app: Sphinx, _builder: Builder) -> None:
         isn't its own, or CSS of the theme that styles a block of a
         plugin.
     """
-    folder = p.join(app.outdir, STATIC)
+    folder = p.join(app.outdir, "_static")
     os.makedirs(folder, exist_ok=True)
     for name in SHEETS:
         text = minified(read(p.join(THEME, name)) + "\n", name)
@@ -394,7 +391,7 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
     plain = COMMENT.sub(lambda found: "\n" * found[0].count("\n"), text)
     for number, line in enumerate(plain.splitlines(), 1):
         for block, state in BLOCK.findall(line):
-            if plugin and block == ROOT and state:
+            if plugin and block == "document" and state:
                 continue
             if block in taken:
                 raise KamikiError(
@@ -408,7 +405,7 @@ def check_blocks(plugin: str, file: str, text: str) -> None:
                 names = listed((f"km-{each}" for each in sorted(own)), str)
                 raise KamikiError(
                     f"plugin {plugin!r}: expected its own block {names} or a"
-                    f" state km-{ROOT}--x, got km-{block} instead",
+                    f" state km-document--x, got km-{block} instead",
                     file,
                     number,
                 )
@@ -456,4 +453,4 @@ def remove_basic_files(app: Sphinx, exception: Exception | None) -> None:
         return
     for name in BASIC_FILES:
         with contextlib.suppress(FileNotFoundError):
-            os.remove(p.join(app.outdir, STATIC, name))
+            os.remove(p.join(app.outdir, "_static", name))

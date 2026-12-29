@@ -4,7 +4,7 @@ Kamiki Events
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The `on` decorator declares a handler of a Sphinx event. A plugin
 declares its handlers as methods of its class. The machinery declares
@@ -31,7 +31,6 @@ if t.TYPE_CHECKING:
 
 PAGES: t.Final[tuple[str, ...]] = ("html", "dirhtml")
 BUILDERS: t.Final[tuple[str, ...]] = (*PAGES, "linkcheck")
-MACHINERY: t.Final[str] = "kamiki.machinery"
 KEYWORDS: t.Final[dict[str, Contract]] = {
     "priority": Number(int, min=0),
     "html": Switch(),
@@ -152,7 +151,7 @@ def is_machinery(found: type | Callable[..., t.Any]) -> bool:
     :param found: The class or the function.
     :return: Whether the machinery declares it.
     """
-    return found.__module__.startswith(MACHINERY)
+    return found.__module__.startswith("kamiki.machinery")
 
 
 def gate(callback: Callable[..., t.Any]) -> Callable[..., t.Any]:

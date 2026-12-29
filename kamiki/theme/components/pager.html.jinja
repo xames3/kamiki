@@ -4,12 +4,13 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 The way to other pages after the content: a strip of cards, or the
 previous and the next arrows. Both kinds take one height. With no
 script the strip starts at its first card, and its arrows stay hidden.
-A missing previous or next page is an arrow that is off.
+A missing previous or next page is an arrow that is off. The cover of a
+card shows the image of its page, if the page gives one.
 #}
 {%- from "components/helpers.html.jinja" import km_arrows, km_glyph with context %}
 {%- set km_pager = kamiki.pager %}
@@ -32,7 +33,15 @@ A missing previous or next page is an arrow that is off.
                     <a href="{{ km_card.url }}"
                        class="km-pager__card">
                         <span class="km-pager__cover"
-                              aria-hidden="true"></span>
+                              aria-hidden="true">
+                            {%- if km_card.image -%}
+                                <img class="km-pager__image"
+                                     src="{{ km_card.image }}"
+                                     alt=""
+                                     loading="lazy"
+                                     decoding="async" />
+                            {%- endif -%}
+                        </span>
                         {%- if km_card.updated or km_card.section %}
                             <span class="km-pager__eyebrow">
                                 {%- if km_card.updated %}

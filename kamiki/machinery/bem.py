@@ -4,7 +4,7 @@ Kamiki BEM
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 26 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The names of the CSS classes of Kamiki. Each class has a block, and
 the machinery makes it from the name of the group, the directive or
@@ -45,10 +45,11 @@ class BEM:
 
         <span class="{{ kamiki.role.bem }}">
 
-    For the button directive, `bem` is `km-button`, `bem("green")` is
-    `km-button km-button--green` and `bem.icon` is `km-button__icon`.
-    An underscore becomes a hyphen, so `bem.reading_time` of the byline
-    is `km-byline__reading-time`.
+    For the button directive, `bem` is `km-button`, `bem.icon` is
+    `km-button__icon` and `bem("scheme-dark")` is
+    `km-button km-button--scheme-dark`. An underscore becomes a hyphen,
+    so `bem.reading_time` of the byline is
+    `km-byline__reading-time`.
 
     Jinja reads `unsafe_callable`, `alters_data` and `jinja_pass_arg`
     on each object that a template calls. Thus these names are class
@@ -92,8 +93,8 @@ class BEM:
     def __call__(self, *modifiers: str) -> str:
         """Return the name and the name with each modifier.
 
-        An empty modifier adds nothing, so `bem(self.scheme)` is
-        `km-button` when `scheme` is empty.
+        An empty modifier adds nothing, so `bem(self.modifier)` is
+        `km-tabs` when `modifier` is empty.
         """
         return " ".join(
             (str(self), *(f"{self}--{each}" for each in modifiers if each))

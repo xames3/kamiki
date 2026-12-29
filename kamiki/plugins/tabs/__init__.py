@@ -4,7 +4,7 @@ Kamiki Tabs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 One part of some content at a time, under a row of titles::
 
@@ -36,18 +36,15 @@ import typing as t
 
 from docutils import nodes
 
-from kamiki.machinery import Directive
 from kamiki.machinery import rule
 from kamiki.machinery.contracts import Choice
-from kamiki.machinery.contracts import Icon
 from kamiki.machinery.contracts import Line
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
+from kamiki.machinery.directives import Iconed
 from kamiki.machinery.directives import Moving
 from kamiki.machinery.directives import linked_lines
 from kamiki.machinery.directives import turning_roles
-from kamiki.machinery.errors import option
-from kamiki.machinery.icons import Icons
 from kamiki.machinery.templates import Classes
 from kamiki.machinery.templates import km_directive
 from kamiki.machinery.templates import km_line
@@ -102,7 +99,7 @@ class Tabs(Moving):
         )
 
 
-class Tab(Directive):
+class Tab(Iconed):
     """One tab, its title and its content.
 
     The argument is the title. It takes roles, but no link and no role
@@ -127,8 +124,6 @@ class Tab(Directive):
     allowed_in = "tabs"
     disallows = "tabs"
     title = Line(argument=True)
-    icon = Icon()
-    side = Choice("before", "after", default="before", config=True)
     selected = Switch(default=False)
     key = Text()
     label = Classes()
@@ -157,22 +152,6 @@ class Tab(Directive):
             return None
         return f"expected a title that doesn't move, got :{role}: instead"
 
-    @rule("icon")
-    def can_be_drawn(self) -> str | None:
-        """Refuse an icon that the site can't draw."""
-        try:
-            self.drawn  # noqa: B018
-        except ValueError as error:
-            return str(error)
-        return None
-
-    @rule("side")
-    def is_the_side_of_an_icon(self) -> str | None:
-        """Refuse a side for a tab with no icon."""
-        if self.icon or "side" not in self._node["km_values"]:
-            return None
-        return f"expected {option('icon')} with it, got none instead"
-
     @rule("selected")
     def is_the_one_that_shows(self) -> str | None:
         """Refuse a second tab that shows first."""
@@ -192,14 +171,6 @@ class Tab(Directive):
                     f" {self.match} instead"
                 )
         return None
-
-    @property
-    def drawn(self) -> str:
-        """Return the classes of the icon, or nothing for no icon.
-
-        :raises ValueError: For an icon that the site can't draw.
-        """
-        return Icons.current.draw(self.icon) if self.icon else ""
 
     @property
     def match(self) -> str:

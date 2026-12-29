@@ -4,7 +4,7 @@ Kamiki Block
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 A card with a title and some content. The full card can be a link to an
 address, a page or a label::
@@ -24,24 +24,19 @@ and in a column, the blocks go one below the other.
 import typing as t
 
 from docutils import nodes
-from sphinx.util import docname_join
 
 from kamiki.machinery import Config
-from kamiki.machinery import Directive
 from kamiki.machinery import Translator
 from kamiki.machinery import disallow
 from kamiki.machinery import on
 from kamiki.machinery import rule
-from kamiki.machinery.contracts import SCHEMES
 from kamiki.machinery.contracts import Choice
 from kamiki.machinery.contracts import Line
-from kamiki.machinery.contracts import Text
-from kamiki.machinery.contracts import Url
+from kamiki.machinery.directives import LINKS
+from kamiki.machinery.directives import Linking
 from kamiki.machinery.directives import is_narrow
 from kamiki.machinery.directives import linked_lines
 from kamiki.machinery.errors import option
-from kamiki.machinery.errors import unknown
-from kamiki.machinery.site import Links
 from kamiki.machinery.templates import km_directive
 from kamiki.machinery.templates import use_of
 
@@ -49,14 +44,13 @@ if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
 LARGE: t.Final[str] = "large"
-LINKS: t.Final[tuple[str, ...]] = ("target", "doc", "ref")
 
 
 class km_blocks(nodes.General, nodes.Element):
     """A row of blocks of one size."""
 
 
-class Block(Directive):
+class Block(Linking):
     """The block directive.
 
     The argument is the title. The title, `above`, `below` and `footer`
@@ -85,25 +79,6 @@ class Block(Directive):
     below = Line()
     footer = Line()
     size = Choice("small", "medium", LARGE, default=LARGE)
-    target = Url(schemes=SCHEMES, paths=True)
-    doc = Text()
-    ref = Text()
-
-    @rule(*LINKS)
-    def goes_to_one_place(self) -> str | None:
-        """Refuse a second link."""
-        found = [option(name) for name in LINKS if getattr(self, name)]
-        if len(found) < 2:
-            return None
-        return f"expected no {found[1]} with it, got one instead"
-
-    @rule("doc")
-    def goes_to_a_page(self) -> str | None:
-        """Refuse a page that doesn't exist."""
-        pages = self.env.found_docs
-        if not self.doc or self.page_name in pages:
-            return None
-        return unknown("a page of the site", self.doc, pages, str, "")
 
     @rule(*LINKS)
     def has_no_link_in_a_link(self) -> str | None:
@@ -123,45 +98,13 @@ class Block(Directive):
     @disallow("clickable")
     def block_that_links(self) -> bool:
         """Return whether the full block is a link."""
-        return any(getattr(self, name) for name in LINKS)
+        return bool(self._links)
 
     @property
     def modifiers(self) -> list[str]:
         """Return the modifiers of the block."""
         found = [] if self.size == LARGE else [f"size-{self.size}"]
         return [*found, "link"] if self.block_that_links() else found
-
-    @property
-    def page_name(self) -> str:
-        """Return the page of `doc`, from the root of the site."""
-        return docname_join(self.pagename, self.doc) if self.doc else ""
-
-    @property
-    def url(self) -> str:
-        """Return where the block goes, or nothing for no link.
-
-        :raises KamikiError: For a label that no page has.
-        """
-        if self.target:
-            return str(self.target)
-        name, anchor = self.page_name, ""
-        if self.ref:
-            labels = self.env.domains.standard_domain.anonlabels
-            label = nodes.fully_normalize_name(self.ref)
-            if label not in labels:
-                message = unknown("a known label", self.ref, labels, str, "")
-                self.fail(f"{option('ref')} {message}", "ref")
-            name, label = labels[label]
-            anchor = f"#{label}" if label else ""
-        if not name or (anchor and name == self.pagename):
-            return anchor
-        builder = self._app.builder
-        return f"{builder.get_relative_uri(self.pagename, name)}{anchor}"
-
-    @property
-    def new_tab(self) -> bool:
-        """Return whether the link opens in a new tab."""
-        return bool(self.target) and Links.current.opens(self.target)
 
 
 class Blocks(Config):

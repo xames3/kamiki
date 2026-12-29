@@ -6,7 +6,8 @@ Author: Akshay Mestry <xa@mes3.dev>
 Created on: 28 December 2026
 Last updated on: 28 December 2026
 
-Blocks, figures and images in a row that a reader scrolls to the side::
+Blocks, buttons, figures and images in a row that a reader scrolls to
+the side::
 
     .. carousel:: Where to go next
         :above: Guides
@@ -79,7 +80,7 @@ class Carousel(Moving):
     has_content = True
     narrow = True
     allowed_in = "page"
-    allows = ("block", "figure", "image")
+    allows = ("block", "button", "figure", "image")
     title = Line(argument=True, optional=True)
     above = Line()
     below = Line()

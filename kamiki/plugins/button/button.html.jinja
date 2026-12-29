@@ -1,0 +1,26 @@
+{#
+Kamiki Button
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 28 December 2026
+Last updated on: 29 December 2026
+
+The link, with its icon before or after the label.
+-#}
+{%- set km_icon -%}
+    {%- if kamiki.directive.drawn -%}
+        <span class="{{ [kamiki.directive.drawn, kamiki.directive.bem.icon]|km_classes }}"
+              aria-hidden="true"></span>
+    {%- endif -%}
+{%- endset -%}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+<a class="{{ [kamiki.directive.bem(*kamiki.directive.modifiers), kamiki.directive.classes]|km_classes }}"
+   href="{{ kamiki.directive.url }}"
+   {{- {"id": kamiki.directive.ids|first, "rel": kamiki.directive.rels or none, "target": "_blank" if kamiki.directive.new_tab else none, "title": kamiki.directive.tooltip, "download": "" if kamiki.directive.download is true else kamiki.directive.download or none, "style": kamiki.directive.style or none}|xmlattr }}>
+    {%- if kamiki.directive.side == "before" %}{{ km_icon }}{% endif -%}
+    <span>{{ kamiki.directive.label }}</span>
+    {%- if kamiki.directive.side == "after" %}{{ km_icon }}{% endif -%}
+</a>

@@ -4,11 +4,12 @@ Kamiki Block
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 27 December 2026
+Last updated on: 28 December 2026
 
 A card with a title and some content, and the row that holds cards of one
 size. On a phone, each card has the full width. The link of a card covers it,
-and the links in its content are above that link.
+and the links in its content are above that link. The focus ring is on the
+inner edge of the card, so nothing around the card cuts it.
 */
 
 :root {
@@ -152,4 +153,8 @@ and the links in its content are above that link.
     inset: 0;
     z-index: 1;
     border-radius: inherit;
+
+    &:focus-visible {
+        outline-offset: -2px;
+    }
 }

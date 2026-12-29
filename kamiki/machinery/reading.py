@@ -4,7 +4,7 @@ Kamiki Reading
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 19 December 2026
-Last updated on: 27 December 2026
+Last updated on: 29 December 2026
 
 The reading time of each page. The machinery counts the words of each
 page one time, when Sphinx reads it. Only the words of paragraphs
@@ -45,7 +45,6 @@ SKIPPED: t.Final[tuple[type[nodes.Node], ...]] = (
     nodes.raw,
     nodes.table,
 )
-CONTENTS: t.Final[str] = "contents"
 
 
 class Reading(Config):
@@ -92,7 +91,7 @@ def words(node: nodes.Node) -> int:
         the contents box.
     """
     if isinstance(node, SKIPPED) or (
-        isinstance(node, nodes.topic) and CONTENTS in node["classes"]
+        isinstance(node, nodes.topic) and "contents" in node["classes"]
     ):
         return 0
     if isinstance(node, nodes.paragraph):

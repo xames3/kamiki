@@ -4,7 +4,7 @@ Kamiki Tabs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 One part of some content at a time, under a row of titles::
 
@@ -51,7 +51,6 @@ from kamiki.machinery.templates import km_line
 
 FEWEST: t.Final[int] = 2
 MOST: t.Final[int] = 6
-CENTER: t.Final[str] = "center"
 
 
 class Tabs(Moving):
@@ -80,13 +79,13 @@ class Tabs(Moving):
     single = True
     allows = "tab"
     group = Text()
-    align = Choice("left", CENTER, "right", default=CENTER)
+    align = Choice("left", "center", "right", default="center")
     bar = Classes()
 
     @property
     def modifier(self) -> str:
         """Return the modifier of a row that isn't in the centre."""
-        return "" if self.align == CENTER else f"align-{self.align}"
+        return "" if self.align == "center" else f"align-{self.align}"
 
     @property
     def number(self) -> int:

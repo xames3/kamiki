@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 27 December 2026
+Last updated on: 29 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -45,6 +45,7 @@ A page changes its own values in its metadata, above its title::
     :km-page-title: slowtorch.Tensor
     :km-page-robots: noindex, nofollow
     :km-page-updated: 02 Mar 2026
+    :km-page-language: hi
     :km-nav-tagline-hide: false
 """
 
@@ -54,13 +55,17 @@ import types
 import typing as t
 from urllib.parse import urlsplit
 
+from babel import Locale
+from babel import UnknownLocaleError
 from docutils import nodes
 from sphinx import addnodes
+from sphinx.util.osutil import relative_uri
 
 from kamiki.machinery import toctree
 from kamiki.machinery.bundles import TRANSITIONS
 from kamiki.machinery.bundles import inline
 from kamiki.machinery.config import Config
+from kamiki.machinery.config import groups
 from kamiki.machinery.config import rule
 from kamiki.machinery.contracts import SCHEMES
 from kamiki.machinery.contracts import Choice
@@ -74,6 +79,7 @@ from kamiki.machinery.contracts import Path
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
+from kamiki.machinery.contracts import is_path
 from kamiki.machinery.events import on
 from kamiki.machinery.icons import Icons
 from kamiki.machinery.templates import Namespace
@@ -84,6 +90,8 @@ if t.TYPE_CHECKING:
     from sphinx.builders.html import StandaloneHTMLBuilder
     from sphinx.config import Config as SphinxConfig
     from sphinx.environment import BuildEnvironment
+
+    from kamiki.machinery.errors import Form
 
 ROBOTS: t.Final[tuple[str, ...]] = (
     "all",
@@ -99,8 +107,6 @@ HIDDEN: t.Final[frozenset[str]] = frozenset(("noindex", "none"))
 LEAD: t.Final[str] = "km-text--lead"
 LONGEST: t.Final[int] = 300
 DROPDOWN: t.Final[int] = 90
-KEPT: t.Final[str] = "kamiki"
-TREES: t.Final[str] = "kamiki_trees"
 SECTIONS: t.Final[tuple[type[nodes.Element], ...]] = (
     nodes.document,
     nodes.section,
@@ -278,8 +284,10 @@ class Motion(Config):
 class Site(Config):
     """The project and the files of the site.
 
-    :cvar project: The author of the site, else the Sphinx `author`. A
-        page without its own author shows this author.
+    :cvar project: The `author` of the site, else the Sphinx `author`.
+        A page without its own author shows this author. `avatar` is
+        the picture of the author, and `source` is the link of the
+        name. A byline without its own shows them.
     :cvar favicons: The icons of the site, by kind, each a file in
         `html_static_path`: `manifest` (the web manifest), `ico`, `png`
         (96x96), `svg` and `touch` (the Apple touch icon, 180x180).
@@ -291,7 +299,11 @@ class Site(Config):
         `name` and the `url` of its text.
     """
 
-    project = Mapping(author=Text())
+    project = Mapping(
+        author=Text(),
+        avatar=Url(paths=True),
+        source=Url(schemes=SCHEMES, paths=True),
+    )
     favicons = Mapping(
         manifest=Path(static=True),
         ico=Path(static=True),
@@ -467,7 +479,7 @@ class Tree(Config, abstract=True):
             build, else nothing.
         """
         values = (self.includehidden, self.maxdepth, self.titles_only)
-        read = vars(app.builder).setdefault(TREES, {})
+        read = vars(app.builder).setdefault("kamiki_trees", {})
         if values not in read:
             read[values] = toctree.entries(
                 app,
@@ -475,7 +487,7 @@ class Tree(Config, abstract=True):
                 maxdepth=self.maxdepth,
                 titles_only=self.titles_only,
             )
-        kept = f"{KEPT}_{self.spec.group}"
+        kept = f"kamiki_{self.spec.group}"
         before = vars(env).get(kept)
         vars(env)[kept] = self._entries = read[values]
         if before is None or before == self._entries:
@@ -604,7 +616,23 @@ class Tagline(Config, within=Nav):
             or found.get(Page.spec.fields["description"], "")
         )
         if line := clipped(tidy(text), DROPDOWN):
-            found[toctree.LINE] = line
+            found["km-nav-tagline"] = line
+
+
+class Language(Text):
+    """The code of a language, such as `en`, `hi` or `pt-BR`."""
+
+    def check(self, value: t.Any, form: Form = repr) -> str:
+        """Read the code, with a hyphen before its region."""
+        code = super().check(value, form).replace("_", "-")
+        try:
+            Locale.parse(code, sep="-")
+        except UnknownLocaleError, ValueError:
+            raise ValueError(
+                f"expected a language code such as {form('pt-BR')}, got"
+                f" {form(value)} instead"
+            ) from None
+        return code
 
 
 class Page(Config):
@@ -620,12 +648,15 @@ class Page(Config):
         the search of the site.
     :cvar updated: The day of the last change of the page, in the date
         format of the site. It replaces the day of git.
+    :cvar language: The language of the text of the page, when it isn't
+        the `language` of the site. The byline can show it.
     """
 
     title = Text(max=120, config=False, metadata=True)
     description = Text(min=50, metadata=True)
     robots = List(Choice(*ROBOTS), config=False, metadata=True)
     updated = Date(config=False, metadata=True)
+    language = Language(config=False, metadata=True)
 
     @property
     def summary(self) -> str:
@@ -660,9 +691,35 @@ class Page(Config):
 
     @property
     def author(self) -> str:
-        """Return the author of the page, from its `:author:` field."""
+        """Return the author of the page.
+
+        It's the `:author:` field of the page, else the name of its
+        byline, else nothing.
+        """
         found = self._app.env.metadata.get(self.pagename, {})
-        return str(found.get("author", ""))
+        if author := found.get("author"):
+            return str(author)
+        if byline := groups.get("byline"):
+            return byline.current.page(self.pagename).author or ""
+        return ""
+
+    def image(self, pagename: str) -> str:
+        """Return the image that a page gives, or nothing.
+
+        :param pagename: The page, for example `docs/slowtorch/tensor`.
+        :return: The image of `:km-preview-image:`, else the first
+            image of its byline. A page whose preview is hidden has
+            none.
+        """
+        preview, byline = groups.get("preview"), groups.get("byline")
+        if preview:
+            found = self._app.env.metadata.get(pagename, {})
+            if image := found.get(preview.spec.fields["image"]):
+                return str(image)
+            if preview.current.page(pagename).hide:
+                return ""
+        images = byline.current.page(pagename).backdrop if byline else ()
+        return next(iter(images), "")
 
     @on("doctree-read", priority=310)
     def unlist(self, app: Sphinx, _doctree: nodes.document) -> None:
@@ -702,6 +759,19 @@ def elsewhere(url: str, own: frozenset[str]) -> bool:
     except ValueError:
         return False
     return host is not None and host.removeprefix("www.") not in own
+
+
+def address(app: Sphinx, url: str, pagename: str) -> str:
+    """Return an address as a page links to it.
+
+    :param app: The Sphinx application.
+    :param url: A full address, or a path from the root of the site.
+    :param pagename: The page, for example `docs/slowtorch/tensor`.
+    :return: The full address, or the path from the page.
+    """
+    if not (url and is_path(url)):
+        return url
+    return relative_uri(app.builder.get_target_uri(pagename), url.lstrip("/"))
 
 
 def tidy(text: str) -> str:

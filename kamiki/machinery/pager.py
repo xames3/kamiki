@@ -4,7 +4,7 @@ Kamiki Pager
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The way from a page to other pages, after its content. It's a group of
 the machinery, so it's always on. A site picks its kind::
@@ -43,6 +43,8 @@ from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.dates import Dates
 from kamiki.machinery.events import on
+from kamiki.machinery.site import Page
+from kamiki.machinery.site import address
 
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
@@ -51,7 +53,6 @@ if t.TYPE_CHECKING:
     from kamiki.machinery.errors import Form
 
 MOST_PAGES: t.Final[int] = 7
-UPDATED: t.Final[str] = "updated"
 
 
 class Skip(List):
@@ -97,6 +98,7 @@ class Card(t.NamedTuple):
     :param updated: The day of the last change, for a reader, or
         nothing when the page shows no day.
     :param iso: The day as `2026-03-02`, or nothing.
+    :param image: The image of the page, or nothing.
     """
 
     url: str
@@ -104,6 +106,7 @@ class Card(t.NamedTuple):
     section: str
     updated: str
     iso: str
+    image: str
 
 
 class Pager(Config):
@@ -154,6 +157,23 @@ class Pager(Config):
             names = env.metadata.get(page, {}).get(field, ())
             if message := absent(names, env):
                 page_of(type(self), page, None).fail(message, "pages")
+
+    @on("env-updated", html=True)
+    def compare(self, _app: Sphinx, env: BuildEnvironment) -> list[str]:
+        """Write each page again when the image of a page changes.
+
+        :param _app: The Sphinx application.
+        :param env: The build environment, after Sphinx read all pages.
+        :return: Each page when an image isn't as in the last build,
+            else nothing.
+        """
+        image = Page.current.image
+        images = {name: image(name) for name in sorted(env.found_docs)}
+        before = vars(env).get("kamiki_images")
+        vars(env)["kamiki_images"] = images
+        if before is None or before == images or self.kind != "cards":
+            return []
+        return list(images)
 
     @property
     def cards(self) -> tuple[Card, ...]:
@@ -211,7 +231,8 @@ class Pager(Config):
         :param name: The page of the card.
         :return: The card, with the address from the page that shows
             it. The day shows when the plugin `updated` is on and the
-            page of the card doesn't hide it.
+            page of the card doesn't hide it. The image is one that
+            the page gives, and never the image of conf.py.
         """
         builder = self._app.builder
         node = self._app.env.titles.get(name)
@@ -219,7 +240,7 @@ class Pager(Config):
             builder.get_target_uri(self.pagename), builder.get_target_uri(name)
         )
         updated = iso = ""
-        shown = groups.get(UPDATED)
+        shown = groups.get("updated")
         day = Dates.current.day(name)
         if shown and day and not shown.current.page(name).hide:
             updated = Dates.current.written(day)
@@ -230,6 +251,7 @@ class Pager(Config):
             toctree.section_of(self._app, name),
             updated,
             iso,
+            address(self._app, Page.current.image(name), self.pagename),
         )
 
 

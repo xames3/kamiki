@@ -4,7 +4,7 @@ Kamiki Templates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 The templates of the directives render through the template bridge of
 Sphinx, so a site can replace each one in its `templates_path`. The
@@ -144,9 +144,7 @@ if t.TYPE_CHECKING:
 
     from kamiki.machinery.errors import Form
 
-SUFFIX: t.Final[str] = ".jinja"
 NAME: t.Final[str] = "kamiki"
-CACHE: t.Final[str] = "kamiki-jinja"
 PACKAGE: t.Final[str] = p.dirname(p.dirname(__file__))
 THEME: t.Final[str] = p.join(PACKAGE, "theme")
 LOCALE: t.Final[str] = p.join(PACKAGE, "locale")
@@ -514,7 +512,7 @@ def bridge(app: Sphinx) -> None:
         npgettext=translator.npgettext,
     )
     environment.filters["km_classes"] = joined
-    folder = p.join(app.doctreedir, CACHE)
+    folder = p.join(app.doctreedir, "kamiki-jinja")
     os.makedirs(folder, exist_ok=True)
     versions = f"{sphinx.__version__}-{app.extensions[NAME].version}"
     environment.bytecode_cache = jinja2.FileSystemBytecodeCache(
@@ -633,7 +631,7 @@ def escapes(name: str | None) -> bool:
     :param name: The template, or `None` for a template with no name.
     :return: Whether its name ends in `.jinja`.
     """
-    return name is not None and name.endswith(SUFFIX)
+    return name is not None and name.endswith(".jinja")
 
 
 def has(builder: Builder, name: str) -> bool:

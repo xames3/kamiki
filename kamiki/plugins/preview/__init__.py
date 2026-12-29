@@ -4,7 +4,7 @@ Kamiki Preview
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The link preview of each page, as Open Graph and X read it. conf.py
 gives the card of the site::
@@ -21,6 +21,11 @@ A page changes its own card above its title::
     :km-preview-type: article
     :km-preview-image: _static/card.png
 
+A page without its own picture shows the first picture of its byline,
+else the picture of conf.py. `:km-preview-hide:` gives the page none::
+
+    :km-preview-hide:
+
 The title and the description of the card are the values of the page
 group, so they stay when a site turns this plugin off.
 """
@@ -32,10 +37,13 @@ from urllib.parse import quote
 from kamiki.machinery import Config
 from kamiki.machinery import rule
 from kamiki.machinery.contracts import Choice
+from kamiki.machinery.contracts import Switch
 from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.contracts import is_path
 from kamiki.machinery.dates import Dates
+from kamiki.machinery.errors import option
+from kamiki.machinery.site import Page
 from kamiki.machinery.site import Site
 
 TYPES: t.Final[tuple[str, ...]] = (
@@ -65,6 +73,8 @@ class Preview(Config):
 
     :cvar image: The picture of the card, a full address or a path
         from the root of the site. A path needs `html_baseurl`.
+    :cvar hide: Whether the page has no picture, in its preview and on
+        its card in the pager. conf.py sets it for each page.
     :cvar alt: The text of the picture for a reader who can't see it.
         The alt of the site goes only with the picture of the site.
     :cvar type: The kind of the page, for example `article`.
@@ -76,6 +86,7 @@ class Preview(Config):
     """
 
     image = Url(paths=True, metadata=True)
+    hide = Switch(default=False, metadata=True)
     alt = Text(metadata=True)
     type = Choice(*TYPES, default="website", metadata=True)
     card = Choice(*CARDS, default="summary_large_image", metadata=True)
@@ -103,23 +114,35 @@ class Preview(Config):
     def tags(self) -> dict[str, str]:
         """Return the og: and the twitter: values of the page.
 
-        :raises KamikiError: For a path as the picture of the page,
-            when the site has no `html_baseurl`.
+        A site with no `html_baseurl` gives a path in a byline no tag.
+
+        :raises KamikiError: For a page that hides its own picture, or
+            a path as its picture when the site has no `html_baseurl`.
         """
         found = self._app.env.metadata.get(self.pagename, {})
         fields = self.spec.fields
         home: str = self._app.config.html_baseurl
-        image = self.image or ""
+        own = fields["image"] in found
+        if own and found.get(fields["hide"]):
+            self.fail(
+                f"expected no {option(fields['image'])} with it, got one"
+                " instead",
+                "hide",
+            )
+        image = Page.current.image(self.pagename)
         alt = self.alt or ""
-        if fields["image"] in found:
-            if fields["alt"] not in found:
-                alt = ""
-            if is_path(image) and not home:
+        if image and fields["alt"] not in found:
+            alt = ""
+        if not (image or self.hide):
+            image = self.image or ""
+        if image and is_path(image) and not home:
+            if own:
                 self.fail(
                     f"expected a full address, got {image} instead. Set"
                     " html_baseurl",
                     "image",
                 )
+            image = ""
         if image and is_path(image):
             image = f"{home.rstrip('/')}/" + quote(
                 image.lstrip("/"), safe="/%?=&#:"

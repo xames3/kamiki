@@ -4,7 +4,7 @@ Kamiki Underline
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 24 December 2026
-Last updated on: 24 December 2026
+Last updated on: 29 December 2026
 
 A pencil line below some text. The colour, the width and the wobble
 come after the text::
@@ -43,7 +43,6 @@ WIDTHS: t.Final[tuple[int, int]] = (24, 500)
 WAVES: t.Final[tuple[int, int]] = (2, 7)
 LOW: t.Final[float] = 5.5
 HIGH: t.Final[float] = 2.5
-SAFE: t.Final[str] = "/:=,.' <>-"
 
 
 class Underline(Role):
@@ -87,7 +86,7 @@ class Underline(Role):
         uniform = Random(self._seed).uniform
         return " ".join(
             f'--km-underline-{name}: url("data:image/svg+xml,'
-            f'{quote(self.draw(path, box, color), safe=SAFE)}");'
+            f'{quote(self.draw(path, box, color), safe="/:=,.' <>-")}");'
             for name, path in (
                 ("forward", stroke(LOW, HIGH, box, self.wobble, uniform)),
                 ("return", stroke(HIGH, LOW, box, self.wobble, uniform)),

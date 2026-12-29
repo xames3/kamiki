@@ -4,7 +4,7 @@ Kamiki Dates
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The day of the last change of each page. It's the field of the page,
 else the day of its last commit in git, else `SOURCE_DATE_EPOCH`, else
@@ -49,8 +49,6 @@ if t.TYPE_CHECKING:
     from kamiki.machinery.errors import Form
 
 UPDATED: t.Final[str] = "km-dates-updated"
-EPOCH: t.Final[str] = "SOURCE_DATE_EPOCH"
-FALLBACK: t.Final[str] = "html_last_updated_fmt"
 COMMIT: t.Final[str] = "\x01"
 GIT: t.Final[tuple[str, ...]] = (
     "git",
@@ -103,19 +101,21 @@ class Dates(Config):
         :raises KamikiError: For `html_last_updated_fmt` without a day,
             a month and a year when `dates.format` has no value.
         """
-        final = self.format or config[FALLBACK] or DATE_FORMAT
-        if not self.format and config[FALLBACK]:
+        final = self.format or config["html_last_updated_fmt"] or DATE_FORMAT
+        if not self.format and config["html_last_updated_fmt"]:
             try:
                 date_pattern(final)
             except ValueError as error:
                 message = repaired(str(error), "Set kamiki.conf.dates.format")
-                if FALLBACK in config.overrides:
-                    raise KamikiError(f"-D {FALLBACK}: {message}") from None
+                if "html_last_updated_fmt" in config.overrides:
+                    raise KamikiError(
+                        f"-D html_last_updated_fmt: {message}"
+                    ) from None
                 conf_py = conf_path(app)
                 raise KamikiError(
-                    f"{FALLBACK}: {message}",
+                    f"html_last_updated_fmt: {message}",
                     conf_py,
-                    line_of(conf_py, FALLBACK),
+                    line_of(conf_py, "html_last_updated_fmt"),
                 ) from None
         self._final = Date.format = final
         self._today = build_day()
@@ -191,7 +191,7 @@ def build_day() -> dt.date:
         as in Sphinx, so a new build gives the same day. Else today.
         Sphinx stops for a `SOURCE_DATE_EPOCH` that isn't a number.
     """
-    if (epoch := os.environ.get(EPOCH)) is None:
+    if (epoch := os.environ.get("SOURCE_DATE_EPOCH")) is None:
         return dt.datetime.now().astimezone().date()
     return dt.datetime.fromtimestamp(float(epoch), dt.UTC).date()
 

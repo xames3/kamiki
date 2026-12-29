@@ -4,7 +4,7 @@ Kamiki Metadata
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The metadata of a page is the list of fields above its title. A value
 with `metadata=True` is also a field. Its group and its name give the
@@ -34,7 +34,6 @@ from kamiki.machinery.site import Page
 if t.TYPE_CHECKING:
     from sphinx.application import Sphinx
 
-PREFIX: t.Final[str] = "km-"
 
 fields: t.Final[dict[str, tuple[type[config.Config], str]]] = {}
 off_fields: t.Final[dict[str, str]] = {}
@@ -106,7 +105,7 @@ def read_fields(app: Sphinx, doctree: nodes.document) -> None:
     places: dict[str, tuple[str, int]] = {}
     for field in tuple(doctree.findall(nodes.field)):
         name = field[0].astext()
-        if not name.startswith(PREFIX):
+        if not name.startswith("km-"):
             continue
         place = places[name] = (
             field.source or doctree["source"],

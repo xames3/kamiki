@@ -27,16 +27,25 @@ msgstr ""
 msgid "Breadcrumbs"
 msgstr ""
 
-msgid "carousel"
-msgstr ""
-
-msgid "Cards"
-msgstr ""
-
 msgid "Copied"
 msgstr ""
 
 msgid "Copy failed"
+msgstr ""
+
+#, python-format
+msgid "%(num)d min read"
+msgid_plural "%(num)d mins read"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "carousel"
+msgstr ""
+
+msgid "Cards"
 msgstr ""
 
 msgid "Copy the code"

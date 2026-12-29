@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Kamiki 0.1.0\n"
 "Report-Msgid-Bugs-To: xa@mes3.dev\n"
-"POT-Creation-Date: 2026-12-28 18:07-0600\n"
+"POT-Creation-Date: 2026-12-29 13:22-0600\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,16 +26,25 @@ msgstr ""
 msgid "Breadcrumbs"
 msgstr ""
 
-msgid "carousel"
-msgstr ""
-
-msgid "Cards"
-msgstr ""
-
 msgid "Copied"
 msgstr ""
 
 msgid "Copy failed"
+msgstr ""
+
+#, python-format
+msgid "%(num)d min read"
+msgid_plural "%(num)d mins read"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "Copy"
+msgstr ""
+
+msgid "carousel"
+msgstr ""
+
+msgid "Cards"
 msgstr ""
 
 msgid "Copy the code"

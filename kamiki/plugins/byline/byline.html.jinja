@@ -1,0 +1,65 @@
+{#
+Kamiki Byline
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 29 December 2026
+Last updated on: 29 December 2026
+
+The avatar and the name of the author, then the reading time, the
+language and the copy button. A dot goes between two parts. The script
+draws the backdrop from its pictures, so a page with no script has none.
+-#}
+{%- from "components/helpers.html.jinja" import km_glyph, km_motion, km_tab with context -%}
+{%- set km_bem = kamiki.directive.bem -%}
+{%- set km_dot -%}
+    <span class="{{ km_bem.dot }}"
+          aria-hidden="true"></span>
+{%- endset -%}
+{%- set km_who -%}
+    {%- if kamiki.directive.picture -%}
+        <img class="{{ km_bem.avatar }}"
+             src="{{ kamiki.directive.picture }}"
+             alt=""
+             width="{{ kamiki.directive.size }}"
+             height="{{ kamiki.directive.size }}"
+             decoding="async" />
+    {%- endif -%}
+    <span class="{{ km_bem.name }}">{{ kamiki.directive.author }}</span>
+{%- endset -%}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+<div class="{{ [km_bem(*kamiki.directive.modifiers), km_motion(kamiki.directive), kamiki.directive.classes]|km_classes }}"
+     {{- {"id": kamiki.directive.ids|first, "style": kamiki.directive.style or none, "data-km-backdrop": kamiki.directive.pictures|join(" ") or none}|xmlattr }}
+     data-km-search-skip>
+    {%- if kamiki.directive.url -%}
+        <a class="{{ km_bem.profile }}"
+           href="{{ kamiki.directive.url }}"
+           {{ km_tab(kamiki.directive.new_tab) }}>{{ km_who }}</a>
+    {%- else -%}
+        <span class="{{ km_bem.profile }}">{{ km_who }}</span>
+    {%- endif -%}
+    {%- if "time" not in kamiki.directive.hide and kamiki.reading.minutes -%}
+        {{ km_dot }}
+        <span class="{{ km_bem.time }}">
+            {{- km_glyph(kamiki.directive.icons.time) -}}
+            <span>{{ ngettext("%(num)d min read", "%(num)d mins read", kamiki.reading.minutes) }}</span>
+        </span>
+    {%- endif -%}
+    {%- if kamiki.directive.tongue -%}
+        {{ km_dot }}
+        <span class="{{ km_bem.language }}">
+            {{- km_glyph(kamiki.directive.icons.language) -}}
+            <span lang="{{ kamiki.directive.tongue.code }}">{{ kamiki.directive.tongue.name }}</span>
+        </span>
+    {%- endif -%}
+    {%- if "copy" not in kamiki.directive.hide -%}
+        {{ km_dot }}
+        <button type="button"
+                class="{{ km_bem.copy }}">
+            {{- km_glyph(kamiki.directive.icons.copy) -}}
+            <span>{{ _("Copy") }}</span>
+        </button>
+    {%- endif -%}
+</div>

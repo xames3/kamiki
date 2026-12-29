@@ -4,7 +4,7 @@ Kamiki Feedback
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The feedback box after the content of a page. It shows when the site
 or the page gives the address of the feedback. A `mailto:` address
@@ -21,7 +21,6 @@ A page changes its own box above its title::
     :km-feedback-button: Tell me
 """
 
-import typing as t
 from urllib.parse import quote
 
 from sphinx.locale import get_translator
@@ -34,8 +33,6 @@ from kamiki.machinery.contracts import Text
 from kamiki.machinery.contracts import Url
 from kamiki.machinery.icons import Icons
 from kamiki.machinery.site import Links
-
-MAIL: t.Final[str] = "mailto:"
 
 
 class Feedback(Config):
@@ -76,7 +73,7 @@ class Feedback(Config):
         if self.hide or not self.url:
             return ""
         url = str(self.url)
-        if not url.startswith(MAIL):
+        if not url.startswith("mailto:"):
             return url
         node = self._app.env.titles.get(self.pagename)
         title = node.astext() if node else ""

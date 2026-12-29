@@ -4,7 +4,7 @@ Kamiki Icons
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 The icons of Kamiki come from Font Awesome. A site with a kit gets the
 Pro icons in its `kamiki.conf.icons.style`::
@@ -116,7 +116,6 @@ FREE_INTEGRITY: t.Final[str] = (
     "sha384-qrALq7+6jBOZIQsNnT6xGkMDru64qD6uTlDra39xrt2SoXl4pO3FX6Roz/RpR/BS"
 )
 
-FILE: t.Final[str] = "file-lines"
 FORMS: t.Final[types.MappingProxyType[str, str]] = types.MappingProxyType(
     {
         "brackets-curly": "fa-solid fa-code",
@@ -952,7 +951,7 @@ class Icons(Config):
         self.marks.update(
             {name: self.draw(icon, FORMS) for name, icon in icons.items()}
         )
-        self.marks[""] = self.draw(FILE)
+        self.marks[""] = self.draw("file-lines")
 
     @on("config-inited", priority=110)
     def draw_parts(self, _app: Sphinx, _config: SphinxConfig) -> None:

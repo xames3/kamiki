@@ -1,0 +1,42 @@
+# Dependabot Configuration
+# ========================
+#
+# Author: Akshay Mestry <xa@mes3.dev>
+# Created on: 30 December 2026
+# Last updated on: 30 December 2026
+#
+# Each week, one pull request updates the tool pins of pyproject.toml and one
+# updates the actions. A lower bound that permits the new release stays, as it
+# tells the oldest release that Kamiki supports.
+
+version: 2
+
+updates:
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    labels:
+      - tooling
+    milestone: 1
+    versioning-strategy: increase-if-necessary
+    groups:
+      tools:
+        patterns:
+          - "*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+    labels:
+      - tooling
+    milestone: 1
+    groups:
+      actions:
+        patterns:
+          - "*"

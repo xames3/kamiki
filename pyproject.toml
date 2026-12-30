@@ -123,6 +123,7 @@ package = [
     "twine==7.0.0",
     "validate-pyproject==0.27",
 ]
+audit = ["pip-audit==2.10.1"]
 
 [tool.setuptools.packages.find]
 include = ["kamiki*"]
@@ -673,3 +674,16 @@ commands = [
     ["twine", "check", "--strict", "{env_tmp_dir}/dist/*"],
     ["check-wheel-contents", "{env_tmp_dir}/dist"],
 ]
+
+[tool.tox.env.audit]
+description = "Look for known security problems in the dependencies and tools"
+dependency_groups = [
+    "sphinxlint",
+    "ruff",
+    "typecheck",
+    "djlint",
+    "translations",
+    "package",
+    "audit",
+]
+commands = [["pip-audit"]]

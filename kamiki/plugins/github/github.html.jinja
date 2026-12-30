@@ -1,0 +1,45 @@
+{#
+Kamiki Github
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 29 December 2026
+Last updated on: 29 December 2026
+
+The name of the repository, its counts and its text. The link of the
+name covers the card. A count stays hidden until github.js has it.
+-#}
+{%- from "components/helpers.html.jinja" import km_glyph, km_motion, km_tab with context -%}
+{%- set km_bem = kamiki.directive.bem -%}
+{%- macro km_count(part, label, field) -%}
+    {%- if part not in kamiki.directive.hide -%}
+        <p class="{{ km_bem[part] }}"
+           hidden>
+            {{- km_glyph(kamiki.directive.icons[part]) -}}
+            <span class="km-sr-only">{{ label }}</span>
+            <span data-km-count="{{ field }}"></span>
+        </p>
+    {%- endif -%}
+{%- endmacro -%}
+{%- for km_id in kamiki.directive.ids[1:] -%}
+    <span id="{{ km_id }}"></span>
+{%- endfor -%}
+<div class="{{ [km_bem, km_motion(kamiki.directive), kamiki.directive.classes]|km_classes }}"
+     {{- {"id": kamiki.directive.ids|first}|xmlattr }}
+     data-km-repository="{{ kamiki.directive.repository }}">
+    <div class="{{ km_bem.header }}">
+        <a class="{{ km_bem.name }}"
+           href="{{ kamiki.directive.url }}"
+           {{ km_tab(kamiki.directive.new_tab) }}>
+            {{- km_glyph(kamiki.directive.icons.mark) -}}
+            {{- kamiki.directive.repository -}}
+        </a>
+        <div class="{{ km_bem.counts }}">
+            {{- km_count("stars", _("Stars"), "stargazers_count") -}}
+            {{- km_count("forks", _("Forks"), "forks_count") -}}
+        </div>
+    </div>
+    {%- if kamiki.directive.content -%}
+        <div class="{{ km_bem.text }}">{{ kamiki.directive.content }}</div>
+    {%- endif -%}
+</div>

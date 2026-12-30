@@ -55,6 +55,13 @@ also waits for the entrance of the part::
 
     onVisible([field], () => count(duration), { rootMargin: '0px' });
 
+A number rolls up with countUp. It puts a wheel of digits in the place of each
+digit and returns the function that starts them. The wheels run fast to a number
+near the end, then the last digits come in one by one, each slower than the one
+before. At the end, the field has its text again::
+
+    const start = countUp(field, motion.ms('count', card));
+
 A plugin whose motion is in its CSS uses markVisible. This gives each part of a
 block the class km-sharpie--visible when the part comes into view::
 
@@ -168,6 +175,17 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     const REVEAL_FEATHER_MAX_PX = 900;
     const REVEAL_STRETCH = 2.2;
     const REVEAL_HIDDEN_SHARE = 0.035;
+    const COUNT_DIGITS = '0123456789';
+    const COUNT_TURNS = 2;
+    const COUNT_LAST = 5;
+    const COUNT_START = 0.08;
+    const COUNT_BRAKE = 0.27;
+    const COUNT_SLOW = 0.42;
+    const COUNT_STEPS = 400;
+    const COUNT_POINTS = 60;
+    const COUNT_FAST = 36.6;
+    const COUNT_BLUR_EM = 0.12;
+    const COUNT_FRAME_MS = 1000 / 60;
     const STRINGS = attempt(() => JSON.parse(root.dataset.kmStrings)) ?? {};
 
     /* Core. */
@@ -1655,6 +1673,158 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         return span('km-sr-only', text);
     }
 
+    function countCurve(travel) {
+        const last = Math.min(COUNT_LAST, travel * 0.4);
+        const slow = (x) => (2 * last * (1 - x)) / (1 - COUNT_SLOW) ** 2;
+        const run = (x) => {
+            if (x < COUNT_START) {
+                return Math.sin((x / COUNT_START) * (Math.PI / 2));
+            }
+            if (x < COUNT_BRAKE) return 1;
+            if (x >= COUNT_SLOW) return 0;
+            const at = (x - COUNT_BRAKE) / (COUNT_SLOW - COUNT_BRAKE);
+            return 1 - at * at * (3 - 2 * at);
+        };
+        const rest = (x) => {
+            if (x < COUNT_BRAKE) return 0;
+            return x < COUNT_SLOW ? (1 - run(x)) * slow(COUNT_SLOW) : slow(x);
+        };
+        const places = Array.from({ length: COUNT_STEPS }, (_, i) => (
+            (i + 0.5) / COUNT_STEPS
+        ));
+        const sum = (of) => places.reduce((all, x) => all + of(x), 0);
+        const top = (travel * COUNT_STEPS - sum(rest)) / sum(run);
+        const way = [0];
+        places.forEach((x, i) => way.push(way[i] + run(x) * top + rest(x)));
+        return (x) => {
+            const at = clamp(x, 0, 1) * COUNT_STEPS;
+            const low = Math.min(COUNT_STEPS - 1, Math.floor(at));
+            return (way[low] + (way[low + 1] - way[low]) * (at - low))
+                / way[COUNT_STEPS];
+        };
+    }
+
+    function countPoints(of) {
+        return Array.from(
+            { length: COUNT_POINTS + 1 },
+            (_, i) => of(i / COUNT_POINTS),
+        );
+    }
+
+    function countEasing(curve) {
+        const points = countPoints((x) => curve(x).toFixed(5));
+        return `linear(${points.join(', ')})`;
+    }
+
+    function countPace(curve, travel, duration) {
+        const step = 0.005;
+        return (x) => {
+            const low = Math.max(0, x - step);
+            const high = Math.min(1, x + step);
+            return (travel * (curve(high) - curve(low)))
+                / ((high - low) * duration);
+        };
+    }
+
+    function countTurns(duration) {
+        for (let turns = COUNT_TURNS; turns > 0; turns -= 1) {
+            const travel = 10 * turns + 9;
+            const pace = countPace(countCurve(travel), travel, duration);
+            const fastest = Math.max(...countPoints(pace));
+            if (fastest * COUNT_FRAME_MS < 0.5) return turns;
+        }
+        return 0;
+    }
+
+    function countWheel(digit, index, turns, empty, width) {
+        const box = span('km-count__digit');
+        box.style.width = width;
+        const reel = span('km-count__reel');
+        const around = 10 * Math.min(index, turns);
+        const travel = around + (digit || (index && !around ? 10 : 0));
+        for (let i = 0; i <= travel; i += 1) {
+            reel.append(span(
+                'km-count__cell',
+                empty && !i ? '\u00a0' : String(i % 10),
+            ));
+        }
+        box.append(reel);
+        return { box, reel, travel, empty };
+    }
+
+    function digitWidth(field) {
+        const text = field.textContent;
+        field.textContent = COUNT_DIGITS;
+        const range = document.createRange();
+        range.selectNodeContents(field);
+        const { width } = range.getBoundingClientRect();
+        field.textContent = text;
+        const size = parseFloat(getComputedStyle(field).fontSize);
+        return `${width / COUNT_DIGITS.length / size}em`;
+    }
+
+    async function runCount(field, text, wheels, duration) {
+        const curve = countCurve(Math.max(1, wheels.at(-1).travel));
+        const timing = { duration, easing: countEasing(curve), fill: 'both' };
+        const moves = wheels.flatMap(({ box, reel, travel, empty }) => {
+            const end = (travel / (travel + 1)) * 100;
+            const pace = countPace(curve, travel, duration / 1000);
+            const blurs = countPoints((x) => {
+                const size = x < 1
+                    ? (COUNT_BLUR_EM * pace(x)) / COUNT_FAST
+                    : 0;
+                return { filter: `blur(${size.toFixed(4)}em)` };
+            });
+            const fade = [
+                { opacity: 0 },
+                { opacity: 1, offset: Math.min(0.9, 1 / travel) },
+                { opacity: 1 },
+            ];
+            return [
+                reel.animate(
+                    [
+                        { transform: 'translateY(0)' },
+                        { transform: `translateY(-${end}%)` },
+                    ],
+                    timing,
+                ),
+                reel.animate(blurs, { duration }),
+                ...(empty ? [box.animate(fade, timing)] : []),
+            ];
+        });
+        await Promise.all(moves.map((move) => move.finished));
+        field.textContent = text;
+    }
+
+    function countUp(field, duration) {
+        const text = field.textContent;
+        const digits = text.replace(/\D/g, '');
+        const turns = countTurns(duration);
+        const least = text.includes('.') ? 2 : 1;
+        const width = digitWidth(field);
+        const wheels = span('km-count__wheels');
+        wheels.setAttribute('aria-hidden', 'true');
+        const all = [];
+        for (const character of text) {
+            if (/\d/.test(character)) {
+                const index = all.length;
+                const empty = digits.length - index > least;
+                all.push(countWheel(
+                    Number(character),
+                    index,
+                    turns,
+                    empty,
+                    width,
+                ));
+                wheels.append(all.at(-1).box);
+            } else {
+                wheels.append(span('', character));
+            }
+        }
+        field.replaceChildren(spoken(text), wheels);
+        return () => runCount(field, text, all, duration);
+    }
+
     function blockOf(node) {
         let block = node.parentElement;
         while (/^(inline|contents)$/.test(getComputedStyle(block).display)) {
@@ -2549,6 +2719,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         calm,
         clamp,
         copyText,
+        countUp,
         decodeId,
         entrance,
         fade,

@@ -150,6 +150,14 @@ declares `icon` and `side`. A directive can use the two::
     class Button(Linking, Iconed):
         label = Line(argument=True)
 
+A directive with `has_content` needs some content in each use. With
+`empty`, a use can have none::
+
+    class Github(Moving):
+        has_content = True
+        empty = True
+        allows = "paragraph"
+
 `section` makes a directive a section of the page, so a table of
 contents lists it. It names the values that can give the title, and the
 first one of a use is its title. The last one also names the section
@@ -309,6 +317,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         class. A class that sets it gets its own group.
     :cvar has_content: Whether the directive takes content. Each use
         then needs some.
+    :cvar empty: Whether a use can leave out the content.
     :cvar required_arguments: The number of arguments that it needs. A
         value with `argument=True` sets it.
     :cvar optional_arguments: The number of arguments that it can
@@ -338,6 +347,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
 
     directive = Attribute(Text(), own_group=True)
     has_content = Attribute(Switch(default=False))
+    empty = Attribute(Switch(default=False))
     required_arguments = Attribute(Number(int, min=0, default=0))
     optional_arguments = Attribute(Number(int, min=0, default=0))
     final_argument_whitespace = Attribute(Switch(default=False))
@@ -416,6 +426,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             "allows": spec.allows,
             "holds": spec.holds,
             "disallows": refuses,
+            "empty": spec.empty,
         }
         if not spec.has_content and any(needs.values()):
             name = next(name for name, value in needs.items() if value)
@@ -1002,7 +1013,8 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
         if spec.allowed_in and not any(
             fits(host, each) for each in spec.allowed_in
         ):
-            places = either([*spec.allowed_in], place_name)
+            names = [*spec.allowed_in]
+            places = either(names, place_name, most=len(names))
             stop(
                 spec,
                 node,
@@ -1029,7 +1041,8 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
                 f" {place_name(spec.name)} instead",
             )
         check_values(spec, node, app.env.docname, doctree)
-        if spec.has_content and next(contents(node), None) is None:
+        needs = spec.has_content and not spec.empty
+        if needs and next(contents(node), None) is None:
             expected = spec.allows or ("content",)
             stop(
                 spec,

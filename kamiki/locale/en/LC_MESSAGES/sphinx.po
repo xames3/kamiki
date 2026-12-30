@@ -68,6 +68,12 @@ msgstr ""
 msgid "Tell us how this page can be improved."
 msgstr ""
 
+msgid "Stars"
+msgstr ""
+
+msgid "Forks"
+msgstr ""
+
 msgid "Copy link"
 msgstr ""
 

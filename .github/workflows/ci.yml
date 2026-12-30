@@ -1,0 +1,245 @@
+# Continuous Integration (CI) Workflow
+# ====================================
+#
+# Author: Akshay Mestry <xa@mes3.dev>
+# Created on: 29 December 2026
+# Last updated on: 29 December 2026
+#
+# A change starts only the branches that it can affect. Each branch lists its
+# tox environments. The ruleset of main requires the last job, "passed", which
+# fails when another job fails or is cancelled.
+
+name: Continuous Integration
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      readme: ${{ steps.pick.outputs.readme }}
+      python: ${{ steps.pick.outputs.python }}
+      templates: ${{ steps.pick.outputs.templates }}
+      bundles: ${{ steps.pick.outputs.bundles }}
+      translations: ${{ steps.pick.outputs.translations }}
+      package: ${{ steps.pick.outputs.package }}
+      kamiki: ${{ steps.pick.outputs.kamiki }}
+    steps:
+      - name: Check out the code with its history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Pick the branches
+        id: pick
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=$(test -z "$BASE" || git diff --name-only "$BASE" HEAD)
+          pick() {
+            local paths="^(pyproject\.toml|\.github/.*|$2)$"
+            if test -z "$BASE" || grep -qE "$paths" <<< "$changed"; then
+              echo "$1=true" | tee -a "$GITHUB_OUTPUT"
+            fi
+          }
+          pick readme 'README\.rst'
+          pick python '.*\.py'
+          pick templates 'kamiki/.*\.(html|jinja)'
+          pick bundles 'kamiki/.*\.(css|js)'
+          pick translations 'babel\.cfg|kamiki/.*\.(py|html|jinja|pot?)'
+          pick package \
+            'README\.rst|LICENSE|THIRD-PARTY-NOTICES|MANIFEST\.in|babel\.cfg|kamiki/.*'
+          pick kamiki 'kamiki/.*'
+
+  readme:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.readme
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        check:
+          - sphinxlint
+    steps: &check
+      - &checkout
+        name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &python
+        name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - &tox
+        name: Install tox
+        run: python -m pip install -q tox
+      - name: Run the check
+        run: tox run -e ${{ matrix.check }}
+
+  python:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.python
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - lint
+          - format
+          - typecheck
+    steps: *check
+
+  templates:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.templates
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        check:
+          - templates-check
+    steps: *check
+
+  bundles:
+    name: ${{ matrix.check }}
+    needs: changes
+    if: needs.changes.outputs.bundles
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        check:
+          - bundles-check
+    steps: *check
+
+  translations:
+    name: ${{ matrix.check }}
+    needs:
+      - changes
+      - python
+      - templates
+    if: >-
+      ${{ !failure() && !cancelled()
+      && needs.changes.outputs.translations }}
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        check:
+          - translations-check
+    steps: *check
+
+  package:
+    needs:
+      - changes
+      - readme
+      - translations
+      - bundles
+    if: >-
+      ${{ !failure() && !cancelled()
+      && needs.changes.outputs.package }}
+    runs-on: ubuntu-24.04
+    steps:
+      - *checkout
+      - *python
+      - *tox
+      - name: Build and check the package
+        run: tox run -e package-check
+      - name: Keep the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: .tox/package-check/tmp/dist/
+          if-no-files-found: error
+          include-hidden-files: true
+
+  linux:
+    name: Linux, Python ${{ matrix.python }}
+    needs: &built
+      - changes
+      - package
+    if: &kamiki >-
+      ${{ !cancelled() && needs.package.result == 'success'
+      && needs.changes.outputs.kamiki }}
+    runs-on: ubuntu-24.04
+    strategy: &pythons
+      fail-fast: false
+      matrix:
+        python:
+          - "3.14"
+          - "3.15"
+    defaults: &bash
+      run:
+        shell: bash
+    steps: &pages
+      - *checkout
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Fetch the package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: dist/
+      - name: Install the wheel with the newest Sphinx
+        run: python -m pip install -q dist/*.whl
+      - name: Build the README as a page
+        run: |
+          mkdir pages
+          cp README.rst pages/index.rst
+          sphinx-build -C -W --keep-going -b dirhtml \
+            -D extensions=kamiki -D html_theme=kamiki -D project=Kamiki \
+            -D kamiki_plugins_disabled=sitemap pages build/pages
+
+  macos:
+    name: macOS, Python ${{ matrix.python }}
+    needs: *built
+    if: *kamiki
+    runs-on: macos-26
+    strategy: *pythons
+    defaults: *bash
+    steps: *pages
+
+  windows:
+    name: Windows, Python ${{ matrix.python }}
+    needs: *built
+    if: *kamiki
+    runs-on: windows-2025
+    strategy: *pythons
+    defaults: *bash
+    steps: *pages
+
+  passed:
+    needs:
+      - changes
+      - readme
+      - python
+      - templates
+      - bundles
+      - translations
+      - package
+      - linux
+      - macos
+      - windows
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail when a job failed or was cancelled
+        if: >-
+          contains(needs.*.result, 'failure')
+          || contains(needs.*.result, 'cancelled')
+        run: exit 1

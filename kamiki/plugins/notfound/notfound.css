@@ -1,0 +1,191 @@
+/*
+Kamiki Not Found
+================
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 30 December 2026
+Last updated on: 30 December 2026
+
+The page for an address with no page: large digits behind the title and a round
+button below the text. The outline of the digits is the normal state. At a load,
+the digits come in solid, then a soft edge goes from left to right and leaves
+the outline. After Back, with less motion or with the entrance off, the outline
+shows at once.
+*/
+
+:root {
+    --km-color-notfound__digits: var(--km-color-text-down-2);
+    --km-color-notfound__button-bg: var(--km-color-text-baseline);
+    --km-color-notfound__button-bg-hover: var(--km-color-text-down-1);
+    --km-color-notfound__button-bg-active: var(--km-color-text-down-3);
+    --km-color-notfound__button-fg: var(--km-color-surface-baseline);
+}
+
+.km-notfound__backdrop {
+    --km-notfound-width: 81rem;
+    --km-notfound-digits: calc(var(--km-notfound-width) * 0.7);
+    position: absolute;
+    top: -19.5rem;
+    left: 50%;
+    z-index: -1;
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    align-items: center;
+    justify-items: center;
+    width: var(--km-notfound-width);
+    height: 34.7142857rem;
+    margin-left: calc(var(--km-notfound-width) / -2);
+    pointer-events: none;
+
+    @media (width < 768px), (height <= 520px) {
+        --km-notfound-width: 100vw;
+        --km-notfound-digits: calc(100vw - var(--km-space-12));
+        top: -8rem;
+        height: 13.6875rem;
+    }
+}
+
+.km-notfound__digits {
+    grid-area: 1 / 1;
+    width: var(--km-notfound-digits);
+    height: auto;
+    max-height: 85%;
+    overflow: visible;
+    font-family: var(--km-font-sans);
+    font-size: 100px;
+    font-weight: var(--km-weight-h1);
+}
+
+.km-notfound__digits--solid {
+    opacity: 0;
+    fill: hsl(var(--km-color-notfound__digits) / 0.1);
+}
+
+.km-notfound__digits--dashed {
+    fill: none;
+    stroke: hsl(var(--km-color-notfound__digits) / 0.3);
+    stroke-width: 0.5px;
+    stroke-dasharray: 10 8;
+
+    @media (width < 768px), (height <= 520px) {
+        stroke-width: 1px;
+        stroke-dasharray: 25 15;
+    }
+}
+
+.km-notfound__button {
+    display: block;
+    width: fit-content;
+    max-width: 100%;
+    margin-block: var(--km-space-6);
+    padding: calc(var(--km-space-2) + 2px) calc(var(--km-space-4) + 2px);
+    border-radius: var(--km-radius-round);
+    font-size: var(--km-font-size-down-1);
+    font-weight: var(--km-weight-button);
+    background-color: hsl(var(--km-color-notfound__button-bg));
+    color: hsl(var(--km-color-notfound__button-fg));
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-color-notfound__button-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-color-notfound__button-bg-active));
+    }
+
+    @media (forced-colors: active) {
+        outline: 1px solid transparent;
+    }
+}
+
+/*
+Motion. The mask is three times as wide as the digits, so its soft edge starts
+and ends outside them. The blur is a share of the size of the digits.
+*/
+@media screen and (prefers-reduced-motion: no-preference) {
+    :root:not(
+        [data-km-motion="reduce"],
+        [data-km-reduced~="entrance"],
+        [data-km-arrival="history"]
+    ) {
+        &.km-document--loading .km-notfound__backdrop {
+            opacity: 0;
+        }
+
+        & .km-notfound__backdrop {
+            --km-notfound-blur: calc(var(--km-notfound-digits) * 0.0137);
+            --km-notfound-hold: calc(2900ms / var(--km-motion-speed));
+            --km-notfound-sweep: calc(2400ms / var(--km-motion-speed));
+            --km-notfound-lag: calc(500ms / var(--km-motion-speed));
+            --km-notfound-focus: calc(var(--km-notfound-sweep) * 0.8);
+            animation: km-notfound-rise calc(800ms / var(--km-motion-speed))
+                ease backwards;
+        }
+
+        & .km-notfound__digits {
+            mask-size: 300% 100%;
+            mask-repeat: no-repeat;
+        }
+
+        & .km-notfound__digits--solid {
+            opacity: 1;
+            mask-image: linear-gradient(90deg, transparent 38%, #000 62%);
+            animation:
+                km-notfound-sweep var(--km-notfound-sweep)
+                    cubic-bezier(0.37, 0, 0.63, 1) var(--km-notfound-hold) both,
+                km-notfound-unfocus var(--km-notfound-focus)
+                    var(--km-ease-unfocus) var(--km-notfound-hold) both;
+        }
+
+        & .km-notfound__digits--dashed {
+            --km-notfound-late: calc(
+                var(--km-notfound-hold) + var(--km-notfound-lag)
+            );
+            mask-image: linear-gradient(90deg, #000 38%, transparent 62%);
+            animation:
+                km-notfound-sweep var(--km-notfound-sweep)
+                    cubic-bezier(0.37, 0, 0.63, 1) var(--km-notfound-late) both,
+                km-notfound-focus var(--km-notfound-focus)
+                    cubic-bezier(0.22, 0.42, 0.62, 1)
+                    calc(
+                        var(--km-notfound-late) + var(--km-notfound-sweep) -
+                            var(--km-notfound-focus)
+                    ) both;
+        }
+    }
+}
+
+@keyframes km-notfound-rise {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes km-notfound-sweep {
+    from {
+        mask-position: 100% 0;
+    }
+
+    to {
+        mask-position: 0% 0;
+    }
+}
+
+@keyframes km-notfound-unfocus {
+    to {
+        filter: blur(var(--km-notfound-blur));
+    }
+}
+
+@keyframes km-notfound-focus {
+    from {
+        filter: blur(var(--km-notfound-blur));
+    }
+
+    to {
+        filter: blur(0);
+    }
+}

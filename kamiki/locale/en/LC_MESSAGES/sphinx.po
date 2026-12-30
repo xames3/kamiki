@@ -74,6 +74,18 @@ msgstr ""
 msgid "Forks"
 msgstr ""
 
+msgid "Page not found"
+msgstr ""
+
+msgid "This page may've moved or it may never have been here."
+msgstr ""
+
+msgid "There's nothing here"
+msgstr ""
+
+msgid "Take me home"
+msgstr ""
+
 msgid "Copy link"
 msgstr ""
 

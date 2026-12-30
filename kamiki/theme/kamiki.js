@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 28 December 2026
+Last updated on: 29 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -65,6 +65,11 @@ stripOf, which moves the cards and gives the place where each one stops::
 
     const strip = stripOf(host);
     strip.goTo(strip.stops[2]);
+
+A template puts data-km-parts on an element whose children come in one by one,
+not as one block::
+
+    <div class="km-release__body" data-km-parts>
 
 A new colour mode sends km:colormode on the document::
 
@@ -149,7 +154,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
     const TITLE_NEXT = '.km-text--lead';
     const TRACK = '.km-strip__track';
     const OPENED = 'section:not([class*="km-"]), .km-pager, .km-strip, '
-        + TRACK;
+        + `${TRACK}, [data-km-parts], :has(> [data-km-parts])`;
     const CARD = `${TRACK} > *`;
     const LOGO = '.km-header__home, .km-sidebar__home';
     const IMAGE = 'img.km-image';

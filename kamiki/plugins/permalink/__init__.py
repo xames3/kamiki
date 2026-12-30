@@ -4,12 +4,12 @@ Kamiki Permalink
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 29 December 2026
 
 The link of each heading, caption and table, with no pilcrow. The
 title of a page has none. A click on the link, or on the text of its
-heading, copies the address of that part, and the page stays where it
-is. A site turns the copy off, so that a click leads to the part::
+heading, copies the address of that part and glides to it. A site
+turns the copy off, so that a click only glides::
 
     kamiki.conf.permalink.copy = False
 
@@ -32,8 +32,8 @@ PILCROW: t.Final[frozenset[str]] = frozenset(("", "\u00b6"))
 class Permalink(Config):
     """The link of each heading.
 
-    :cvar copy: Whether a click copies the address of the part. Else it
-        leads to the part.
+    :cvar copy: Whether a click also copies the address of the part.
+        It glides to the part in each case.
     """
 
     copy = Switch(default=True)

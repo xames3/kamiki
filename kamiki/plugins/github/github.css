@@ -1,0 +1,145 @@
+/*
+Kamiki Github
+=============
+
+Author: Akshay Mestry <xa@mes3.dev>
+Created on: 29 December 2026
+Last updated on: 29 December 2026
+
+A card with the name of a repository, its stars and its forks. The link of the
+name covers the card, and a link in the text is above that link. A long name
+ends in an ellipsis. The focus ring is on the inner edge of the card, so nothing
+around the card cuts it. Each count fades in when it's there, the forks a moment
+after the stars. The fade is a part of the time that the digits roll.
+*/
+
+:root {
+    --km-color-github-bg: var(--km-color-surface-up-2);
+    --km-color-github-bg-hover: var(--km-color-surface-up-3);
+    --km-color-github-bg-active: var(--km-color-surface-up-4);
+    --km-color-github-stars: var(--km-color-tone-yellow);
+    --km-color-github-forks: var(--km-color-tone-green);
+}
+
+.km-github {
+    --km-github-enter:
+        max(var(--km-motion-count) * 0.28, var(--km-motion-edge));
+    --km-github-step: calc(var(--km-motion-count) * 0.048);
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--km-space-2);
+    min-width: 0;
+    margin: var(--km-space-4) 0;
+    padding: var(--km-space-4);
+    border-radius: var(--km-radius-normal);
+    background-color: hsl(var(--km-color-github-bg));
+    transition: background-color var(--km-motion-press) var(--km-ease-smooth);
+
+    @media (hover: hover) {
+        &:hover {
+            background-color: hsl(var(--km-color-github-bg-hover));
+        }
+    }
+
+    &:active {
+        background-color: hsl(var(--km-color-github-bg-active));
+    }
+
+    @media (forced-colors: active) {
+        outline: 1px solid transparent;
+    }
+}
+
+.km-github__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--km-space-4);
+}
+
+.km-github__name {
+    min-width: 0;
+    overflow: hidden;
+    font-weight: var(--km-weight-h3);
+    --km-tracking: var(--km-tracking-h3);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: hsl(var(--km-color-title));
+
+    &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: var(--km-radius-normal);
+    }
+
+    &:focus-visible {
+        outline: none;
+
+        &::after {
+            outline: 2px solid hsl(var(--km-color-focus));
+            outline-offset: -2px;
+        }
+    }
+
+    & > i {
+        margin-inline-end: var(--km-space-2);
+    }
+}
+
+.km-github__counts {
+    display: flex;
+    flex: none;
+    gap: var(--km-space-3);
+    font-size: var(--km-font-size-down-1);
+    line-height: 1.5rem;
+    font-variant-numeric: tabular-nums;
+    color: hsl(var(--km-color-secondary));
+}
+
+.km-github__stars,
+.km-github__forks {
+    display: flex;
+    align-items: center;
+    gap: var(--km-space-2);
+    margin: 0;
+    animation:
+        km-github-enter var(--km-github-enter) var(--km-ease-smooth) backwards;
+
+    &[hidden] {
+        display: none;
+    }
+}
+
+.km-github__stars > i {
+    color: hsl(var(--km-color-github-stars));
+}
+
+.km-github__forks {
+    animation-delay: var(--km-github-step);
+
+    & > i {
+        color: hsl(var(--km-color-github-forks));
+    }
+}
+
+.km-github__text {
+    font-size: var(--km-font-size-down-1);
+    color: hsl(var(--km-color-secondary));
+
+    & > p {
+        margin: 0;
+    }
+
+    & a {
+        position: relative;
+        z-index: 1;
+    }
+}
+
+@keyframes km-github-enter {
+    from {
+        opacity: 0;
+    }
+}

@@ -4,7 +4,7 @@ Kamiki Errors
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
 A wrong value from a site stops the build with one `KamikiError`. The
 error prints as Python prints a `SyntaxError`: the file, the line, the
@@ -106,11 +106,14 @@ def option_line(file: str, line: int, name: str, *, last: bool = False) -> int:
 
 
 def listed(
-    names: Iterable[t.Any], form: Form = repr, got: object = None
+    names: Iterable[t.Any],
+    form: Form = repr,
+    got: object = None,
+    most: int = SHOWN,
 ) -> str:
     """Return names as one list, for example `'a', 'b' or 'c'`.
 
-    A list of more than `SHOWN` names shows that many and the number
+    A list of more than `most` names shows that many and the number
     of the others, for example `a, b, c, d and 6 more`.
 
     :param names: The names, in the order of the list.
@@ -119,32 +122,34 @@ def listed(
         `repr`.
     :param got: The name that the site gave, defaults to `None`. A long
         list then shows the names that are closest to it.
+    :param most: How many names it shows, defaults to `SHOWN`.
     :return: The names on one line.
     """
     names = list(names)
-    if len(names) > SHOWN:
+    if len(names) > most:
         if isinstance(got, str):
             names.sort(
                 key=lambda name: (
                     -difflib.SequenceMatcher(None, got, str(name)).ratio()
                 )
             )
-        more = len(names) - SHOWN
-        return f"{', '.join(map(form, names[:SHOWN]))} and {more} more"
+        more = len(names) - most
+        return f"{', '.join(map(form, names[:most]))} and {more} more"
     *first, last = map(form, names)
     return f"{', '.join(first)} or {last}" if first else last
 
 
-def either(names: list[t.Any], form: Form = repr) -> str:
-    """Return up to `SHOWN` names for the expected part of a message.
+def either(names: list[t.Any], form: Form = repr, most: int = SHOWN) -> str:
+    """Return up to `most` names for the expected part of a message.
 
     :param names: The names that are correct, in the order of the
         list.
     :param form: The form of each name, as in `listed`, defaults to
         `repr`.
+    :param most: How many names it shows, defaults to `SHOWN`.
     :return: For example `either 'a', 'b' or 'c'`, or `'a'` alone.
     """
-    text = listed(names, form)
+    text = listed(names, form, most=most)
     return f"either {text}" if len(names) > 1 else text
 
 

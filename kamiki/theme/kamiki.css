@@ -10,8 +10,8 @@ The CSS of the theme. The machinery puts it first in _static/kamiki.css, before
 the CSS of the active plugins. It has these sections: tokens, light, motion,
 gate, reset, base, focus, tooltip, fade, table, code, shell, header, nav, logo
 and sidebar. Then come anchors, text, tones, links, images, contents, lists,
-quotes, eyebrow, strip, fold, pager, footer, reveal and page to page. A site and
-a plugin read the tokens in their own CSS::
+quotes, eyebrow, strip, fold, count, pager, footer, reveal and page to page. A
+site and a plugin read the tokens in their own CSS::
 
     .my-note {
         padding: var(--km-space-4);
@@ -276,6 +276,7 @@ times of the reduced form. The hover keeps its time in both.
     --km-motion-content: calc(450ms / var(--km-motion-speed));
     --km-motion-fade: calc(250ms / var(--km-motion-speed));
     --km-motion-enter: calc(700ms / var(--km-motion-speed));
+    --km-motion-count: calc(2500ms / var(--km-motion-speed));
     --km-motion-focus: calc(1400ms / var(--km-motion-speed));
     --km-motion-unfocus: calc(450ms / var(--km-motion-speed));
     --km-motion-hover: calc(150ms / var(--km-motion-speed));
@@ -315,6 +316,7 @@ times of the reduced form. The hover keeps its time in both.
         --km-motion-content: 0.01ms;
         --km-motion-fade: 150ms;
         --km-motion-enter: 0.01ms;
+        --km-motion-count: 0.01ms;
         --km-motion-focus: 0.01ms;
         --km-motion-unfocus: 0.01ms;
         --km-motion-hover: 150ms;
@@ -333,6 +335,7 @@ times of the reduced form. The hover keeps its time in both.
     --km-motion-content: 0.01ms;
     --km-motion-fade: 150ms;
     --km-motion-enter: 0.01ms;
+    --km-motion-count: 0.01ms;
     --km-motion-focus: 0.01ms;
     --km-motion-unfocus: 0.01ms;
     --km-motion-hover: 150ms;
@@ -397,6 +400,7 @@ times of the reduced form. The hover keeps its time in both.
         --km-motion-surface: calc(340ms / var(--km-motion-speed));
         --km-motion-content: calc(450ms / var(--km-motion-speed));
         --km-motion-edge: calc(200ms / var(--km-motion-speed));
+        --km-motion-count: calc(2500ms / var(--km-motion-speed));
     }
 }
 
@@ -404,6 +408,7 @@ times of the reduced form. The hover keeps its time in both.
     --km-motion-surface: 0.01ms;
     --km-motion-content: 0.01ms;
     --km-motion-edge: 150ms;
+    --km-motion-count: 0.01ms;
 }
 
 /*
@@ -2662,6 +2667,46 @@ leaves, the fade is a layer above the text.
 @media (height <= 520px) {
     .km-fold {
         --km-fold-fade: 12svh;
+    }
+}
+
+/*
+Count. A number that rolls up has a wheel for each digit. The function countUp
+of the script makes the wheels, and gives the text back at the end. On paper,
+the number is there from the start.
+*/
+.km-count__wheels {
+    display: inline-flex;
+    vertical-align: bottom;
+    user-select: none;
+}
+
+.km-count__digit {
+    display: block;
+    height: 1lh;
+    overflow: hidden;
+}
+
+.km-count__reel,
+.km-count__cell {
+    display: block;
+}
+
+.km-count__cell {
+    height: 1lh;
+    text-align: center;
+}
+
+@media print {
+    .km-count__wheels {
+        display: none;
+    }
+
+    .km-sr-only:has(+ .km-count__wheels) {
+        position: static;
+        width: auto;
+        height: auto;
+        clip-path: none;
     }
 }
 

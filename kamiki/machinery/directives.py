@@ -150,6 +150,24 @@ declares `icon` and `side`. A directive can use the two::
     class Button(Linking, Iconed):
         label = Line(argument=True)
 
+`section` makes a directive a section of the page, so a table of
+contents lists it. It names the values that can give the title, and the
+first one of a use is its title. The last one also names the section
+for links. `holds` names the only directives that it holds directly,
+next to all that docutils has. With `whole`, its page never folds::
+
+    class Release(Directive):
+        section = ("title", "version")
+        holds = "button"
+        whole = True
+        title = Line(argument=True, optional=True)
+        version = Text()
+
+    .. release:: Bylines everywhere
+        :version: 0.2.0
+
+    :ref:`0.2.0`
+
 The machinery checks the names when the build starts, and it checks
 each page one time, when Sphinx reads it. It reads the nodes that the
 `run` of the base gives.
@@ -157,6 +175,7 @@ each page one time, when Sphinx reads it. It reads the nodes that the
 
 import copy
 import functools
+import re
 import types
 import typing as t
 
@@ -226,6 +245,8 @@ SPEEDS: t.Final[tuple[str, ...]] = (
     "4",
 )
 LINKS: t.Final[tuple[str, ...]] = ("target", "doc", "ref")
+WHOLE: t.Final[str] = "km-whole"
+NOT_IN_IDS: t.Final[re.Pattern[str]] = re.compile(r"[^\w-]+")
 REFERENCES: t.Final = (
     nodes.reference
     | nodes.footnote_reference
@@ -307,6 +328,12 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         `section` for a section or the directives that can hold it.
     :cvar allows: The only things that it holds directly: directives,
         or names of docutils such as `figure`.
+    :cvar holds: The only directives that it holds directly. What
+        docutils has can be in it too, for example a list or a figure.
+    :cvar section: The values that can give the title of its section,
+        for example `("title", "version")`. Each use needs the last
+        one, which names the section for links.
+    :cvar whole: Whether its page never folds.
     """
 
     directive = Attribute(Text(), own_group=True)
@@ -321,6 +348,9 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
     once = Attribute(Switch(default=False))
     allowed_in = Attribute(Names(Text(), default=()))
     allows = Attribute(Names(Text(), default=()))
+    holds = Attribute(Names(Text(), default=()))
+    section = Attribute(Names(Text(), default=()))
+    whole = Attribute(Switch(default=False))
     _kind: t.ClassVar[str] = "directive"
     _rules: t.ClassVar[bool] = True
     _arguments: t.ClassVar[bool] = True
@@ -367,6 +397,7 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             addresses=named_as(spec, Url),
             marks=frozenset((spec.name, *facts)),
             refusals=methods_of(cls, parent_of(cls), "refusals", refusals),
+            allowed_in=places_of(cls),
         )
         refuses = spec.disallows or cls.spec.refusals
         if spec.allows and refuses:
@@ -375,11 +406,22 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
                 " both instead",
                 *spec.place,
             )
-        if (spec.allows or refuses) and not spec.has_content:
+        if spec.allows and spec.holds:
             raise KamikiError(
-                f"{cls.__name__}: expected has_content = True with"
-                f" {'allows' if spec.allows else 'disallows'}, got False"
+                f"{cls.__name__}: expected either allows or holds, got both"
                 " instead",
+                *spec.place,
+            )
+        needs = {
+            "allows": spec.allows,
+            "holds": spec.holds,
+            "disallows": refuses,
+        }
+        if not spec.has_content and any(needs.values()):
+            name = next(name for name, value in needs.items() if value)
+            raise KamikiError(
+                f"{cls.__name__}: expected has_content = True with {name},"
+                " got False instead",
                 *spec.place,
             )
 
@@ -453,8 +495,9 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
         """Give the node of the use, which the template renders later.
 
         :return: The node, with each parsed `Line`, and the parsed
-            content when the directive takes content. Then what
-            docutils tells of each `Line`.
+            content when the directive takes content. With `section`,
+            it's in its section. Then what docutils tells of each
+            `Line`.
         """
         options = self.spec.options
         names = [options[each] for each in self.options if each in options]
@@ -467,7 +510,6 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
             classes=self.options.get("class", []),
         )
         self.set_source_info(node)
-        self.add_name(node)
         messages: list[nodes.Node] = []
         for name in names:
             if name in self.spec.lines:
@@ -480,7 +522,9 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
                 node += address
         if self.spec.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
-        return [node, *messages]
+        found = sectioned(self, node) if self.spec.section else node
+        self.add_name(found)
+        return [found, *messages]
 
 
 class Moving(Directive, abstract=True):
@@ -636,6 +680,44 @@ def argument_of(cls: type[Directive]) -> str:
     return names[0]
 
 
+def places_of(cls: type[Directive]) -> tuple[str, ...]:
+    """Return where a directive must be, from its rules.
+
+    :param cls: The class. With `section`, it can only be on the page
+        or in a section.
+    :return: The names of `allowed_in`, else `page` for a section.
+    :raises KamikiError: For a section with an unknown value or with a
+        value that isn't text. Also for one whose last value is a
+        `Line`, or that can be in another directive.
+    """
+    spec = cls.spec
+    if not spec.section:
+        return tuple(spec.allowed_in)
+    where = f"{cls.__name__}: section"
+    for name in spec.section:
+        if name not in spec.values:
+            raise KamikiError(
+                f"{where}: {unknown('a valid value', name, spec.values)}",
+                *spec.place,
+            )
+        value = spec.values[name]
+        last = name == spec.section[-1]
+        if not isinstance(value, Text) or (last and isinstance(value, Line)):
+            raise KamikiError(
+                f"{where}: expected {name} as {'a' if last else 'a Line or a'}"
+                f" Text, got {type(value).__name__} instead",
+                *value.place,
+            )
+    for name in spec.allowed_in:
+        if name not in PLACES:
+            raise KamikiError(
+                f"{where}: expected allowed_in of {either([*PLACES])}, got"
+                f" {name!r} instead",
+                *spec.place,
+            )
+    return tuple(spec.allowed_in) or ("page",)
+
+
 def named_as(spec: Spec, kind: type[Contract]) -> tuple[str, ...]:
     """Return the values of a directive with one kind of contract.
 
@@ -671,6 +753,49 @@ def parsed_line(
         where = f"{option(at)} " if at else ""
         use.fail(f"{where}expected some words, got none instead", at)
     return node, messages
+
+
+def sectioned(use: Directive, node: templates.km_directive) -> nodes.section:
+    """Put the node of a use in its section, below the title.
+
+    :param use: The use, while docutils runs it.
+    :param node: The node of the use, with its content.
+    :return: The section. Its first id is the last value of `section`,
+        with a hyphen for each run of other characters.
+    :raises KamikiError: For a use without that value, or with one that
+        names another part of the page.
+    """
+    *_, last = use.spec.section
+    at, mark = last.replace("_", "-"), getattr(use, last)
+    if not mark:
+        use.fail(f"expected {option(at)}, got none instead")
+    document = use.state.document
+    name = nodes.fully_normalize_name(mark)
+    if document.nametypes.get(name):
+        use.fail(
+            f"{option(at)} expected once on a page, got {mark} twice instead",
+            at,
+        )
+    first = next(each for each in use.spec.section if getattr(use, each))
+    words: list[nodes.Node] = [nodes.Text(getattr(use, first))]
+    for child in node.children:
+        if isinstance(child, templates.km_line) and child["km_name"] == first:
+            node.remove(child)
+            words = child.children
+            break
+    title = nodes.title("", "", *words, classes=[str(use.bem.title)])
+    section = nodes.section(
+        "",
+        title,
+        node,
+        classes=[str(use.bem), *node["classes"]],
+        ids=[NOT_IN_IDS.sub("-", mark)],
+        names=[name],
+    )
+    use.set_source_info(title)
+    use.set_source_info(section)
+    document.note_explicit_target(section, section)
+    return section
 
 
 @events.on("config-inited", priority=200)
@@ -745,6 +870,7 @@ def check_rules() -> None:
         spec, name = cls.spec, cls.__name__
         check_names(f"{name}: allowed_in", spec.allowed_in, places, spec.place)
         check_names(f"{name}: allows", spec.allows, things, spec.place)
+        check_names(f"{name}: holds", spec.holds, known, spec.place)
         check_names(
             f"{name}: disallows", spec.disallows, refusable, spec.place
         )
@@ -769,8 +895,8 @@ def check_rules() -> None:
             if host not in active:
                 continue
             other = active[host].cls
-            allows = other.spec.allows
-            if (allows and spec.name not in allows) or refused(
+            takes = other.spec.allows or other.spec.holds
+            if (takes and spec.name not in takes) or refused(
                 spec, other.spec.disallows
             ):
                 raise KamikiError(
@@ -851,7 +977,8 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
 
     This runs after `read_fields`, so a `@disallow` or a `@rule` method
     can read a value of the page metadata. It also keeps the values of
-    each directive that goes once on a page.
+    each directive that goes once on a page, and whether the page can
+    fold.
 
     :param app: The Sphinx application.
     :param doctree: The page that Sphinx just read.
@@ -869,6 +996,8 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
         if spec.once:
             kept = app.env.metadata[app.env.docname]
             kept[f"km-{spec.group}"] = plain_values(node)
+        if spec.whole:
+            app.env.metadata[app.env.docname][WHOLE] = True
         host = next(hosts(node))
         if spec.allowed_in and not any(
             fits(host, each) for each in spec.allowed_in
@@ -886,6 +1015,19 @@ def check_nesting(app: Sphinx, doctree: nodes.document) -> None:
                     node,
                     f"expected no {found} around it, got one instead",
                 )
+        around = (
+            spec_of(host)
+            for host in hosts(node)
+            if isinstance(host, templates.km_directive)
+        )
+        holder = next(around, None)
+        if holder and holder.holds and spec.name not in holder.holds:
+            stop(
+                holder,
+                node,
+                f"expected only {listed(holder.holds, str)} in it, got"
+                f" {place_name(spec.name)} instead",
+            )
         check_values(spec, node, app.env.docname, doctree)
         if spec.has_content and next(contents(node), None) is None:
             expected = spec.allows or ("content",)
@@ -984,8 +1126,11 @@ def hosts(node: nodes.Node) -> Iterator[nodes.Element]:
     """Give each node around a node, the nearest one first.
 
     :param node: The node.
-    :return: Each node around it that isn't an `.. only::`.
+    :return: Each node around it that isn't an `.. only::` or the
+        section of the directive itself.
     """
+    if isinstance(node, templates.km_directive) and spec_of(node).section:
+        node = node.parent
     while node := node.parent:
         if not isinstance(node, addnodes.only):
             yield node
@@ -1036,11 +1181,18 @@ def contents(node: nodes.Element) -> Iterator[nodes.Element]:
 
     :param node: The node.
     :return: Each child that the page shows. An `.. only::` gives what
-        it holds, and an image with a link gives the image.
+        it holds, an image with a link gives the image and the section
+        of a directive gives the directive.
     """
     for child in node.children:
         if isinstance(child, addnodes.only):
             yield from contents(child)
+        elif isinstance(child, nodes.section):
+            yield from (
+                each
+                for each in child.children
+                if isinstance(each, templates.km_directive)
+            )
         elif (
             isinstance(child, nodes.reference)
             and len(child) == 1

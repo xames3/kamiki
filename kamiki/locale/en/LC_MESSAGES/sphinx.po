@@ -71,6 +71,21 @@ msgstr ""
 msgid "Copy link"
 msgstr ""
 
+msgid "Added"
+msgstr ""
+
+msgid "Changed"
+msgstr ""
+
+msgid "Deprecated"
+msgstr ""
+
+msgid "Fixed"
+msgstr ""
+
+msgid "Removed"
+msgstr ""
+
 msgid "Back to top"
 msgstr ""
 

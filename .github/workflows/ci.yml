@@ -3,7 +3,7 @@
 #
 # Author: Akshay Mestry <xa@mes3.dev>
 # Created on: 29 December 2026
-# Last updated on: 29 December 2026
+# Last updated on: 30 December 2026
 #
 # A change starts only the branches that it can affect. Each branch lists its
 # tox environments. The ruleset of main requires the last job, "passed", which
@@ -12,6 +12,7 @@
 name: Continuous Integration
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches:

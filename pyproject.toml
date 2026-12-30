@@ -104,18 +104,18 @@ underline = "kamiki.plugins.underline"
 updated = "kamiki.plugins.updated"
 
 [dependency-groups]
-sphinxlint = ["sphinx-lint==1.0.2"]
-ruff = ["ruff==0.17.6"]
+sphinxlint = ["sphinx-lint==1.1.0"]
+ruff = ["ruff==0.17.8"]
 typecheck = [
-    "mypy==2.4.1",
-    "types-docutils==0.23.0.20261122",
+    "mypy==2.5.0",
+    "types-docutils==0.23.2.20261219",
     "docutils",
     "jinja2",
     "lightningcss",
     "markupsafe",
     "sphinx",
 ]
-djlint = ["djlint==1.54.2"]
+djlint = ["djlint==1.54.19"]
 translations = ["babel==2.19.0", "jinja2==3.1.6"]
 package = [
     "build==1.6.1",

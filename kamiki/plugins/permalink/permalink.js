@@ -4,12 +4,12 @@ Kamiki Permalink
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 26 December 2026
+Last updated on: 29 December 2026
 
-The link of each heading. A click on the text of a heading clicks its link. With
-permalink.copy, the click copies the address of the part. It shows "Copied"
-above the text at the place of the click and tells a screen reader. The page
-stays where it is. Without permalink.copy, the link glides to the part.
+The link of each heading. A click on the text of a heading clicks its link, and
+the page glides to the part. With permalink.copy, the click also copies the
+address of the part. It shows "Copied" above the text at the place of the click
+and tells a screen reader.
 */
 
 (() => {
@@ -35,7 +35,6 @@ stays where it is. Without permalink.copy, the link glides to the part.
     }
 
     function copy(link, event) {
-        event.preventDefault();
         const box = link.parentElement.getBoundingClientRect();
         const edge = 2 * parseFloat(getComputedStyle(root).fontSize);
         const x = event.detail ? event.clientX - box.left : 0;
@@ -64,8 +63,8 @@ stays where it is. Without permalink.copy, the link glides to the part.
         const link = block.querySelector(`:scope > ${LINK}`);
         const onLink = event.target.closest(LINK) === link;
         if (!onLink && !fromText(event, block)) return;
-        if (link.hasAttribute('data-km-copy')) copy(link, event);
-        else if (!onLink) link.click();
+        if (!onLink) link.dispatchEvent(new MouseEvent('click', event));
+        else if (link.hasAttribute('data-km-copy')) copy(link, event);
     }
 
     function initPermalink() {

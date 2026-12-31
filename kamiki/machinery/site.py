@@ -4,7 +4,7 @@ Kamiki Site
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 29 December 2026
+Last updated on: 31 December 2026
 
 The values of the site and of each page, which the head, the header,
 the sidebar and the footer of each page read. They are groups of the
@@ -764,14 +764,19 @@ def elsewhere(url: str, own: frozenset[str]) -> bool:
 def address(app: Sphinx, url: str, pagename: str) -> str:
     """Return an address as a page links to it.
 
+    An address keeps its anchor. One that is only an anchor, such as
+    `#details`, stays on the page.
+
     :param app: The Sphinx application.
     :param url: A full address, or a path from the root of the site.
     :param pagename: The page, for example `docs/slowtorch/tensor`.
     :return: The full address, or the path from the page.
     """
-    if not (url and is_path(url)):
+    if not (url and is_path(url)) or url.startswith("#"):
         return url
-    return relative_uri(app.builder.get_target_uri(pagename), url.lstrip("/"))
+    path, mark, anchor = url.lstrip("/").partition("#")
+    page = app.builder.get_target_uri(pagename)
+    return f"{relative_uri(page, path)}{mark}{anchor}"
 
 
 def tidy(text: str) -> str:

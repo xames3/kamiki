@@ -4,7 +4,7 @@ Kamiki Directives
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 09 December 2026
-Last updated on: 29 December 2026
+Last updated on: 31 December 2026
 
 `Directive` is the base of each Kamiki directive. A directive declares
 its options as contracts, and its docstring lists each option. Each
@@ -227,6 +227,7 @@ from kamiki.machinery.errors import option_line
 from kamiki.machinery.errors import unknown
 from kamiki.machinery.icons import Icons
 from kamiki.machinery.site import Links
+from kamiki.machinery.site import address
 
 if t.TYPE_CHECKING:
     from collections.abc import Callable
@@ -528,9 +529,9 @@ class Directive(templates.Markup, SphinxDirective, abstract=True):
                 node += line
                 messages += more
             elif name in self.spec.addresses:
-                address = templates.km_address(source=getattr(self, name))
-                self.set_source_info(address)
-                node += address
+                link = templates.km_address(source=getattr(self, name))
+                self.set_source_info(link)
+                node += link
         if self.spec.has_content:
             self.state.nested_parse(self.content, self.content_offset, node)
         found = sectioned(self, node) if self.spec.section else node
@@ -563,7 +564,7 @@ class Moving(Directive, abstract=True):
 class Linking(Directive, abstract=True):
     """The base of each directive that links to one place.
 
-    :cvar target: An address.
+    :cvar target: A full address, or a path from the root of the site.
     :cvar doc: A page, as the role `doc` takes it.
     :cvar ref: A label, as the role `ref` takes it.
     """
@@ -605,7 +606,7 @@ class Linking(Directive, abstract=True):
         :raises KamikiError: For a label that no page has.
         """
         if self.target:
-            return str(self.target)
+            return address(self._app, self.target, self.pagename)
         name, anchor = self.page_name, ""
         if self.ref:
             labels = self.env.domains.standard_domain.anonlabels

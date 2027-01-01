@@ -2539,6 +2539,28 @@ km:uncover on it. A plugin that hides content opens the part around the target::
             });
     }
 
+    /* Paper. A page prints in its light colours, then gets its mode back. */
+    function initPaper() {
+        let printing = false;
+        let mode = null;
+        window.addEventListener('beforeprint', () => {
+            if (printing) return;
+            printing = true;
+            mode = root.getAttribute('data-km-mode');
+            root.classList.add('km-document--recoloring');
+            root.setAttribute('data-km-mode', 'light');
+            document.dispatchEvent(new Event('km:colormode'));
+        });
+        window.addEventListener('afterprint', () => {
+            if (!printing) return;
+            printing = false;
+            if (mode) root.setAttribute('data-km-mode', mode);
+            else root.removeAttribute('data-km-mode');
+            document.dispatchEvent(new Event('km:colormode'));
+            root.classList.remove('km-document--recoloring');
+        });
+    }
+
     /* Strip. */
     class Strip {
         constructor(host) {
@@ -2769,6 +2791,7 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         initSidebar,
         initColorModes,
         initDeviceScheme,
+        initPaper,
         initStrips,
         initTables,
         initCodeBlocks,

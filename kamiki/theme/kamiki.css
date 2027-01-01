@@ -1035,6 +1035,17 @@ from its content.
     & .km-table > table > caption {
         width: auto;
     }
+
+    @media print {
+        overflow: visible;
+        container-type: normal;
+        mask-image: none;
+
+        & code {
+            white-space: normal;
+            overflow-wrap: anywhere;
+        }
+    }
 }
 
 /*
@@ -1056,6 +1067,11 @@ pre {
     line-height: var(--km-code-line-height);
     text-align: left;
     background-color: hsl(var(--km-color-code-bg));
+
+    @media print {
+        max-height: none;
+        overflow: visible;
+    }
 }
 
 li .highlight pre {
@@ -1082,6 +1098,19 @@ li .highlight pre {
 
 .highlight .hll::before {
     z-index: 2;
+}
+
+@media print {
+    pre,
+    pre code {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+    }
+
+    .km-fade--code::before,
+    .km-fade--code::after {
+        display: none;
+    }
 }
 
 .literal-block-wrapper {
@@ -1208,13 +1237,22 @@ li .highlight pre {
     }
 }
 
-/* Shell. The frame of each page: skip link, header and main part. */
+/*
+Shell. The frame of each page: skip link, header and main part. Paper has the
+logo, the title of the site, the page, the copyright and the licence. The print
+rules of a part are next to the part.
+*/
 .km-shell {
     position: relative;
     display: flex;
     flex-direction: column;
     min-height: 100dvh;
     overflow-x: clip;
+
+    @media print {
+        display: block;
+        min-height: 0;
+    }
 }
 
 .km-shell__skip-link {
@@ -1245,17 +1283,29 @@ li .highlight pre {
     max-width: var(--km-layout-shell);
     margin-inline: auto;
     padding-inline: var(--km-space-8);
+
+    @media print {
+        padding-inline: 0;
+    }
 }
 
 .km-layout {
     display: flex;
     flex-direction: column;
+
+    @media print {
+        display: block;
+    }
 }
 
 .km-layout__content {
     position: relative;
     margin-top: var(--km-layout-drop);
     isolation: isolate;
+
+    @media print {
+        margin-top: 0;
+    }
 }
 
 .km-page {
@@ -1263,7 +1313,7 @@ li .highlight pre {
     margin-inline: auto;
 }
 
-@media (width < 768px) {
+@media screen and (width < 768px) {
     .km-container {
         padding-inline: var(--km-space-6);
     }
@@ -1303,6 +1353,14 @@ value of the root, so the page transition draws the same one.
         backdrop-filter: blur(8px);
         mask-image: linear-gradient(#000, #000, transparent);
     }
+
+    @media print {
+        position: static;
+
+        &::before {
+            display: none;
+        }
+    }
 }
 
 .km-header__inner {
@@ -1313,6 +1371,13 @@ value of the root, so the page transition draws the same one.
     padding-inline: var(--km-space-8);
     max-width: calc(var(--km-layout-shell) + 100px);
     margin-inline: auto;
+
+    @media print {
+        margin-bottom: var(--km-space-8);
+        padding-inline: 0;
+        min-height: 0;
+        max-width: var(--km-layout-container);
+    }
 }
 
 .km-header__brand {
@@ -1321,6 +1386,10 @@ value of the root, so the page transition draws the same one.
     align-items: center;
     min-width: 0;
     max-width: 40%;
+
+    @media print {
+        max-width: 100%;
+    }
 }
 
 .km-header__home {
@@ -1347,6 +1416,10 @@ value of the root, so the page transition draws the same one.
     align-items: center;
     gap: var(--km-space-1);
     margin-inline-start: auto;
+
+    @media print {
+        display: none;
+    }
 }
 
 .km-header__menu,
@@ -1628,7 +1701,7 @@ with the arrow keys.
     transition: color var(--km-motion-hover) var(--km-ease-hover);
 }
 
-@media (width >= 960px) {
+@media screen and (width >= 960px) {
     .km-document--scripted:not(.km-document--nav-wrapped) .km-header__nav {
         display: flex;
         justify-content: center;
@@ -1736,6 +1809,10 @@ target of the page.
     transition:
         opacity var(--km-motion-sidebar) var(--km-ease-smooth),
         visibility var(--km-motion-sidebar);
+
+    @media print {
+        display: none;
+    }
 }
 
 .km-sidebar__backdrop--open {
@@ -1771,6 +1848,10 @@ target of the page.
     transition:
         transform var(--km-motion-sidebar) var(--km-ease-smooth),
         visibility var(--km-motion-sidebar);
+
+    @media print {
+        display: none;
+    }
 }
 
 .km-sidebar--open,
@@ -2461,8 +2542,14 @@ section.
     text-overflow: ellipsis;
 }
 
-@media (width < 768px) {
+@media screen and (width < 768px) {
     .km-page__eyebrow--trail .km-page__section {
+        display: none;
+    }
+}
+
+@media print {
+    .km-page__dot:has(+ nav) {
         display: none;
     }
 }
@@ -2514,6 +2601,16 @@ card at the strip.
         min-width: 0;
         scroll-snap-align: start;
     }
+
+    @media print {
+        --km-strip-room: 0px;
+        flex-wrap: wrap;
+        overflow: visible;
+
+        & > * {
+            flex-basis: calc((100% - var(--km-strip-gap)) / 2);
+        }
+    }
 }
 
 .km-strip--entering .km-strip__track {
@@ -2529,6 +2626,10 @@ card at the strip.
     display: flex;
     flex: none;
     gap: var(--km-space-2);
+
+    @media print {
+        display: none;
+    }
 }
 
 .km-strip:not([data-km-ready]) .km-strip__arrows,
@@ -2786,6 +2887,10 @@ card. Thus its edges stay soft.
     @media (width >= 640px) {
         --km-pager-title: var(--km-font-size-up-5);
     }
+
+    @media print {
+        display: none;
+    }
 }
 
 .km-pager__head {
@@ -2936,6 +3041,11 @@ mode changes, no colour moves on its own.
 .km-footer {
     padding: 0 var(--km-space-6) var(--km-space-6) var(--km-space-6);
     margin-top: calc(var(--km-space-4) * -1);
+
+    @media print {
+        margin-top: var(--km-space-12);
+        padding: 0;
+    }
 }
 
 .km-footer__inner {
@@ -2947,12 +3057,21 @@ mode changes, no colour moves on its own.
     margin-inline: auto;
     min-height: 6rem;
     font-size: var(--km-font-size-down-1);
+
+    @media print {
+        min-height: 0;
+    }
 }
 
 .km-footer__content {
     display: flex;
     flex-direction: column;
     max-width: 72ch;
+
+    @media print {
+        flex-flow: row wrap;
+        gap: 0 var(--km-space-1);
+    }
 }
 
 .km-footer__inner:has(> .km-footer__modes) {
@@ -2973,6 +3092,10 @@ mode changes, no colour moves on its own.
     margin-inline-end: var(--km-footer-aside, 0rem);
 
     @media (scripting: none) {
+        display: none;
+    }
+
+    @media print {
         display: none;
     }
 }
@@ -3014,6 +3137,12 @@ mode changes, no colour moves on its own.
 
 .km-footer__text {
     color: hsl(var(--km-color-meta));
+}
+
+@media print {
+    .km-footer__text:not(.km-footer__text--legal) {
+        display: none;
+    }
 }
 
 @media (width >= 768px) {

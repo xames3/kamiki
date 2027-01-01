@@ -4,7 +4,7 @@ Kamiki Code Colours
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 24 December 2026
+Last updated on: 31 December 2026
 
 The colours of the code in a code block and the bar of a highlighted line. The
 machinery writes this file to _static/code.css after the CSS of Pygments. The
@@ -77,6 +77,10 @@ A site can also replace the full file with a code.css in html_static_path.
     min-width: var(--km-code-width, 0px);
     background-color: hsl(var(--km-color-highlight));
     box-shadow: var(--km-code-bar-offset) 0 0 hsl(var(--km-color-highlight));
+
+    @media print {
+        box-shadow: none;
+    }
 }
 
 .highlight .hll::before {

@@ -4,7 +4,7 @@ Kamiki Theme
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 29 December 2026
+Last updated on: 31 December 2026
 
 The script of the theme. The machinery puts it first in _static/kamiki.js,
 before the scripts of the active plugins. It has these sections: core, header,
@@ -2013,8 +2013,8 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
     /* Nav. */
     function initDropdowns() {
-        const nav = document.querySelector('.km-header__nav');
-        if (!nav) return;
+        const sections = document.querySelectorAll('.km-header__section');
+        if (!sections.length) return;
         const { onPage } = window.Kamiki;
 
         let current = null;
@@ -2060,17 +2060,18 @@ km:uncover on it. A plugin that hides content opens the part around the target::
 
         const align = ({ section, trigger, list }) => {
             section.style.setProperty('--km-dropdown-shift', '0px');
-            const start = section.getBoundingClientRect().left
-                + list.offsetLeft;
+            const inset = list.offsetLeft;
+            const start = section.getBoundingClientRect().left + inset;
             const room = root.clientWidth - DROPDOWN_EDGE_PX;
             const left = Math.max(
                 DROPDOWN_EDGE_PX - start,
                 Math.min(0, room - start - list.offsetWidth),
             );
             section.style.setProperty('--km-dropdown-shift', `${left}px`);
+            const middle = trigger.offsetLeft + trigger.offsetWidth / 2;
             section.style.setProperty(
                 '--km-dropdown-origin',
-                `${trigger.offsetLeft + trigger.offsetWidth / 2 - left}px`,
+                `${middle - inset - left}px`,
             );
         };
         const step = (list) => {
@@ -2170,12 +2171,12 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         };
         window.addEventListener('resize', hide, { passive: true });
 
-        nav.querySelectorAll('.km-header__section').forEach((section) => {
+        sections.forEach((section) => {
             const list = section.querySelector(':scope > .km-header__dropdown');
             if (!list) return;
             dropdown(
                 section,
-                section.querySelector(':scope > .km-header__trigger'),
+                section.querySelector(':scope > [aria-controls]'),
                 list,
             );
         });

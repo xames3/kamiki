@@ -4,10 +4,10 @@ Kamiki Credit
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 26 December 2026
+Last updated on: 01 January 2027
 
 The line "Styled and extended with Kamiki." in the footer, with a link
-to the docs of Kamiki. It's off until a site turns it on::
+to Kamiki on GitHub. It's off until a site turns it on::
 
     kamiki.conf.plugins.enabled = ["credit"]
 
@@ -22,7 +22,7 @@ from kamiki.machinery import Config
 from kamiki.machinery.contracts import Switch
 from kamiki.machinery.site import Links
 
-URL: t.Final[str] = "https://xa.mes3.dev/docs/kamiki/"
+URL: t.Final[str] = "https://github.com/xames3/kamiki"
 
 
 class Credit(Config):
@@ -37,7 +37,7 @@ class Credit(Config):
 
     @property
     def url(self) -> str:
-        """Return the address of the docs of Kamiki."""
+        """Return the address of Kamiki on GitHub."""
         return URL
 
     @property

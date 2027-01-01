@@ -58,7 +58,7 @@ classifiers = [
 
 [project.urls]
 Homepage = "https://xa.mes3.dev/"
-Documentation = "https://xa.mes3.dev/docs/kamiki/"
+Documentation = "https://github.com/xames3/kamiki"
 Source = "https://github.com/xames3/kamiki"
 Issues = "https://github.com/xames3/kamiki/issues"
 Changelog = "https://xa.mes3.dev/changelog/"

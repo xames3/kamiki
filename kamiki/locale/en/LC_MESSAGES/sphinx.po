@@ -138,6 +138,9 @@ msgstr ""
 msgid "External links"
 msgstr ""
 
+msgid "More links"
+msgstr ""
+
 #, python-format
 msgid "<a href=\"%(path)s\">Copyright</a> %(copyright)s"
 msgstr ""

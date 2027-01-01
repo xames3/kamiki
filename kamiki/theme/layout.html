@@ -4,7 +4,7 @@ Kamiki Layout
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 10 December 2026
-Last updated on: 24 December 2026
+Last updated on: 31 December 2026
 
 The shell of each page.
 #}
@@ -222,14 +222,13 @@ The shell of each page.
                                 {%- endblock km_header_menu %}
                                 {%- block km_header_buttons %}
                                     {%- if kamiki.header.buttons %}
-                                        <nav class="km-header__buttons"
-                                             aria-label="{{ _('External links') }}">
+                                        {%- macro km_header_links() -%}
                                             {%- for km_name, km_button in kamiki.header.buttons.items() %}
                                                 <a href="{{ km_button.url|e }}"
                                                    title="{{ km_name|e }}"
                                                    aria-label="{{ km_name|e }}"
                                                    {{ km_tab(km_button.new_tab) }}
-                                                   class="km-header__button"
+                                                   class="km-header__button{{ ' km-header__button--named' if not km_button.icon }}"
                                                    {{ km_button.extras or '' }}>
                                                     {%- if km_button.icon %}
                                                         {{ km_glyph(km_button.icon) }}
@@ -238,6 +237,36 @@ The shell of each page.
                                                     {%- endif %}
                                                 </a>
                                             {%- endfor %}
+                                        {%- endmacro %}
+                                        <nav class="km-header__buttons"
+                                             aria-label="{{ _('External links') }}">
+                                            {%- if kamiki.header.buttons|length > 2 %}
+                                                <div class="km-header__section km-header__more">
+                                                    <button type="button"
+                                                            class="km-header__button"
+                                                            aria-controls="km-dropdown-more"
+                                                            aria-expanded="false">
+                                                        {{ km_glyph(kamiki.header.icons.more) }}
+                                                        <span class="km-sr-only">{{ _("More links") }}</span>
+                                                    </button>
+                                                    <ul class="km-header__dropdown"
+                                                        id="km-dropdown-more">
+                                                        {%- for km_name, km_button in kamiki.header.buttons.items() %}
+                                                            <li>
+                                                                <a href="{{ km_button.url|e }}"
+                                                                   {{ km_tab(km_button.new_tab) }}
+                                                                   {{ km_button.extras or '' }}>
+                                                                    {{ km_glyph(km_button.icon or kamiki.sidebar.icons.external) }}
+                                                                    <span>{{ km_name|e }}</span>
+                                                                </a>
+                                                            </li>
+                                                        {%- endfor %}
+                                                    </ul>
+                                                </div>
+                                                <noscript>{{ km_header_links() }}</noscript>
+                                            {%- else %}
+                                                {{ km_header_links() }}
+                                            {%- endif %}
                                         </nav>
                                     {%- endif %}
                                 {%- endblock km_header_buttons %}

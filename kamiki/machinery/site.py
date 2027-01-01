@@ -225,7 +225,7 @@ class Motion(Config):
         with a spring.
     :cvar glide: Whether a link to a place on the page glides there.
     :cvar sidebar: Whether the sidebar slides in and out.
-    :cvar menu: Whether the dropdowns of the top nav drop in.
+    :cvar menu: Whether the dropdowns of the header drop in.
     :cvar hover: Whether colours change slowly on hover and press.
     :cvar reveal: Whether a new colour mode comes in a circle.
     """
@@ -525,7 +525,13 @@ class Header(Buttons):
 
     :cvar buttons: The links on the right of the header, by their name,
         which is the tooltip. A button with no icon shows its name.
+        With more than two buttons, the header shows an ellipsis that
+        opens a list of them. In the list, each one has its name and
+        its icon, or the icon of an external link. With no JavaScript,
+        the header shows all the buttons.
     """
+
+    icons = {"more": "fa-solid fa-ellipsis"}
 
 
 class Nav(Tree):

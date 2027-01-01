@@ -386,8 +386,9 @@ class Buttons(Config, abstract=True):
 
     :cvar buttons: The links by their name. Each has a `url`, an `icon`
         and `extras`, the `data-` and `aria-` attributes of the link.
-        Other attributes could change what the link does, so they stop
-        the build.
+        The `url` is a full address, or a path from the root of the
+        site. Other attributes could change what the link does, so they
+        stop the build.
     """
 
     buttons = Mapping(
@@ -446,6 +447,22 @@ class Buttons(Config, abstract=True):
                 for name, button in self.buttons.items()
             }
         )
+
+    def page(self, pagename: str) -> types.SimpleNamespace:
+        """Return the values for a page, with each url from it."""
+        found = super().page(pagename)
+        found.buttons = types.MappingProxyType(
+            {
+                name: types.MappingProxyType(
+                    {
+                        **button,
+                        "url": address(self._app, button["url"], pagename),
+                    }
+                )
+                for name, button in found.buttons.items()
+            }
+        )
+        return found
 
 
 class Tree(Config, abstract=True):

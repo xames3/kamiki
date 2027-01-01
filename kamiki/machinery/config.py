@@ -4,7 +4,7 @@ Kamiki Config
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 08 December 2026
-Last updated on: 28 December 2026
+Last updated on: 31 December 2026
 
 `Config` is the base of each Kamiki feature. A feature declares its
 values as contracts, and its event handlers and its rules between
@@ -1594,12 +1594,17 @@ def check_name(group: str, name: str, setting: Setting) -> None:
             setting.line,
         )
     if not (value := values[name]).config:
+        role = getattr(groups[group].spec, "name", "")
         found = [
             place
             for place, given in (
                 ("the argument of the directive", value.argument),
                 ("an rST option", value.option),
                 ("the page metadata", value.metadata),
+                (
+                    f"the name of the role such as :{role}:<{name}>:",
+                    value.domain,
+                ),
             )
             if given
         ]

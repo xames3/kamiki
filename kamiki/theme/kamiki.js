@@ -20,7 +20,9 @@ not for the icons. An image that still loads holds its block and the blocks
 below it for a short time. Thus the page comes in from top to bottom. In a
 strip, the texts come in first, then each card from left to right. A card
 outside the strip shows at once. The script cuts a card at the strip before its
-blur, so the cut goes soft with the card. The entrance looks into each Fold of a
+blur, so the cut goes soft with the card. A strip that waits has room for the
+blur, and Firefox takes this room for a part of the strip in view. Thus the
+script scrolls to a strip with the focus. The entrance looks into each Fold of a
 plugin, so the title and the blocks of folded content come in one by one. When a
 Fold opens, each block that waits in the window shows at once, so the text that
 the fold uncovers is sharp. A glide finishes the entrance first, so the browser
@@ -754,7 +756,12 @@ km:uncover on it. A plugin that hides content opens the part around the target::
         track.addEventListener('scroll', () => {
             if (Math.abs(track.scrollLeft - at) > 1) release();
         }, { passive: true, signal });
-        track.addEventListener('focusin', release, { capture: true, signal });
+        track.addEventListener('focusin', ({ target }) => {
+            release();
+            if (target !== track) return;
+            if (inView(track, clipper(window.innerHeight))) return;
+            track.scrollIntoView({ block: 'center' });
+        }, { capture: true, signal });
         window.addEventListener('resize', () => {
             if (window.innerWidth !== width) release();
         }, { signal });

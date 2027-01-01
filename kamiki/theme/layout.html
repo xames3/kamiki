@@ -306,7 +306,7 @@ The shell of each page.
                     <div class="km-footer__inner">
                         <div class="km-footer__content">
                             {%- if show_copyright and copyright|length %}
-                                <p class="km-footer__text">
+                                <p class="km-footer__text km-footer__text--legal">
                                     {%- if hasdoc("copyright") -%}
                                         {%- trans path=pathto("copyright"), copyright=copyright|e -%}
                                         <a href="{{ path }}">Copyright</a> {{ copyright }}
@@ -342,7 +342,7 @@ The shell of each page.
                                         {{ km_license.name|e }}
                                     {%- endif -%}
                                 {%- endset %}
-                                <p class="km-footer__text">
+                                <p class="km-footer__text km-footer__text--legal">
                                     {%- trans km_license=km_terms -%}
                                     Content licensed under {{ km_license }}.
                                     {%- endtrans -%}

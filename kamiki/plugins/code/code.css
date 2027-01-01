@@ -4,7 +4,7 @@ Kamiki Code
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 21 December 2026
-Last updated on: 26 December 2026
+Last updated on: 31 December 2026
 
 The copy button of a code block and the language icon of its caption. The
 button is in the caption bar, else on the first line of the code, with a
@@ -70,6 +70,10 @@ and is always there on a touch screen. A button that fades out keeps its tick.
     }
 
     @media (scripting: none) {
+        display: none;
+    }
+
+    @media print {
         display: none;
     }
 }

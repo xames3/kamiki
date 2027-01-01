@@ -4,13 +4,14 @@ Kamiki Tabs
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 27 December 2026
-Last updated on: 27 December 2026
+Last updated on: 31 December 2026
 
 A row of titles in a round frame, and the panel of the selected title. A radio
 button before each title keeps the choice, so the panels also change with no
 script. The pill behind the selected title slides, and tabs.js gives its place
 and its size. A row that is wider than the page scrolls. The hover of a title
-keeps its time when the set has a speed.
+keeps its time when the set has a speed. On paper, each panel is there, below
+its title.
 */
 
 .km-tabs {
@@ -170,10 +171,37 @@ keeps its time when the set has a speed.
 .km-tabs:has(.km-tabs__input:nth-of-type(6):checked) > .km-tab:nth-of-type(7) {
     display: block;
     animation: km-tab-in var(--km-motion-surface) var(--km-ease-smooth);
+
+    @media print {
+        animation: none;
+    }
 }
 
 @keyframes km-tab-in {
     from {
         opacity: 0;
+    }
+}
+
+@media print {
+    .km-tabs {
+        display: block;
+    }
+
+    .km-tabs__frame {
+        display: none;
+    }
+
+    .km-tabs > .km-tab {
+        display: block;
+        padding-block: var(--km-space-4) 0;
+
+        &::before {
+            content: attr(data-km-title);
+            display: block;
+            margin-bottom: var(--km-space-2);
+            font-weight: var(--km-weight-medium);
+            color: hsl(var(--km-color-title));
+        }
     }
 }

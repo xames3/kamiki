@@ -4,7 +4,7 @@ Kamiki Scroll to Top
 
 Author: Akshay Mestry <xa@mes3.dev>
 Created on: 14 December 2026
-Last updated on: 26 December 2026
+Last updated on: 31 December 2026
 
 The round button at the bottom of the window that leads back to the top. It
 comes and goes with a small rise, and a ring around it shows how far down the
@@ -62,6 +62,10 @@ switch of the footer.
 
     &:active {
         background-color: hsl(var(--km-color-button-dark-bg-active));
+    }
+
+    @media print {
+        display: none;
     }
 }
 

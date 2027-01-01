@@ -3,7 +3,7 @@
 #
 # Author: Akshay Mestry <xa@mes3.dev>
 # Created on: 30 December 2026
-# Last updated on: 30 December 2026
+# Last updated on: 31 December 2026
 #
 # A release on GitHub starts all the branches of ci.yml. The package that they
 # examined goes to TestPyPI and then, after a review, to PyPI. PyPI trusts this
@@ -43,7 +43,7 @@ jobs:
     needs: ci
     runs-on: ubuntu-24.04
     environment:
-      name: testpypi
+      name: test.pypi.org
       url: https://test.pypi.org/p/kamiki-sphinx-theme
     permissions: &trusted
       id-token: write
@@ -64,7 +64,7 @@ jobs:
     needs: testpypi
     runs-on: ubuntu-24.04
     environment:
-      name: pypi
+      name: pypi.org
       url: https://pypi.org/p/kamiki-sphinx-theme
     permissions: *trusted
     steps:

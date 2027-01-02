@@ -3,7 +3,7 @@
 #
 # Author: Akshay Mestry <xa@mes3.dev>
 # Created on: 30 December 2026
-# Last updated on: 30 December 2026
+# Last updated on: 01 January 2027
 #
 # Each week, one pull request updates the tool pins of pyproject.toml and one
 # updates the actions. A lower bound that permits the new release stays, as it
@@ -20,7 +20,7 @@ updates:
       prefix: ci
     labels:
       - tooling
-    milestone: 1
+    milestone: 2
     versioning-strategy: increase-if-necessary
     groups:
       tools:
@@ -35,7 +35,7 @@ updates:
       prefix: ci
     labels:
       - tooling
-    milestone: 1
+    milestone: 2
     groups:
       actions:
         patterns:

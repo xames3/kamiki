@@ -7,7 +7,7 @@ name = "kamiki-sphinx-theme"
 dynamic = ["version"]
 authors = [{ name = "Akshay Mestry", email = "xa@mes3.dev" }]
 description = "Sphinx theme and extension."
-readme = "README.rst"
+readme = "README.md"
 requires-python = ">=3.14"
 keywords = [
     "documentation",
@@ -106,7 +106,6 @@ underline = "kamiki.plugins.underline"
 updated = "kamiki.plugins.updated"
 
 [dependency-groups]
-sphinxlint = ["sphinx-lint==1.1.0"]
 ruff = ["ruff==0.17.8"]
 typecheck = [
     "mypy==2.5.0",
@@ -273,28 +272,12 @@ ignore_missing_imports = true
 [tool.tox]
 requires = ["tox>=4.65.4"]
 env_list = [
-    "sphinxlint",
     "lint",
     "format",
     "typecheck",
     "templates-check",
     "bundles-check",
     "translations-check",
-]
-
-[tool.tox.env.sphinxlint]
-description = "Lint the reStructuredText files with sphinx-lint"
-skip_install = true
-dependency_groups = ["sphinxlint"]
-commands = [
-    [
-        "sphinx-lint",
-        "--enable",
-        "line-too-long",
-        "--max-line-length",
-        "79",
-        "README.rst",
-    ],
 ]
 
 [tool.tox.env.lint]
@@ -680,7 +663,6 @@ commands = [
 [tool.tox.env.audit]
 description = "Look for known security problems in the dependencies and tools"
 dependency_groups = [
-    "sphinxlint",
     "ruff",
     "typecheck",
     "djlint",

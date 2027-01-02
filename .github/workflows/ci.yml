@@ -3,7 +3,7 @@
 #
 # Author: Akshay Mestry <xa@mes3.dev>
 # Created on: 29 December 2026
-# Last updated on: 30 December 2026
+# Last updated on: 01 January 2027
 #
 # A change starts only the branches that it can affect. Each branch lists its
 # tox environments. The ruleset of main requires the last job, "passed", which
@@ -30,7 +30,6 @@ jobs:
   changes:
     runs-on: ubuntu-24.04
     outputs:
-      readme: ${{ steps.pick.outputs.readme }}
       python: ${{ steps.pick.outputs.python }}
       templates: ${{ steps.pick.outputs.templates }}
       bundles: ${{ steps.pick.outputs.bundles }}
@@ -56,24 +55,26 @@ jobs:
               echo "$1=true" | tee -a "$GITHUB_OUTPUT"
             fi
           }
-          pick readme 'README\.rst'
           pick python '.*\.py'
           pick templates 'kamiki/.*\.(html|jinja)'
           pick bundles 'kamiki/.*\.(css|js)'
           pick translations 'babel\.cfg|kamiki/.*\.(py|html|jinja|pot?)'
           pick package \
-            'README\.rst|LICENSE|THIRD-PARTY-NOTICES|MANIFEST\.in|babel\.cfg|kamiki/.*'
+            'README\.md|LICENSE|THIRD-PARTY-NOTICES|MANIFEST\.in|babel\.cfg|kamiki/.*'
           pick kamiki 'kamiki/.*'
 
-  readme:
+  python:
     name: ${{ matrix.check }}
     needs: changes
-    if: needs.changes.outputs.readme
+    if: needs.changes.outputs.python
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         check:
-          - sphinxlint
+          - lint
+          - format
+          - typecheck
     steps: &check
       - &checkout
         name: Check out the code
@@ -90,20 +91,6 @@ jobs:
         run: python -m pip install -q tox
       - name: Run the check
         run: tox run -e ${{ matrix.check }}
-
-  python:
-    name: ${{ matrix.check }}
-    needs: changes
-    if: needs.changes.outputs.python
-    runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        check:
-          - lint
-          - format
-          - typecheck
-    steps: *check
 
   templates:
     name: ${{ matrix.check }}
@@ -146,7 +133,6 @@ jobs:
   package:
     needs:
       - changes
-      - readme
       - translations
       - bundles
     if: >-
@@ -198,10 +184,11 @@ jobs:
           path: dist/
       - name: Install the wheel with the newest Sphinx
         run: python -m pip install -q dist/*.whl
-      - name: Build the README as a page
+      - name: Build a page
         run: |
           mkdir pages
-          cp README.rst pages/index.rst
+          printf '%s\n' 'Hello there' '===========' '' \
+            'This is my first page with Kamiki.' > pages/index.rst
           sphinx-build -C -W --keep-going -b dirhtml \
             -D extensions=kamiki -D html_theme=kamiki -D project=Kamiki \
             -D kamiki_plugins_disabled=sitemap pages build/pages
@@ -227,7 +214,6 @@ jobs:
   passed:
     needs:
       - changes
-      - readme
       - python
       - templates
       - bundles

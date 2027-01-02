@@ -109,14 +109,14 @@ updated = "kamiki.plugins.updated"
 ruff = ["ruff==0.17.8"]
 typecheck = [
     "mypy==2.5.0",
-    "types-docutils==0.23.2.20261219",
+    "types-docutils==0.23.2.20261229",
     "docutils",
     "jinja2",
     "lightningcss",
     "markupsafe",
     "sphinx",
 ]
-djlint = ["djlint==1.54.19"]
+djlint = ["djlint==1.55.2"]
 translations = ["babel==2.19.0", "jinja2==3.1.6"]
 package = [
     "build==1.6.1",
